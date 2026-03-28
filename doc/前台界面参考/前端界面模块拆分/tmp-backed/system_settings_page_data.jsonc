@@ -1,0 +1,356 @@
+{
+  // api：前端联调时需要访问的伪后端接口地址
+  "api": {
+    "pageData": "/api/mock/settings/page-data",
+    "checkUpdate": "/api/mock/settings/check-update",
+    "saveSettings": "/api/mock/settings/save",
+    "clearCache": "/api/mock/settings/clear-cache",
+    "resetSettings": "/api/mock/settings/reset",
+    "clearAllData": "/api/mock/settings/clear-all-data",
+    "exportConfig": "/api/mock/settings/export-config"
+  },
+
+  // ui：页面级公共文案和通用行为参数
+  "ui": {
+    "loadingText": "正在加载系统设置...",
+    "errorTitle": "系统设置加载失败",
+    "errorDescription": "伪后端数据暂时不可用，请稍后重试。",
+    "retryLabel": "重新加载",
+    "toastDurationMs": 3000,
+    "defaultPassiveMessage": "这是演示按钮，当前仅用于前端联调展示。",
+    "autoSaveDraftMessage": "设置已自动保存到草稿",
+    "performanceLogTemplate": "内存使用: {memory} MB"
+  },
+
+  // header：页面顶部标题、版本号、主操作按钮文案
+  "header": {
+    "title": "系统设置",
+    "subtitle": "管理全局配置，自定义系统行为",
+    "versionLabel": "当前版本",
+    "versionValue": "v2.1.0-stable",
+    "actions": {
+      "checkUpdate": {
+        "label": "检查更新",
+        "loadingLabel": "检查中...",
+        "successLabel": "已是最新"
+      },
+      "saveSettings": {
+        "label": "保存更改",
+        "loadingLabel": "保存中...",
+        "successLabel": "已保存"
+      }
+    }
+  },
+
+  // navigation：左侧导航列表，每个 id 对应右侧一个 section
+  "navigation": [
+    { "id": "general", "label": "通用设置", "icon": "settings" },
+    { "id": "appearance", "label": "外观主题", "icon": "palette" },
+    { "id": "notifications", "label": "通知管理", "icon": "bell" },
+    { "id": "security", "label": "安全隐私", "icon": "shield" },
+    { "id": "advanced", "label": "高级选项", "icon": "settings" },
+    { "id": "about", "label": "关于系统", "icon": "info" }
+  ],
+
+  // sections：系统设置右侧主体内容，页面里所有要显示的业务数据都从这里取
+  "sections": [
+    {
+      "id": "general",
+      "title": "通用设置",
+      "icon": "settings",
+      "iconTone": "purple",
+      "items": [
+        {
+          // markerConfig：带开关、输入框、代码预览、底部说明的配置项
+          "id": "articleMarker",
+          "type": "markerConfig",
+          "title": "文章内嵌标识",
+          "description": "用于追踪文章变化的 Markdown 注释标识",
+          "enabled": true,
+          "value": "Hack3rXPublisher",
+          "placeholder": "输入标识名称",
+          "suffixLabel": "标识名",
+          "previewComment": "// 系统将自动在 Markdown 中插入以下注释块：",
+          "hint": "此标识用于检测文章内容是否被外部修改，确保发布同步的准确性。"
+        },
+        {
+          // prefixedInput：带前缀和恢复默认按钮的输入项
+          "id": "directoryConfigFilename",
+          "type": "prefixedInput",
+          "title": "目录配置文件名称",
+          "description": "用于存储目录级配置的文件名",
+          "actionLabel": "恢复默认",
+          "prefix": ".",
+          "value": "hack3rXPublisher",
+          "defaultValue": "hack3rXPublisher",
+          "placeholder": "hack3rXPublisher",
+          "hint": "该文件将存储在仓库根目录，用于覆盖全局设置的目录特定配置。"
+        },
+        {
+          // selectRow：左边是标题说明，右边是下拉框
+          "id": "language",
+          "type": "selectRow",
+          "title": "系统语言",
+          "description": "选择界面显示语言",
+          "value": "zh-CN",
+          "options": [
+            { "value": "zh-CN", "label": "简体中文" },
+            { "value": "zh-TW", "label": "繁體中文" },
+            { "value": "en-US", "label": "English" },
+            { "value": "ja-JP", "label": "日本語" }
+          ]
+        },
+        {
+          // pathCard：显示路径、统计信息和行内动作按钮的卡片
+          "id": "runtimeStoragePath",
+          "type": "pathCard",
+          "title": "运行数据存储位置",
+          "description": "存储用户仓库数据，该位置是相对于用户仓库路径而言的",
+          "actionLabel": "更改路径",
+          "actionMessage": "这里可以接入目录选择器，用于修改运行数据目录。",
+          "value": "/home/user/.config/obsidian-publisher/data",
+          "stats": [
+            { "key": "usedSpace", "label": "已用空间", "value": "234 MB" }
+          ],
+          "inlineAction": {
+            "action": "clearCache",
+            "label": "清理缓存",
+            "tone": "red"
+          }
+        }
+      ]
+    },
+    {
+      "id": "appearance",
+      "title": "外观主题",
+      "icon": "palette",
+      "iconTone": "cyan",
+      "items": [
+        {
+          // themeMode：主题模式三选一
+          "id": "themeMode",
+          "type": "themeMode",
+          "title": "主题模式",
+          "selectedCaption": "当前使用",
+          "options": [
+            {
+              "value": "dark",
+              "label": "深色模式",
+              "caption": "当前使用",
+              "selected": true,
+              "icon": "moon"
+            },
+            {
+              "value": "light",
+              "label": "浅色模式",
+              "caption": "",
+              "selected": false,
+              "icon": "sun"
+            }
+          ]
+        },
+        {
+          // colorPalette：强调色按钮组
+          "id": "accentColor",
+          "type": "colorPalette",
+          "title": "强调色",
+          "value": "purple",
+          "options": [
+            { "value": "purple", "label": "紫色", "hex": "#8b5cf6" },
+            { "value": "cyan", "label": "青色", "hex": "#06b6d4" }
+          ]
+        },
+        {
+          // scaleSlider：滑块型设置
+          "id": "interfaceScale",
+          "type": "scaleSlider",
+          "title": "界面缩放",
+          "min": 80,
+          "max": 150,
+          "value": 100,
+          "unit": "%",
+          "markers": ["80%", "100%", "150%"]
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "通知管理",
+      "icon": "bell",
+      "iconTone": "yellow",
+      "items": [
+        {
+          // emailConfig：开关 + 邮箱输入框 + 多个复选项
+          "id": "emailNotifications",
+          "type": "emailConfig",
+          "title": "邮件通知",
+          "description": "接收每日发布报告和异常提醒",
+          "enabled": true,
+          "email": "user@example.com",
+          "checks": [
+            { "id": "dailySummary", "label": "每日摘要", "checked": true },
+            { "id": "publishFailed", "label": "发布失败", "checked": true },
+            { "id": "quotaWarning", "label": "配额预警", "checked": false }
+          ]
+        },
+        {
+          // timeRange：开关 + 开始/结束时间
+          "id": "quietHours",
+          "type": "timeRange",
+          "title": "免打扰时段",
+          "description": "设置不发送通知的时间段",
+          "enabled": false,
+          "start": "22:00",
+          "end": "08:00",
+          "separatorLabel": "至"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "安全隐私",
+      "icon": "shield",
+      "iconTone": "green",
+      "items": [
+        {
+          // toggleStatusRow：开关右侧还会显示状态徽标
+          "id": "dataEncryption",
+          "type": "toggleStatusRow",
+          "title": "敏感数据加密",
+          "description": "使用 AES-256 加密存储账号凭证",
+          "enabled": true,
+          "statusLabel": "已启用",
+          "statusTone": "green"
+        },
+        {
+          // dangerZone：危险操作区，可放多个高风险动作
+          "id": "dangerZone",
+          "type": "dangerZone",
+          "title": "危险区域",
+          "items": [
+            {
+              "action": "clearAllData",
+              "label": "清除所有数据",
+              "buttonLabel": "清除数据",
+              "tone": "red"
+            },
+            {
+              "action": "resetSettings",
+              "label": "重置系统设置",
+              "buttonLabel": "重置",
+              "tone": "default"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advanced",
+      "title": "高级选项",
+      "icon": "settings",
+      "iconTone": "orange",
+      "items": [
+        {
+          // developerConfig：开发者模式开关 + 展开后的高级面板
+          "id": "developerMode",
+          "type": "developerConfig",
+          "title": "开发者模式",
+          "description": "启用调试信息和高级功能",
+          "enabled": false,
+          "panelTitle": "开发者选项",
+          "logLevelLabel": "日志级别",
+          "logLevel": "INFO",
+          "logLevelOptions": ["ERROR", "WARNING", "INFO", "DEBUG", "VERBOSE"],
+          "driverPathLabel": "Selenium 驱动路径",
+          "driverPath": "/usr/local/bin/chromedriver",
+          "headlessLabel": "无头模式（Headless）",
+          "headlessEnabled": true
+        },
+        {
+          // backupRestore：导入导出区块
+          "id": "backupRestore",
+          "type": "backupRestore",
+          "title": "备份与恢复",
+          "buttons": [
+            { "action": "exportConfig", "label": "导出配置" },
+            { "action": "importConfig", "label": "导入配置" }
+          ],
+          "meta": [
+            { "label": "上次备份", "value": "3 天前" },
+            { "label": "文件大小", "value": "12.5 MB" }
+          ],
+          "importAccept": ".json,.zip",
+          "importMaxSizeMB": 10
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "title": "关于系统",
+      "icon": "info",
+      "iconTone": "gray",
+      "items": [
+        {
+          // aboutHero：顶部品牌展示区
+          "id": "aboutHero",
+          "type": "aboutHero",
+          "logoText": "Op",
+          "productName": "Obsidian Publisher",
+          "description": "跨平台内容发布管理系统",
+          "statusLabel": "运行正常",
+          "statusTone": "green"
+        },
+        {
+          // keyValueList：纵向键值列表
+          "id": "aboutRuntime",
+          "type": "keyValueList",
+          "items": [
+            { "label": "Electron", "value": "v28.0.0" },
+            { "label": "Node.js", "value": "v18.19.0" },
+            { "label": "Chromium", "value": "v120.0.6099.56" },
+            { "label": "系统", "value": "macOS 14.2 (Darwin x64)" }
+          ]
+        },
+        {
+          // footerNote：页脚说明文案
+          "id": "aboutCopyright",
+          "type": "footerNote",
+          "value": "© 2024 Obsidian Publisher. Licensed under MIT."
+        }
+      ]
+    }
+  ],
+
+  // modals：全局弹窗默认文案
+  "modals": {
+    "confirm": {
+      "title": "确认操作",
+      "message": "此操作不可撤销，是否继续？",
+      "cancelLabel": "取消",
+      "confirmLabel": "确认"
+    }
+  },
+
+  // actions：动作级配置，主要给确认框、导入导出逻辑使用
+  "actions": {
+    "clearCache": {
+      "confirmTitle": "清理缓存数据",
+      "confirmMessage": "将清理临时文件、日志缓存和未使用的资源文件，此操作不可撤销。"
+    },
+    "clearAllData": {
+      "confirmTitle": "清除所有数据",
+      "confirmMessage": "此操作将删除所有账号配置、发布历史和系统设置，数据不可恢复。是否继续？"
+    },
+    "resetSettings": {
+      "confirmTitle": "重置系统设置",
+      "confirmMessage": "此操作将恢复所有设置为默认值，但不会删除账号数据。是否继续？"
+    },
+    "exportConfig": {
+      "fileNamePrefix": "obsidian-publisher-config"
+    },
+    "importConfig": {
+      "startMessage": "正在导入配置: {fileName}",
+      "tooLargeMessage": "文件大小超过 {maxSizeMB}MB 限制"
+    }
+  }
+}

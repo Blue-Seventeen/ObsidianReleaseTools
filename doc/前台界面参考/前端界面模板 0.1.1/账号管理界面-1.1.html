@@ -1,0 +1,2270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 账号管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                            400: '#3d3d50',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 3s linear infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+
+        .status-dot {
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .platform-card {
+            transition: all 0.3s ease;
+        }
+
+        .platform-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .account-row {
+            transition: all 0.2s ease;
+        }
+
+        .account-row:hover {
+            background: rgba(139, 92, 246, 0.05);
+        }
+
+        .checkbox-custom {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #3d3d50;
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .checkbox-custom:checked {
+            background: #8b5cf6;
+            border-color: #8b5cf6;
+        }
+
+        .checkbox-custom:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 12px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .toggle-switch {
+            width: 44px;
+            height: 24px;
+            background: #2d2d3d;
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: #8b5cf6;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            left: 22px;
+        }
+
+        .dropdown-menu {
+            transform-origin: top right;
+            transition: all 0.2s ease;
+        }
+
+        .dropdown-menu.hidden {
+            opacity: 0;
+            transform: scale(0.95);
+            pointer-events: none;
+        }
+
+        .dropdown-menu:not(.hidden) {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+
+        /* 横向滚动条优化 */
+        .scrollbar-thin::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 3px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+
+        /* 隐藏滚动条但保持功能（可选） */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 确保卡片在滚动时对齐 */
+        .platform-card {
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+        }
+
+        /* 操作按钮默认显示，不再依赖 hover */
+.account-row .action-buttons {
+    opacity: 1 !important;
+    transform: translateX(0) !important;
+}
+
+/* 优化行悬停效果 */
+.account-row:hover {
+    background: rgba(139, 92, 246, 0.05);
+}
+
+/* 优先级标签样式优化 */
+[data-priority="high"] .priority-badge {
+    background: rgba(139, 92, 246, 0.2);
+    color: #8b5cf6;
+    border-color: rgba(139, 92, 246, 0.3);
+}
+
+[data-priority="medium"] .priority-badge {
+    background: rgba(6, 182, 212, 0.2);
+    color: #06b6d4;
+    border-color: rgba(6, 182, 212, 0.3);
+}
+
+[data-priority="low"] .priority-badge {
+    background: rgba(107, 114, 128, 0.2);
+    color: #9ca3af;
+    border-color: rgba(107, 114, 128, 0.3);
+}
+
+/* 账号列表横向滚动 */
+#accountTableWrapper {
+    cursor: grab;
+    user-select: none;
+}
+
+#accountTableWrapper:active {
+    cursor: grabbing;
+}
+
+/* 固定列阴影 */
+.sticky.left-0 {
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.3);
+}
+
+.sticky.right-0 {
+    box-shadow: -2px 0 8px rgba(0, 0, 0, 0.3);
+}
+
+/* 标签建议框动画 */
+#tagSuggestions {
+    animation: fadeIn 0.2s ease;
+}
+
+#tagSuggestions > div:first-child {
+    border-radius: 0.5rem 0.5rem 0 0;
+}
+
+#tagSuggestions > div:last-child {
+    border-radius: 0 0 0.5rem 0.5rem;
+}
+
+/* 表格行优化 */
+.account-row td {
+    white-space: nowrap;
+    vertical-align: middle;
+    height: 72px;
+}
+
+/* 彩色标签 */
+.account-row [class*="flex flex-wrap gap-1.5"] span {
+    transition: all 0.2s ease;
+}
+
+.account-row .flex.flex-wrap.gap-1\.5 span:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.2);
+}
+    </style>
+    <base target="_blank">
+<base target="_blank">
+</head>
+
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside
+        class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div
+                class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">账号管理</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">数据分析</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button
+                class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z">
+                    </path>
+                </svg>
+            </button>
+            <button
+                class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span
+                    class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+                    </path>
+                </svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">账号管理</h1>
+                <p class="text-gray-500 text-sm">集中管理多平台发布账号，监控状态与配额</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="glass-panel rounded-lg px-4 py-2 flex items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-accent-green rounded-full status-dot animate-pulse"></div>
+                        <span class="text-sm font-medium text-gray-300">6 个账号在线</span>
+                    </div>
+                    <div class="h-4 w-px bg-dark-600"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-accent-red rounded-full status-dot animate-pulse"></div>
+                        <span class="text-xs text-accent-red font-mono">1 个账号异常</span>
+                    </div>
+                </div>
+                <button onclick="showAddModal()"
+                    class="bg-accent-purple hover:bg-accent-purple/80 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    添加账号
+                </button>
+            </div>
+        </header>
+
+        <!-- 平台概览卡片 - 支持横向滚动 -->
+        <div class="relative mb-8 group" id="platformSection">
+            <!-- 左侧滚动提示 -->
+            <div id="scrollLeftHint"
+                class="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-gradient-to-r from-dark-900/90 to-transparent pointer-events-none opacity-0 transition-opacity duration-300 flex items-center justify-start pl-2">
+                <svg class="w-6 h-6 text-accent-purple animate-pulse" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </div>
+
+            <!-- 右侧滚动提示 -->
+            <div id="scrollRightHint"
+                class="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-12 h-12 bg-gradient-to-l from-dark-900/90 to-transparent pointer-events-none opacity-100 transition-opacity duration-300 flex items-center justify-end pr-2">
+                <svg class="w-6 h-6 text-accent-purple animate-pulse" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </div>
+
+            <!-- 滚动容器 -->
+            <div id="platformScroll" class="overflow-x-auto pb-4 hide-scrollbar cursor-grab active:cursor-grabbing"
+                style="scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;">
+                <div class="flex gap-6" style="width: max-content;">
+
+                    <!-- 微信公众号 -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('wechat')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-accent-green/20 flex items-center justify-center text-accent-green">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 01-.023-.156.49.49 0 01.201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.032zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.969-.982z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">微信公众号</div>
+                                    <div class="text-xs text-gray-500">2 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-green rounded-full status-dot"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">2</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-green font-mono">2</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 知乎 -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('zhihu')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-400">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M5.721 0C2.251 0 0 5.373 0 5.373s0 5.374 0 5.374S2.251 0 5.721 0zm12.558 0c3.47 0 5.721 5.373 5.721 5.373s0 5.374 0 5.374S21.749 0 18.279 0zM12 2.496c-5.246 0-9.504 4.258-9.504 9.504 0 5.246 4.258 9.504 9.504 9.504 5.246 0 9.504-4.258 9.504-9.504 0-5.246-4.258-9.504-9.504-9.504z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">知乎</div>
+                                    <div class="text-xs text-gray-500">1 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-green rounded-full status-dot"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">1</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-green font-mono">1</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CSDN -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('csdn')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">CSDN</div>
+                                    <div class="text-xs text-gray-500">2 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-yellow rounded-full status-dot animate-pulse"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">2</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-yellow font-mono">1</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 掘金 -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('juejin')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-blue-400/20 flex items-center justify-center text-blue-300">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">掘金</div>
+                                    <div class="text-xs text-gray-500">1 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-green rounded-full status-dot"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">1</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-green font-mono">1</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 示例：简书（新增平台演示滚动效果） -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('jianshu')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">简书</div>
+                                    <div class="text-xs text-gray-500">1 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-green rounded-full status-dot"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">1</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-green font-mono">1</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 示例：B站（新增平台演示滚动效果） -->
+                    <div class="glass-panel rounded-2xl p-5 glow-border platform-card cursor-pointer snap-start flex-shrink-0 w-[280px]"
+                        onclick="filterByPlatform('bilibili')">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path
+                                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-white">哔哩哔哩</div>
+                                    <div class="text-xs text-gray-500">1 个账号</div>
+                                </div>
+                            </div>
+                            <div class="w-2 h-2 bg-accent-green rounded-full status-dot"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-white font-mono">1</div>
+                                <div class="text-xs text-gray-500">总账号数</div>
+                            </div>
+                            <div class="bg-dark-700/30 rounded-lg p-2">
+                                <div class="text-lg font-bold text-accent-green font-mono">1</div>
+                                <div class="text-xs text-gray-500">可用账号数</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+
+        </div>
+
+        <!-- 账号列表工具栏 -->
+        <div class="glass-panel rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="relative">
+                    <svg class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <input type="text" placeholder="搜索账号..."
+                        class="bg-dark-700 border border-dark-600 rounded-lg pl-10 pr-4 py-2 text-sm text-gray-300 placeholder-gray-500 focus:outline-none focus:border-accent-purple w-64 transition-all">
+                </div>
+                <select
+                    class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                    <option value="all">全部平台</option>
+                    <option value="wechat">微信公众号</option>
+                    <option value="zhihu">知乎</option>
+                    <option value="csdn">CSDN</option>
+                    <option value="juejin">掘金</option>
+                </select>
+                <select
+                    class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                    <option value="all">全部状态</option>
+                    <option value="online">在线</option>
+                    <option value="offline">离线</option>
+                    <option value="error">异常</option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button class="text-sm text-gray-400 hover:text-white flex items-center gap-2 transition-all"
+                    onclick="toggleSelectAll()">
+                    <input type="checkbox" class="checkbox-custom" id="selectAll">
+                    <span>全选</span>
+                </button>
+                <div class="h-4 w-px bg-dark-600"></div>
+                <button
+                    class="text-sm text-gray-400 hover:text-accent-red flex items-center gap-2 transition-all disabled:opacity-50"
+                    disabled id="batchDelete">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
+                        </path>
+                    </svg>
+                    批量删除
+                </button>
+                <button
+                    class="text-sm text-gray-400 hover:text-accent-cyan flex items-center gap-2 transition-all disabled:opacity-50"
+                    disabled id="batchEnable">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    批量启用
+                </button>
+            </div>
+        </div>
+
+        <!-- 账号列表 -->
+        <div class="glass-panel rounded-2xl overflow-hidden glow-border flex flex-col max-h-[600px]"
+            id="accountListContainer">
+            <div class="overflow-auto hide-scrollbar flex-1" id="accountTableWrapper" style="cursor: grab;">
+                <table class="text-sm text-left min-w-[1400px] w-full">
+                    <thead class="bg-dark-700/50 text-gray-400 sticky top-0 z-10 backdrop-blur-sm">
+                        <tr>
+                            <th class="px-4 py-4 font-medium w-12 sticky left-0 bg-dark-700/50 z-20 backdrop-blur-sm">
+                                <input type="checkbox" class="checkbox-custom" onclick="toggleSelectAll()">
+                            </th>
+                            <th class="px-4 py-4 font-medium w-48">账号信息</th>
+                            <th class="px-4 py-4 font-medium w-32">平台</th>
+                            <th class="px-4 py-4 font-medium w-28">状态</th>
+                            <th class="px-4 py-4 font-medium w-24">优先级</th>
+                            <th class="px-4 py-4 font-medium w-40">标签</th>
+                            <th class="px-4 py-4 font-medium w-32">本月发布</th>
+                            <th class="px-4 py-4 font-medium w-40">配额状态</th>
+                            <th class="px-4 py-4 font-medium w-28">最后同步</th>
+                            <th class="px-4 py-4 font-medium w-40 text-right sticky right-0 bg-dark-700/50 z-20 backdrop-blur-sm">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-dark-600/50">
+                        <!-- 账号 1 -->
+                        <tr class="account-row group" data-priority="high" data-account-id="1">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-sm flex-shrink-0">技</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">技术笔记</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">gh_3a2b...</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-accent-green flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">微信公众号</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-green rounded-full status-dot flex-shrink-0"></span>
+                                    <span class="text-accent-green text-xs bg-accent-green/10 px-2 py-1 rounded-full whitespace-nowrap">在线</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent-purple/20 text-accent-purple border border-accent-purple/30 whitespace-nowrap">高优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30">技术</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-green-500/20 text-green-400 border border-green-500/30">后端</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">Go</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">28 / ∞</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-accent-green h-1.5 rounded-full" style="width: 28%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded whitespace-nowrap">时长卡</span>
+                                    <span class="text-white font-mono text-sm">45天</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-gradient-to-r from-accent-cyan to-accent-purple h-1.5 rounded-full" style="width: 75%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-gray-400 text-xs whitespace-nowrap">2分钟前</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="1" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 账号 2 -->
+                        <tr class="account-row group" data-priority="medium" data-account-id="2">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">程</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">程序员小王</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">prog_wang</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">知乎</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-green rounded-full status-dot flex-shrink-0"></span>
+                                    <span class="text-accent-green text-xs bg-accent-green/10 px-2 py-1 rounded-full whitespace-nowrap">在线</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30 whitespace-nowrap">中优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-purple-500/20 text-purple-400 border border-purple-500/30">职场</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">经验</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">38 / ∞</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-blue-500 h-1.5 rounded-full" style="width: 60%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-gray-400 bg-dark-600 px-2 py-0.5 rounded whitespace-nowrap">无限制</span>
+                                    <span class="text-white font-mono text-sm">API</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-blue-500 h-1.5 rounded-full" style="width: 100%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-gray-400 text-xs whitespace-nowrap">5分钟前</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="2" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 账号 3 - 异常状态 -->
+                        <tr class="account-row group" data-priority="low" data-account-id="3">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-red-400 to-red-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">代</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">代码人生</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">csdn_987...</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">CSDN</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-red rounded-full status-dot animate-pulse flex-shrink-0"></span>
+                                    <span class="text-accent-red text-xs bg-accent-red/10 px-2 py-1 rounded-full whitespace-nowrap">Cookie过期</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30 whitespace-nowrap">低优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-orange-500/20 text-orange-400 border border-orange-500/30">编程</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-red-500/20 text-red-400 border border-red-500/30">Java</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">15 / 50</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-accent-red h-1.5 rounded-full" style="width: 30%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-green bg-accent-green/10 px-2 py-0.5 rounded whitespace-nowrap">余额卡</span>
+                                    <span class="text-white font-mono text-sm">35篇</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-gradient-to-r from-accent-green to-accent-cyan h-1.5 rounded-full" style="width: 70%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-gray-400 text-xs whitespace-nowrap">3小时前</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="3" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 账号 4 -->
+                        <tr class="account-row group" data-priority="medium" data-account-id="4">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-300 to-blue-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">前</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">前端探险家</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">juejin_abc</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">掘金</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-green rounded-full status-dot flex-shrink-0"></span>
+                                    <span class="text-accent-green text-xs bg-accent-green/10 px-2 py-1 rounded-full whitespace-nowrap">在线</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30 whitespace-nowrap">中优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">前端</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-pink-500/20 text-pink-400 border border-pink-500/30">Vue</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-rose-500/20 text-rose-400 border border-rose-500/30">面试</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">28 / 50</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-blue-400 h-1.5 rounded-full" style="width: 56%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-green bg-accent-green/10 px-2 py-0.5 rounded whitespace-nowrap">余额卡</span>
+                                    <span class="text-white font-mono text-sm">22篇</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-gradient-to-r from-blue-400 to-blue-500 h-1.5 rounded-full" style="width: 44%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-gray-400 text-xs whitespace-nowrap">10分钟前</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="4" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 账号 5 -->
+                        <tr class="account-row group" data-priority="high" data-account-id="5">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-accent-purple to-pink-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">运</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">运维日记</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">gh_9f8e...</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-accent-green flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">微信公众号</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-yellow rounded-full status-dot animate-pulse flex-shrink-0"></span>
+                                    <span class="text-accent-yellow text-xs bg-accent-yellow/10 px-2 py-1 rounded-full whitespace-nowrap">同步中</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent-purple/20 text-accent-purple border border-accent-purple/30 whitespace-nowrap">高优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">运维</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-green-500/20 text-green-400 border border-green-500/30">Docker</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">17 / 100</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-accent-yellow h-1.5 rounded-full animate-pulse" style="width: 17%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded whitespace-nowrap">时长卡</span>
+                                    <span class="text-white font-mono text-sm">60天</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-gradient-to-r from-accent-cyan to-accent-purple h-1.5 rounded-full" style="width: 80%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-accent-yellow text-xs whitespace-nowrap">同步中...</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="5" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-red transition-all" title="取消同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                                                <tr class="account-row group" data-priority="high" data-account-id="5">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-accent-purple to-pink-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">运</div>
+                                    <div class="min-w-0">
+                                        <div class="text-white font-medium truncate">运维日记</div>
+                                        <div class="text-xs text-gray-500 font-mono truncate">gh_9f8e...</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-accent-green flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">微信公众号</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-yellow rounded-full status-dot animate-pulse flex-shrink-0"></span>
+                                    <span class="text-accent-yellow text-xs bg-accent-yellow/10 px-2 py-1 rounded-full whitespace-nowrap">同步中</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-accent-purple/20 text-accent-purple border border-accent-purple/30 whitespace-nowrap">高优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">运维</span>
+                                    <span class="px-2 py-0.5 rounded text-xs bg-green-500/20 text-green-400 border border-green-500/30">Docker</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">17 / 100</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-accent-yellow h-1.5 rounded-full animate-pulse" style="width: 17%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded whitespace-nowrap">时长卡</span>
+                                    <span class="text-white font-mono text-sm">60天</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-gradient-to-r from-accent-cyan to-accent-purple h-1.5 rounded-full" style="width: 80%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-accent-yellow text-xs whitespace-nowrap">同步中...</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="5" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-red transition-all" title="取消同步">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">复制配置</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        
+
+                        <!-- 账号 6 - 离线 -->
+<tr class="account-row group" data-priority="low" data-account-id="6">
+                            <td class="px-4 py-4 sticky left-0 bg-dark-800/50 z-10">
+                                <input type="checkbox" class="checkbox-custom account-checkbox" onchange="updateBatchActions()">
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">闲</div>
+                                    <div class="min-w-0">
+                                        <div class="text-accent-red font-medium truncate">闲置账号</div>
+                                        <div class="text-xs text-accent-red/70 font-mono truncate">csdn_inactive</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>
+                                    <span class="text-gray-300 text-sm truncate">CSDN</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 bg-accent-red rounded-full status-dot flex-shrink-0"></span>
+                                    <span class="text-accent-red text-xs bg-accent-red/10 px-2 py-1 rounded-full whitespace-nowrap">离线</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30 whitespace-nowrap">低优</span>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-xs bg-red-500/20 text-red-400 border border-red-500/30">闲置</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="text-white font-mono text-sm">0 / 50</div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5 mt-1.5">
+                                    <div class="bg-accent-red h-1.5 rounded-full" style="width: 0%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="text-xs text-accent-red bg-accent-red/10 px-2 py-0.5 rounded whitespace-nowrap">已禁用</span>
+                                    <span class="text-white font-mono text-sm">--</span>
+                                </div>
+                                <div class="w-24 bg-dark-700 rounded-full h-1.5">
+                                    <div class="bg-accent-red h-1.5 rounded-full" style="width: 0%"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-gray-400 text-xs whitespace-nowrap">7天前</td>
+                            <td class="px-4 py-4 text-right sticky right-0 bg-dark-800/50 z-10">
+                                <div class="flex items-center justify-end gap-1 action-buttons">
+                                    <button class="edit-btn p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" data-id="6" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-green transition-all" title="启用账号">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)" title="更多">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">测试连接</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除账号</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="px-6 py-4 border-t border-dark-600/50 flex items-center justify-between bg-dark-800/30 backdrop-blur-sm">
+                <div class="text-sm text-gray-500">
+                    显示 <span class="text-white">1-6</span> 条，共 <span class="text-white">6</span> 条
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        class="px-3 py-1.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-accent-purple disabled:opacity-50 transition-all"
+                        disabled>
+                        上一页
+                    </button>
+                    <button class="px-3 py-1.5 rounded-lg bg-accent-purple text-white">1</button>
+                    <button
+                        class="px-3 py-1.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-accent-purple transition-all"
+                        disabled>
+                        下一页
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 账号安全提示 -->
+        <div class="mt-6 glass-panel rounded-xl p-4 border-l-4 border-accent-cyan flex items-start gap-4">
+            <div
+                class="w-10 h-10 rounded-full bg-accent-cyan/20 flex items-center justify-center text-accent-cyan flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="flex-1">
+                <div class="text-white font-medium mb-1">账号安全建议</div>
+                <div class="text-sm text-gray-400 space-y-1">
+                    <p>• 建议每 30 天更新一次 Cookie 或 Token，避免因平台安全策略导致发布中断</p>
+                    <p>• 重要账号建议开启双因素认证，并在系统中配置备用凭证</p>
+                    <p>• 当前检测到 1 个账号存在异常登录风险（CSDN-代码人生），建议立即检查</p>
+                </div>
+            </div>
+            <button
+                class="px-4 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm transition-all whitespace-nowrap">
+                安全检测
+            </button>
+        </div>
+
+    </main>
+
+    <!-- 账号详情侧边抽屉（可选扩展） -->
+    <div id="accountDrawer"
+        class="fixed inset-y-0 right-0 w-96 bg-dark-800 border-l border-dark-600 transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-white">账号详情</h3>
+                <button onclick="closeDrawer()" class="text-gray-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="text-center mb-6">
+                <div
+                    class="w-20 h-20 rounded-full bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-2xl mx-auto mb-3">
+                    技
+                </div>
+                <div class="text-white font-medium text-lg">技术笔记</div>
+                <div class="text-xs text-gray-500 font-mono mt-1">gh_3a2b4c5d6e7f</div>
+                <div
+                    class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-green/10 text-accent-green text-xs">
+                    <span class="w-2 h-2 bg-accent-green rounded-full animate-pulse"></span>
+                    运行正常
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-dark-700/30 rounded-lg p-4">
+                    <div class="text-xs text-gray-500 mb-2">本月发布统计</div>
+                    <div class="text-2xl font-bold text-white font-mono">28 篇</div>
+                    <div class="text-xs text-gray-500 mt-1">较上月 +12%</div>
+                </div>
+
+                <div class="bg-dark-700/30 rounded-lg p-4">
+                    <div class="text-xs text-gray-500 mb-2">总阅读量</div>
+                    <div class="text-2xl font-bold text-white font-mono">45.2K</div>
+                    <div class="text-xs text-gray-500 mt-1">平均 1.6K / 篇</div>
+                </div>
+
+                <div class="bg-dark-700/30 rounded-lg p-4">
+                    <div class="text-xs text-gray-500 mb-2">最后同步</div>
+                    <div class="text-sm text-white">2024-01-15 14:32:18</div>
+                    <div class="text-xs text-accent-cyan mt-1">同步成功</div>
+                </div>
+            </div>
+
+            <div class="mt-6 space-y-2">
+                <button
+                    class="w-full py-2.5 rounded-lg bg-accent-purple text-white hover:bg-accent-purple/80 transition-all text-sm">
+                    编辑配置
+                </button>
+                <button
+                    class="w-full py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm">
+                    测试连接
+                </button>
+                <button
+                    class="w-full py-2.5 rounded-lg border border-accent-red/30 text-accent-red hover:bg-accent-red/10 transition-all text-sm">
+                    删除账号
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    </main>
+
+    <!-- 添加账号模态框 -->
+    <!-- 添加账号模态框 -->
+    <div id="addModal"
+        class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center overflow-y-auto">
+        <div class="glass-panel rounded-2xl w-full max-w-4xl m-4 transform scale-95 opacity-0 transition-all duration-300 flex flex-col max-h-[90vh]"
+            id="addModalContent">
+
+            <!-- 头部 -->
+            <div class="flex justify-between items-center p-6 border-b border-dark-600/50">
+                <div>
+                    <h3 class="text-xl font-bold text-white" id="modalTitle">添加新账号</h3>
+                    <p class="text-sm text-gray-500 mt-1" id="modalSubtitle">配置多平台发布账号及发文策略</p>
+                </div>
+                <button onclick="hideAddModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 内容区 - 分栏布局 -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <div class="grid grid-cols-12 gap-6">
+
+                    <!-- 左侧：基础信息（占5列） -->
+                    <div class="col-span-5 space-y-5">
+
+                        <!-- 1. 平台选择 -->
+                        <div class="space-y-2">
+                            <label class="block text-sm font-medium text-gray-300">选择平台 <span
+                                    class="text-accent-red">*</span></label>
+                            <div class="relative">
+                                <input type="text" id="platformSearch" placeholder="搜索平台..."
+                                    class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple mb-2"
+                                    oninput="filterPlatforms(this.value)">
+                                <div id="platformGrid"
+                                    class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto hide-scrollbar p-1">
+                                    <!-- 平台卡片由JS动态生成 -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. 账号名称 -->
+                        <div class="space-y-2">
+                            <label class="block text-sm font-medium text-gray-300">账号名称 <span
+                                    class="text-accent-red">*</span></label>
+                            <input type="text"
+                                class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
+                                placeholder="输入账号显示名称">
+                        </div>
+
+                        <!-- 3. 账号标签 -->
+                        <div class="space-y-2">
+                            <label class="block text-sm font-medium text-gray-300">账号标签</label>
+                            <div class="flex flex-wrap gap-2 mb-2" id="tagContainer">
+                                <!-- 标签动态添加到这里 -->
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" id="tagInput"
+                                    class="flex-1 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple"
+                                    placeholder="输入标签按回车添加（如：技术、生活）" onkeypress="handleTagInput(event)">
+                                <button onclick="addTag()"
+                                    class="px-3 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 transition-all">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <p class="text-xs text-gray-500">用于内容分组和筛选，可添加多个</p>
+                        </div>
+
+                        <!-- 10. 作者名称 -->
+                        <div class="space-y-2">
+                            <label class="block text-sm font-medium text-gray-300">作者名称</label>
+                            <input type="text"
+                                class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
+                                placeholder="公众号等需要作者信息的平台请填写">
+                        </div>
+
+                    </div>
+
+                    <!-- 右侧：策略与配置（占7列） -->
+                    <div class="col-span-7 space-y-5 border-l border-dark-600/50 pl-6">
+
+                        <!-- 标签页切换 -->
+                        <div class="flex gap-1 bg-dark-700/50 p-1 rounded-lg">
+                            <button onclick="switchTab('quota')" id="tab-quota"
+                                class="flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all bg-accent-purple text-white">
+                                配额策略
+                            </button>
+                            <button onclick="switchTab('login')" id="tab-login"
+                                class="flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all text-gray-400 hover:text-white">
+                                登录方式
+                            </button>
+                            <button onclick="switchTab('advanced')" id="tab-advanced"
+                                class="flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all text-gray-400 hover:text-white">
+                                高级配置
+                            </button>
+                        </div>
+
+                        <!-- 配额策略面板 -->
+                        <div id="panel-quota" class="space-y-5">
+
+                            <!-- 4. 配额分组 -->
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-300">配额分组 <span
+                                        class="text-accent-red">*</span></label>
+                                <select id="quotaGroup" onchange="updateQuotaType()"
+                                    class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all">
+                                    <option value="">选择配额分组...</option>
+                                    <option value="time-card-1">时长卡套餐 A（剩余 30 天）</option>
+                                    <option value="time-card-2">时长卡套餐 B（剩余 90 天）</option>
+                                    <option value="balance-card-1">余额卡 - 基础版（剩余 50 篇）</option>
+                                    <option value="balance-card-2">余额卡 - 专业版（剩余 200 篇）</option>
+                                    <option value="new">+ 新建配额分组</option>
+                                </select>
+                                <div id="quotaTypeBadge" class="hidden mt-2">
+                                    <span
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-cyan/10 text-accent-cyan">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                        时长卡：按日期余额计费
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- 5. 额度限制 -->
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-300">额度限制（篇/天）</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="number" min="0" value="0"
+                                        class="w-32 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all font-mono"
+                                        placeholder="0">
+                                    <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
+                                        <input type="checkbox" checked class="checkbox-custom"
+                                            onchange="toggleLimit(this)">
+                                        <span>无限制</span>
+                                    </label>
+                                </div>
+                                <p class="text-xs text-gray-500">0 表示不限制，使用配额分组默认值</p>
+                            </div>
+
+                            <!-- 6. 账号优先级 -->
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-300">账号优先级</label>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="priority" value="high" class="peer hidden">
+                                        <div
+                                            class="px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/50 text-center transition-all peer-checked:border-accent-purple peer-checked:bg-accent-purple/20 peer-checked:text-accent-purple">
+                                            <div class="text-sm font-medium">高优</div>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="priority" value="medium" class="peer hidden">
+                                        <div
+                                            class="px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/50 text-center transition-all peer-checked:border-accent-cyan peer-checked:bg-accent-cyan/20 peer-checked:text-accent-cyan">
+                                            <div class="text-sm font-medium">中优</div>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="priority" value="low" class="peer hidden" checked>
+                                        <div
+                                            class="px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/50 text-center transition-all peer-checked:border-gray-400 peer-checked:bg-gray-400/20 peer-checked:text-gray-300">
+                                            <div class="text-sm font-medium">低优</div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 7. 账号有效期 -->
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <label class="block text-sm font-medium text-gray-300">账号有效期</label>
+                                    <div class="toggle-switch" onclick="toggleExpiry(this)"></div>
+                                </div>
+
+                                <div id="expiryOptions" class="hidden space-y-3 pl-4 border-l-2 border-dark-600">
+                                    <div class="grid grid-cols-4 gap-2">
+                                        <button onclick="setExpiry(7)"
+                                            class="expiry-btn px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/30 text-xs text-gray-300 hover:border-accent-purple transition-all">
+                                            7 天
+                                        </button>
+                                        <button onclick="setExpiry(30)"
+                                            class="expiry-btn px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/30 text-xs text-gray-300 hover:border-accent-purple transition-all">
+                                            30 天
+                                        </button>
+                                        <button onclick="setExpiry(90)"
+                                            class="expiry-btn px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/30 text-xs text-gray-300 hover:border-accent-purple transition-all">
+                                            90 天
+                                        </button>
+                                        <button onclick="setExpiry('custom')"
+                                            class="expiry-btn px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/30 text-xs text-gray-300 hover:border-accent-purple transition-all">
+                                            自定义
+                                        </button>
+                                    </div>
+                                    <input type="date" id="customExpiry"
+                                        class="hidden w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-white text-sm">
+                                    <p class="text-xs text-gray-500">到期后凭证自动删除，账号标记为"已过期"</p>
+                                </div>
+                            </div>
+
+                            <!-- 9. 发文模板选择 -->
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-300">发文模板</label>
+                                <div class="flex gap-2">
+                                    <select
+                                        class="flex-1 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all">
+                                        <option value="default">默认模板（保留原始格式）</option>
+                                        <option value="tech">技术文章（代码高亮优化）</option>
+                                        <option value="minimal">极简风格（纯文本+图片）</option>
+                                        <option value="rich">富媒体风格（卡片式布局）</option>
+                                    </select>
+                                    <button onclick="previewTemplate()"
+                                        class="px-4 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 text-sm transition-all flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z">
+                                            </path>
+                                        </svg>
+                                        预览
+                                    </button>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- 登录方式面板（默认隐藏） -->
+                        <div id="panel-login" class="hidden space-y-4">
+
+                            <!-- 8. 登录方式配置 -->
+                            <div class="space-y-3">
+                                <label class="block text-sm font-medium text-gray-300">登录方式配置</label>
+                                <p class="text-xs text-gray-500">根据平台特性选择至少一种登录方式</p>
+
+                                <!-- 凭据登录（扫码） -->
+                                <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <div class="flex items-center gap-2">
+                                            <div class="toggle-switch active"
+                                                onclick="toggleLoginMethod(this, 'credential')"></div>
+                                            <span class="text-sm font-medium text-white">凭据登录（扫码/自动注入）</span>
+                                        </div>
+                                        <span
+                                            class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-1 rounded">推荐</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mb-3">启动后打开浏览器进行扫码登录，自动保存凭据用于下次自动注入</p>
+                                    <div id="login-credential" class="space-y-2">
+                                        <button onclick="startCredentialLogin()"
+                                            class="w-full py-2 bg-accent-purple/20 hover:bg-accent-purple/30 text-accent-purple rounded-lg text-sm transition-all flex items-center justify-center gap-2">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z">
+                                                </path>
+                                            </svg>
+                                            启动扫码登录
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 账号密码登录 -->
+                                <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <div class="flex items-center gap-2">
+                                            <div class="toggle-switch" onclick="toggleLoginMethod(this, 'password')">
+                                            </div>
+                                            <span class="text-sm font-medium text-white">账号密码登录</span>
+                                        </div>
+                                    </div>
+                                    <div id="login-password" class="hidden space-y-3">
+                                        <input type="text" placeholder="账号/邮箱/手机号"
+                                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple">
+                                        <input type="password" placeholder="密码"
+                                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple">
+                                    </div>
+                                </div>
+
+                                <!-- API 接口调用 -->
+                                <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <div class="flex items-center gap-2">
+                                            <div class="toggle-switch" onclick="toggleLoginMethod(this, 'api')"></div>
+                                            <span class="text-sm font-medium text-white">API 接口调用</span>
+                                        </div>
+                                    </div>
+                                    <div id="login-api" class="hidden space-y-3">
+                                        <input type="text" placeholder="AppID / Access Key"
+                                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple">
+                                        <div class="relative">
+                                            <input type="password" placeholder="SecretKey / Access Secret"
+                                                class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple">
+                                            <button
+                                                class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 hover:text-white">显示</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 测试连接按钮 -->
+                                <button onclick="testConnection()" id="testConnBtn" disabled
+                                    class="w-full py-3 rounded-lg bg-dark-600 text-gray-500 cursor-not-allowed transition-all flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                    </svg>
+                                    测试连接
+                                </button>
+                            </div>
+
+                        </div>
+
+                        <!-- 高级配置面板（默认隐藏） -->
+                        <div id="panel-advanced" class="hidden space-y-4">
+
+                            <!-- 11. 高级配置 JSON -->
+                            <div class="space-y-2">
+                                <label class="block text-sm font-medium text-gray-300">高级配置（JSON）</label>
+                                <p class="text-xs text-gray-500 mb-2">覆盖插件默认发文配置，如评论设置、排版规则等</p>
+                                <textarea
+                                    class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-3 text-sm text-white focus:outline-none focus:border-accent-purple transition-all h-48 font-mono resize-none"
+                                    placeholder='{
+  "comment": {
+    "enabled": true,
+    "autoReply": false
+  },
+  "format": {
+    "codeHighlight": "monokai",
+    "imageCompress": true
+  }
+}'></textarea>
+                                <div class="flex gap-2">
+                                    <button
+                                        class="text-xs text-accent-cyan hover:text-accent-cyan/80 transition-colors">加载默认配置</button>
+                                    <span class="text-gray-600">|</span>
+                                    <button class="text-xs text-gray-500 hover:text-white transition-colors">验证 JSON
+                                        格式</button>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部操作栏 -->
+            <div class="flex justify-between items-center p-6 border-t border-dark-600/50 bg-dark-800/50 rounded-b-2xl">
+                <div class="flex items-center gap-3">
+                    <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                    <span class="text-sm text-gray-400">添加后立即启用</span>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="hideAddModal()"
+                        class="px-5 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all">取消</button>
+                    <button onclick="submitAccountForm()" id="submitBtn"
+                        class="px-5 py-2.5 rounded-lg bg-accent-purple text-white hover:bg-accent-purple/80 transition-all shadow-lg shadow-accent-purple/20 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7">
+                            </path>
+                        </svg>
+                        <span id="submitBtnText">确认添加</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重新授权模态框 -->
+    <div id="reauthModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="glass-panel rounded-2xl w-full max-w-md p-6 text-center">
+            <div
+                class="w-16 h-16 rounded-full bg-accent-red/20 flex items-center justify-center text-accent-red mx-auto mb-4">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
+                    </path>
+                </svg>
+            </div>
+            <h3 class="text-xl font-bold text-white mb-2">需要重新授权</h3>
+            <p class="text-gray-400 mb-6">CSDN 账号 "代码人生" 的登录凭证已过期，请重新扫码或登录以恢复同步功能。</p>
+            <div class="flex gap-3">
+                <button onclick="hideReauthModal()"
+                    class="flex-1 px-4 py-3 rounded-lg border border-dark-600 text-gray-400 hover:text-white transition-all">稍后处理</button>
+                <button onclick="hideReauthModal()"
+                    class="flex-1 px-4 py-3 rounded-lg bg-accent-purple text-white hover:bg-accent-purple/80 transition-all">立即授权</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 下拉菜单切换
+        function toggleDropdown(btn) {
+            const dropdown = btn.nextElementSibling;
+            const allDropdowns = document.querySelectorAll('.dropdown-menu');
+
+            allDropdowns.forEach(d => {
+                if (d !== dropdown) d.classList.add('hidden');
+            });
+
+            dropdown.classList.toggle('hidden');
+        }
+
+        // 点击外部关闭
+        // 下拉菜单
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.relative')) {
+                document.querySelectorAll('.dropdown-menu').forEach(d => d.classList.add('hidden'));
+            }
+        });
+
+        // 全选功能
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const checkboxes = document.querySelectorAll('.account-checkbox');
+            const isChecked = selectAllCheckbox.checked;
+
+            checkboxes.forEach(cb => cb.checked = !isChecked);
+            selectAllCheckbox.checked = !isChecked;
+
+            updateBatchActions();
+        }
+
+        // 更新批量操作按钮状态
+        function updateBatchActions() {
+            const checkedBoxes = document.querySelectorAll('.account-checkbox:checked');
+            const batchDelete = document.getElementById('batchDelete');
+            const batchEnable = document.getElementById('batchEnable');
+            const selectAll = document.getElementById('selectAll');
+
+            const hasSelection = checkedBoxes.length > 0;
+            batchDelete.disabled = !hasSelection;
+            batchEnable.disabled = !hasSelection;
+
+            // 更新全选框状态
+            const totalBoxes = document.querySelectorAll('.account-checkbox').length;
+            selectAll.checked = checkedBoxes.length === totalBoxes && totalBoxes > 0;
+        }
+
+        // 平台筛选
+        function filterByPlatform(platform) {
+            const rows = document.querySelectorAll('.account-row');
+            rows.forEach(row => {
+                const platformCell = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+                if (platformCell.includes(platform)) {
+                    row.style.display = '';
+                    row.style.animation = 'fadeIn 0.3s ease';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // 模态框控制
+        function showAddModal() {
+            const modal = document.getElementById('addModal');
+            const content = document.getElementById('addModalContent');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function hideAddModal() {
+            const modal = document.getElementById('addModal');
+            const content = document.getElementById('addModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 300);
+        }
+
+        function showReauthModal() {
+            const modal = document.getElementById('reauthModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideReauthModal() {
+            const modal = document.getElementById('reauthModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 平台选择
+        function selectPlatform(btn) {
+            document.querySelectorAll('.platform-select').forEach(b => {
+                b.classList.remove('border-accent-purple', 'bg-accent-purple/10');
+                b.classList.add('border-dark-600', 'bg-dark-700/50');
+            });
+            btn.classList.remove('border-dark-600', 'bg-dark-700/50');
+            btn.classList.add('border-accent-purple', 'bg-accent-purple/10');
+        }
+
+        // 添加淡入动画
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(-10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 模拟实时状态更新
+        setInterval(() => {
+            const dots = document.querySelectorAll('.status-dot');
+            dots.forEach(dot => {
+                if (dot.classList.contains('animate-pulse')) {
+                    dot.style.opacity = Math.random() > 0.5 ? '1' : '0.4';
+                }
+            });
+        }, 2000);
+
+        // 平台卡片平滑横向滚动系统
+        const platformScroll = document.getElementById('platformScroll');
+        const scrollLeftHint = document.getElementById('scrollLeftHint');
+        const scrollRightHint = document.getElementById('scrollRightHint');
+
+        if (platformScroll) {
+            // 平滑滚动参数
+            const scrollState = {
+                target: 0,      // 目标位置
+                current: 0,     // 当前位置
+                ease: 0.08,     // 缓动系数 (越小越平滑)
+                isScrolling: false
+            };
+
+            // 线性插值函数
+            const lerp = (start, end, factor) => start + (end - start) * factor;
+
+            // 更新箭头显示状态
+            const updateHints = () => {
+                const maxScroll = platformScroll.scrollWidth - platformScroll.clientWidth;
+                const currentScroll = platformScroll.scrollLeft;
+
+                // 左侧箭头：不在最左端时显示
+                if (currentScroll > 10) {
+                    scrollLeftHint.classList.remove('opacity-0');
+                    scrollLeftHint.classList.add('opacity-100');
+                } else {
+                    scrollLeftHint.classList.remove('opacity-100');
+                    scrollLeftHint.classList.add('opacity-0');
+                }
+
+                // 右侧箭头：不在最右端时显示
+                if (currentScroll < maxScroll - 10) {
+                    scrollRightHint.classList.remove('opacity-0');
+                    scrollRightHint.classList.add('opacity-100');
+                } else {
+                    scrollRightHint.classList.remove('opacity-100');
+                    scrollRightHint.classList.add('opacity-0');
+                }
+            };
+
+            // 动画循环
+            const animate = () => {
+                if (scrollState.isScrolling) {
+                    // 使用 lerp 实现平滑过渡
+                    scrollState.current = lerp(scrollState.current, scrollState.target, scrollState.ease);
+
+                    // 接近目标时停止动画
+                    if (Math.abs(scrollState.target - scrollState.current) < 0.5) {
+                        scrollState.current = scrollState.target;
+                        scrollState.isScrolling = false;
+                    }
+
+                    platformScroll.scrollLeft = scrollState.current;
+                    updateHints();
+
+                    if (scrollState.isScrolling) {
+                        requestAnimationFrame(animate);
+                    }
+                }
+            };
+
+            // 滚轮事件处理
+            platformScroll.addEventListener('wheel', (e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                    e.preventDefault();
+
+                    const maxScroll = platformScroll.scrollWidth - platformScroll.clientWidth;
+
+                    // 更新目标位置（使用 deltaY 控制左右滚动）
+                    scrollState.target += e.deltaY * 1.5; // 灵敏度系数
+
+                    // 边界限制
+                    scrollState.target = Math.max(0, Math.min(scrollState.target, maxScroll));
+
+                    // 启动动画
+                    if (!scrollState.isScrolling) {
+                        scrollState.isScrolling = true;
+                        scrollState.current = platformScroll.scrollLeft;
+                        requestAnimationFrame(animate);
+                    }
+                }
+            }, { passive: false });
+
+            // 监听原生滚动（用户手动拖动滚动条时同步状态）
+            platformScroll.addEventListener('scroll', () => {
+                if (!scrollState.isScrolling) {
+                    scrollState.target = platformScroll.scrollLeft;
+                    scrollState.current = platformScroll.scrollLeft;
+                    updateHints();
+                }
+            }, { passive: true });
+
+            // 初始化箭头状态
+            updateHints();
+
+            // 窗口大小改变时重新计算
+            window.addEventListener('resize', updateHints, { passive: true });
+        }
+    </script>
+
+    <script>
+        // 抽屉控制
+        function openDrawer() {
+            document.getElementById('accountDrawer').classList.remove('translate-x-full');
+        }
+
+        function closeDrawer() {
+            document.getElementById('accountDrawer').classList.add('translate-x-full');
+        }
+
+        // 为账号行添加点击事件
+        document.querySelectorAll('.account-row').forEach(row => {
+            row.addEventListener('dblclick', openDrawer);
+        });
+    </script>
+
+    <script>
+        // 平台数据
+        const platforms = [
+            { id: 'wechat', name: '微信公众号', icon: 'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348z', color: 'accent-green' },
+            { id: 'zhihu', name: '知乎', icon: 'M5.721 0C2.251 0 0 5.373 0 5.373s0 5.374 0 5.374S2.251 0 5.721 0zm12.558 0c3.47 0 5.721 5.373 5.721 5.373s0 5.374 0 5.374S21.749 0 18.279 0zM12 2.496c-5.246 0-9.504 4.258-9.504 9.504 0 5.246 4.258 9.504 9.504 9.504 5.246 0 9.504-4.258 9.504-9.504 0-5.246-4.258-9.504-9.504-9.504z', color: 'blue-500' },
+            { id: 'csdn', name: 'CSDN', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z', color: 'red-500' },
+            { id: 'juejin', name: '掘金', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z', color: 'blue-400' },
+            { id: 'jianshu', name: '简书', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z', color: 'orange-500' },
+            { id: 'bilibili', name: '哔哩哔哩', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z', color: 'pink-500' }
+        ];
+
+        // 初始化平台选择
+        function initPlatformSelect() {
+            renderPlatforms(platforms);
+        }
+
+        function renderPlatforms(list) {
+            const grid = document.getElementById('platformGrid');
+            grid.innerHTML = list.map(p => `
+        <button onclick="selectPlatform('${p.id}')" class="platform-card p-3 rounded-xl border border-dark-600 bg-dark-700/30 hover:border-accent-purple hover:bg-accent-purple/10 transition-all flex items-center gap-2 group" data-platform="${p.id}">
+            <div class="w-8 h-8 rounded-lg bg-${p.color}/20 flex items-center justify-center text-${p.color} group-hover:scale-110 transition-transform">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="${p.icon}"/></svg>
+            </div>
+            <span class="text-xs text-gray-300 group-hover:text-white">${p.name}</span>
+        </button>
+    `).join('');
+        }
+
+        function filterPlatforms(keyword) {
+            const filtered = platforms.filter(p => p.name.toLowerCase().includes(keyword.toLowerCase()));
+            renderPlatforms(filtered);
+        }
+
+        function selectPlatform(id) {
+            document.querySelectorAll('.platform-card').forEach(card => {
+                if (card.dataset.platform === id) {
+                    card.classList.add('border-accent-purple', 'bg-accent-purple/20');
+                    card.classList.remove('border-dark-600', 'bg-dark-700/30');
+                } else {
+                    card.classList.remove('border-accent-purple', 'bg-accent-purple/20');
+                    card.classList.add('border-dark-600', 'bg-dark-700/30');
+                }
+            });
+        }
+
+        // 标签管理
+        let tags = [];
+        function handleTagInput(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addTag();
+            }
+        }
+
+        function addTag() {
+            const input = document.getElementById('tagInput');
+            const value = input.value.trim();
+            if (value && !tags.includes(value)) {
+                tags.push(value);
+                renderTags();
+                input.value = '';
+            }
+        }
+
+        function removeTag(tag) {
+            tags = tags.filter(t => t !== tag);
+            renderTags();
+        }
+
+        function renderTags() {
+            const container = document.getElementById('tagContainer');
+            container.innerHTML = tags.map(tag => `
+        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-accent-purple/20 text-accent-purple text-xs">
+            ${tag}
+            <button onclick="removeTag('${tag}')" class="hover:text-white">&times;</button>
+        </span>
+    `).join('');
+        }
+
+        // 标签页切换
+        function switchTab(tab) {
+            ['quota', 'login', 'advanced'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('bg-accent-purple', 'text-white');
+                document.getElementById(`tab-${t}`).classList.add('text-gray-400');
+            });
+            document.getElementById(`panel-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.add('bg-accent-purple', 'text-white');
+            document.getElementById(`tab-${tab}`).classList.remove('text-gray-400');
+        }
+
+        // 配额类型更新
+        function updateQuotaType() {
+            const select = document.getElementById('quotaGroup');
+            const badge = document.getElementById('quotaTypeBadge');
+            const value = select.value;
+
+            if (value.includes('time-card')) {
+                badge.innerHTML = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-cyan/10 text-accent-cyan">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            时长卡：按日期余额计费
+        </span>`;
+                badge.classList.remove('hidden');
+            } else if (value.includes('balance-card')) {
+                badge.innerHTML = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-green/10 text-accent-green">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            余额卡：按篇数计费
+        </span>`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // 额度限制切换
+        function toggleLimit(checkbox) {
+            const input = checkbox.closest('.flex').querySelector('input[type=\"number\"]');
+            input.disabled = checkbox.checked;
+            input.value = checkbox.checked ? '0' : '';
+            input.classList.toggle('opacity-50', checkbox.checked);
+        }
+
+        // 有效期切换
+        function toggleExpiry(toggle) {
+            toggle.classList.toggle('active');
+            const options = document.getElementById('expiryOptions');
+            options.classList.toggle('hidden');
+        }
+
+        function setExpiry(days) {
+            document.querySelectorAll('.expiry-btn').forEach(btn => {
+                btn.classList.remove('border-accent-purple', 'bg-accent-purple/20', 'text-accent-purple');
+                btn.classList.add('border-dark-600', 'text-gray-300');
+            });
+            event.target.classList.remove('border-dark-600', 'text-gray-300');
+            event.target.classList.add('border-accent-purple', 'bg-accent-purple/20', 'text-accent-purple');
+
+            const customInput = document.getElementById('customExpiry');
+            if (days === 'custom') {
+                customInput.classList.remove('hidden');
+            } else {
+                customInput.classList.add('hidden');
+                // 计算日期
+                const date = new Date();
+                date.setDate(date.getDate() + days);
+                customInput.value = date.toISOString().split('T')[0];
+            }
+        }
+
+        // 登录方式切换
+        function toggleLoginMethod(toggle, method) {
+            toggle.classList.toggle('active');
+            const panel = document.getElementById(`login-${method}`);
+            panel.classList.toggle('hidden');
+            updateTestButton();
+        }
+
+        function updateTestButton() {
+            const btn = document.getElementById('testConnBtn');
+            const hasActive = document.querySelectorAll('#panel-login .toggle-switch.active').length > 0;
+            btn.disabled = !hasActive;
+            btn.classList.toggle('bg-accent-purple', hasActive);
+            btn.classList.toggle('text-white', hasActive);
+            btn.classList.toggle('hover:bg-accent-purple/80', hasActive);
+            btn.classList.toggle('bg-dark-600', !hasActive);
+            btn.classList.toggle('text-gray-500', !hasActive);
+            btn.classList.toggle('cursor-not-allowed', !hasActive);
+        }
+
+        // 模板预览
+        function previewTemplate() {
+            // 打开预览弹窗
+            alert('模板预览功能：显示文章渲染效果');
+        }
+
+        // 测试连接
+        function testConnection() {
+            const btn = document.getElementById('testConnBtn');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> 测试中...`;
+            btn.disabled = true;
+
+            setTimeout(() => {
+                btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 连接成功`;
+                btn.classList.remove('bg-accent-purple');
+                btn.classList.add('bg-accent-green');
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.classList.remove('bg-accent-green');
+                    btn.classList.add('bg-accent-purple');
+                    btn.disabled = false;
+                }, 2000);
+            }, 1500);
+        }
+
+        // 提交添加
+        function submitAddAccount() {
+            // 收集表单数据并提交
+            hideAddModal();
+            // 显示成功提示
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', initPlatformSelect);
+    </script>
+
+    <script>
+        // 账号列表纵向平滑滚动
+const accountTableWrapper = document.getElementById('accountTableWrapper');
+if (accountTableWrapper) {
+    let scrollTarget = 0;
+    let scrollCurrent = 0;
+    let isScrolling = false;
+    const ease = 0.1; // 缓动系数
+    
+    const lerp = (start, end, factor) => start + (end - start) * factor;
+    
+    const animateScroll = () => {
+        if (!isScrolling) return;
+        
+        scrollCurrent = lerp(scrollCurrent, scrollTarget, ease);
+        
+        if (Math.abs(scrollTarget - scrollCurrent) < 0.5) {
+            scrollCurrent = scrollTarget;
+            isScrolling = false;
+        }
+        
+        accountTableWrapper.scrollTop = scrollCurrent;
+        
+        if (isScrolling) {
+            requestAnimationFrame(animateScroll);
+        }
+    };
+    
+    accountTableWrapper.addEventListener('wheel', (e) => {
+        // 只有纵向滚动，不处理横向
+        if (Math.abs(e.deltaY) > 0) {
+            e.preventDefault();
+            
+            const maxScroll = accountTableWrapper.scrollHeight - accountTableWrapper.clientHeight;
+            scrollTarget += e.deltaY;
+            scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
+            
+            if (!isScrolling) {
+                isScrolling = true;
+                scrollCurrent = accountTableWrapper.scrollTop;
+                requestAnimationFrame(animateScroll);
+            }
+        }
+    }, { passive: false });
+    
+    // 支持拖拽滚动
+    let isDragging = false;
+    let startY = 0;
+    let startScrollTop = 0;
+    
+    accountTableWrapper.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        startY = e.pageY;
+        startScrollTop = accountTableWrapper.scrollTop;
+        accountTableWrapper.style.cursor = 'grabbing';
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const deltaY = e.pageY - startY;
+        accountTableWrapper.scrollTop = startScrollTop - deltaY;
+    });
+    
+    document.addEventListener('mouseup', () => {
+        isDragging = false;
+        accountTableWrapper.style.cursor = 'grab';
+    });
+}
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 配额管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                            400: '#3d3d50',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                            orange: '#f97316',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 3s linear infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+
+        .status-dot {
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .quota-card {
+            transition: all 0.3s ease;
+        }
+
+        .quota-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .checkbox-custom {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #3d3d50;
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .checkbox-custom:checked {
+            background: #8b5cf6;
+            border-color: #8b5cf6;
+        }
+
+        .checkbox-custom:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 12px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .toggle-switch {
+            width: 44px;
+            height: 24px;
+            background: #2d2d3d;
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: #8b5cf6;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            left: 22px;
+        }
+
+        .dropdown-menu {
+            transform-origin: top right;
+            transition: all 0.2s ease;
+        }
+
+        .dropdown-menu.hidden {
+            opacity: 0;
+            transform: scale(0.95);
+            pointer-events: none;
+        }
+
+        .dropdown-menu:not(.hidden) {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 配额类型标签 */
+        .quota-type-time {
+            background: rgba(6, 182, 212, 0.15);
+            color: #06b6d4;
+            border: 1px solid rgba(6, 182, 212, 0.3);
+        }
+
+        .quota-type-balance {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        /* 进度条动画 */
+        @keyframes progressPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .progress-pulse {
+            animation: progressPulse 2s ease-in-out infinite;
+        }
+
+        /* 预警动画 */
+        @keyframes warningPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+        }
+
+        .warning-pulse {
+            animation: warningPulse 2s infinite;
+        }
+
+        /* 模态框动画 */
+        .modal-enter {
+            animation: modalEnter 0.3s ease-out;
+        }
+
+        @keyframes modalEnter {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside
+        class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div
+                class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">账号管理</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">配额管理</span>
+            </button>
+            <button
+                class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                    </path>
+                </svg>
+                <span
+                    class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">发布记录</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button
+                class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z">
+                    </path>
+                </svg>
+            </button>
+            <button
+                class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span
+                    class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+                    </path>
+                </svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">配额管理</h1>
+                <p class="text-gray-500 text-sm">创建和管理配额分组，配置发布策略与预警规则</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="glass-panel rounded-lg px-4 py-2 flex items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-accent-cyan rounded-full status-dot animate-pulse"></div>
+                        <span class="text-sm font-medium text-gray-300">4 个时长卡分组</span>
+                    </div>
+                    <div class="h-4 w-px bg-dark-600"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-accent-green rounded-full status-dot animate-pulse"></div>
+                        <span class="text-sm font-medium text-gray-300">3 个余额卡分组</span>
+                    </div>
+                    <div class="h-4 w-px bg-dark-600"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-2 bg-accent-yellow rounded-full status-dot warning-pulse"></div>
+                        <span class="text-xs text-accent-yellow font-mono">2 个预警</span>
+                    </div>
+                </div>
+                <button onclick="showCreateModal()"
+                    class="bg-accent-purple hover:bg-accent-purple/80 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    创建配额分组
+                </button>
+            </div>
+        </header>
+
+        <!-- 配额概览卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- 总配额统计 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border quota-card">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-accent-purple/20 flex items-center justify-center text-accent-purple">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-400">总配额组</div>
+                            <div class="text-2xl font-bold text-white font-mono">7</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-500">关联账号</div>
+                        <div class="text-lg font-mono text-accent-purple">12</div>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-400">时长卡</span>
+                        <span class="text-accent-cyan font-mono">4 组</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-400">余额卡</span>
+                        <span class="text-accent-green font-mono">3 组</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时长卡总览 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border quota-card">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-400">时长卡总量</div>
+                            <div class="text-2xl font-bold text-white font-mono">245 天</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-500">即将到期</div>
+                        <div class="text-lg font-mono text-accent-yellow">3 组</div>
+                    </div>
+                </div>
+                <div class="w-full bg-dark-700 rounded-full h-2 mb-2">
+                    <div class="bg-gradient-to-r from-accent-cyan to-accent-purple h-2 rounded-full progress-pulse" style="width: 68%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500">
+                    <span>平均剩余 61 天</span>
+                    <span class="text-accent-cyan">68% 有效</span>
+                </div>
+            </div>
+
+            <!-- 余额卡总览 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border quota-card">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-accent-green/20 flex items-center justify-center text-accent-green">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-400">余额卡总量</div>
+                            <div class="text-2xl font-bold text-white font-mono">1,850 篇</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-500">本月消耗</div>
+                        <div class="text-lg font-mono text-accent-orange">342 篇</div>
+                    </div>
+                </div>
+                <div class="w-full bg-dark-700 rounded-full h-2 mb-2">
+                    <div class="bg-gradient-to-r from-accent-green to-accent-cyan h-2 rounded-full progress-pulse" style="width: 45%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500">
+                    <span>平均剩余 617 篇</span>
+                    <span class="text-accent-green">45% 已用</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 配额预警区域 -->
+        <div class="glass-panel rounded-2xl p-6 mb-8 border-l-4 border-accent-yellow">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-accent-yellow/20 flex items-center justify-center text-accent-yellow warning-pulse">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">配额预警</h3>
+                        <p class="text-sm text-gray-400">检测到 2 个分组需要关注</p>
+                    </div>
+                </div>
+                <button onclick="toggleAlertSettings()" class="text-sm text-gray-400 hover:text-white flex items-center gap-2 transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    预警设置
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 预警项 1 -->
+                <div class="bg-dark-700/50 rounded-xl p-4 flex items-center justify-between border border-accent-yellow/20">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-white font-medium">专业版时长卡</div>
+                            <div class="text-xs text-gray-400">剩余 5 天到期</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <div class="text-xs text-gray-500">关联账号</div>
+                            <div class="text-sm font-mono text-white">3 个</div>
+                        </div>
+                        <button class="px-3 py-1.5 rounded-lg bg-accent-yellow/20 text-accent-yellow text-xs hover:bg-accent-yellow/30 transition-all">
+                            续期
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 预警项 2 -->
+                <div class="bg-dark-700/50 rounded-xl p-4 flex items-center justify-between border border-accent-red/20">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-white font-medium">基础版余额卡</div>
+                            <div class="text-xs text-gray-400">剩余 12 篇 (8%)</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <div class="text-xs text-gray-500">关联账号</div>
+                            <div class="text-sm font-mono text-white">2 个</div>
+                        </div>
+                        <button class="px-3 py-1.5 rounded-lg bg-accent-red/20 text-accent-red text-xs hover:bg-accent-red/30 transition-all">
+                            充值
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 配额分组列表 -->
+        <div class="glass-panel rounded-2xl overflow-hidden glow-border">
+            <!-- 工具栏 -->
+            <div class="p-4 border-b border-dark-600/50 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <svg class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" fill="none"
+                            stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input type="text" placeholder="搜索配额分组..."
+                            class="bg-dark-700 border border-dark-600 rounded-lg pl-10 pr-4 py-2 text-sm text-gray-300 placeholder-gray-500 focus:outline-none focus:border-accent-purple w-64 transition-all">
+                    </div>
+                    <select
+                        class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                        <option value="all">全部类型</option>
+                        <option value="time">时长卡</option>
+                        <option value="balance">余额卡</option>
+                    </select>
+                    <select
+                        class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                        <option value="all">全部状态</option>
+                        <option value="active">生效中</option>
+                        <option value="warning">预警中</option>
+                        <option value="expired">已过期</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button class="text-sm text-gray-400 hover:text-white flex items-center gap-2 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        导出报表
+                    </button>
+                </div>
+            </div>
+
+            <!-- 列表内容 -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-dark-700/50 text-gray-400">
+                        <tr>
+                            <th class="px-6 py-4 font-medium w-12">
+                                <input type="checkbox" class="checkbox-custom">
+                            </th>
+                            <th class="px-6 py-4 font-medium">分组信息</th>
+                            <th class="px-6 py-4 font-medium">配额类型</th>
+                            <th class="px-6 py-4 font-medium">剩余额度</th>
+                            <th class="px-6 py-4 font-medium">使用进度</th>
+                            <th class="px-6 py-4 font-medium">关联账号</th>
+                            <th class="px-6 py-4 font-medium">状态</th>
+                            <th class="px-6 py-4 font-medium text-right">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-dark-600/50">
+                        <!-- 时长卡示例 1 -->
+                        <tr class="group hover:bg-dark-700/30 transition-all">
+                            <td class="px-6 py-4">
+                                <input type="checkbox" class="checkbox-custom">
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div class="text-white font-medium">专业版时长卡 A</div>
+                                        <div class="text-xs text-gray-500">企业级发布配额，支持多平台</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium quota-type-time">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    时长卡
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="text-white font-mono text-lg">45 天</div>
+                                <div class="text-xs text-gray-500">2024-04-15 到期</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="w-full bg-dark-700 rounded-full h-2 mb-1">
+                                    <div class="bg-accent-cyan h-2 rounded-full" style="width: 55%"></div>
+                                </div>
+                                <div class="text-xs text-gray-400">已用 55%</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex -space-x-2">
+                                    <div class="w-8 h-8 rounded-full bg-accent-purple flex items-center justify-center text-white text-xs border-2 border-dark-800">技</div>
+                                    <div class="w-8 h-8 rounded-full bg-accent-cyan flex items-center justify-center text-white text-xs border-2 border-dark-800">程</div>
+                                    <div class="w-8 h-8 rounded-full bg-accent-green flex items-center justify-center text-white text-xs border-2 border-dark-800">运</div>
+                                    <div class="w-8 h-8 rounded-full bg-dark-600 flex items-center justify-center text-gray-400 text-xs border-2 border-dark-800">+2</div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-green/10 text-accent-green">
+                                    <span class="w-1.5 h-1.5 bg-accent-green rounded-full animate-pulse"></span>
+                                    生效中
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button onclick="editQuota('1')" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        </svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="续期">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                        </svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
+                                            </svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">调整额度</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">管理账号</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除分组</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 余额卡示例 1 -->
+                        <tr class="group hover:bg-dark-700/30 transition-all">
+                            <td class="px-6 py-4">
+                                <input type="checkbox" class="checkbox-custom">
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div class="text-white font-medium">基础版余额卡</div>
+                                        <div class="text-xs text-gray-500">按篇计费，适合低频发布</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium quota-type-balance">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                    余额卡
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="text-white font-mono text-lg">12 篇</div>
+                                <div class="text-xs text-accent-red">⚠️ 低于预警阈值</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="w-full bg-dark-700 rounded-full h-2 mb-1">
+                                    <div class="bg-accent-red h-2 rounded-full" style="width: 92%"></div>
+                                </div>
+                                <div class="text-xs text-accent-red">已用 92%</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex -space-x-2">
+                                    <div class="w-8 h-8 rounded-full bg-accent-orange flex items-center justify-center text-white text-xs border-2 border-dark-800">代</div>
+                                    <div class="w-8 h-8 rounded-full bg-accent-pink flex items-center justify-center text-white text-xs border-2 border-dark-800">闲</div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-yellow/10 text-accent-yellow">
+                                    <span class="w-1.5 h-1.5 bg-accent-yellow rounded-full animate-pulse"></span>
+                                    预警中
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        </svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-green transition-all" title="充值">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                        </svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
+                                            </svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">调整额度</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">管理账号</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除分组</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- 更多示例行... -->
+                        <tr class="group hover:bg-dark-700/30 transition-all">
+                            <td class="px-6 py-4">
+                                <input type="checkbox" class="checkbox-custom">
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div class="text-white font-medium">试用版时长卡</div>
+                                        <div class="text-xs text-gray-500">7天免费试用</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium quota-type-time">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    时长卡
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="text-white font-mono text-lg">2 天</div>
+                                <div class="text-xs text-accent-red">⚠️ 即将到期</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="w-full bg-dark-700 rounded-full h-2 mb-1">
+                                    <div class="bg-accent-yellow h-2 rounded-full" style="width: 85%"></div>
+                                </div>
+                                <div class="text-xs text-accent-yellow">已用 85%</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex -space-x-2">
+                                    <div class="w-8 h-8 rounded-full bg-accent-purple flex items-center justify-center text-white text-xs border-2 border-dark-800">测</div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-accent-yellow/10 text-accent-yellow">
+                                    <span class="w-1.5 h-1.5 bg-accent-yellow rounded-full animate-pulse"></span>
+                                    即将到期
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" title="编辑">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        </svg>
+                                    </button>
+                                    <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="升级">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path>
+                                        </svg>
+                                    </button>
+                                    <div class="relative">
+                                        <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" onclick="toggleDropdown(this)">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
+                                            </svg>
+                                        </button>
+                                        <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white first:rounded-t-lg">查看详情</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">调整额度</a>
+                                            <a href="#" class="block px-4 py-2 text-sm text-gray-300 hover:bg-dark-600 hover:text-white">管理账号</a>
+                                            <div class="border-t border-dark-600"></div>
+                                            <a href="#" class="block px-4 py-2 text-sm text-accent-red hover:bg-dark-600 hover:text-accent-red last:rounded-b-lg">删除分组</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="px-6 py-4 border-t border-dark-600/50 flex items-center justify-between bg-dark-800/30 backdrop-blur-sm">
+                <div class="text-sm text-gray-500">
+                    显示 <span class="text-white">1-7</span> 条，共 <span class="text-white">7</span> 条
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        class="px-3 py-1.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-accent-purple disabled:opacity-50 transition-all"
+                        disabled>
+                        上一页
+                    </button>
+                    <button class="px-3 py-1.5 rounded-lg bg-accent-purple text-white">1</button>
+                    <button
+                        class="px-3 py-1.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-accent-purple transition-all"
+                        disabled>
+                        下一页
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 配额策略配置 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 智能分配策略 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                        </svg>
+                        智能分配策略
+                    </h3>
+                    <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <div class="text-sm font-medium text-white">优先级自动分配</div>
+                                <div class="text-xs text-gray-500 mt-1">根据账号优先级自动选择配额分组</div>
+                            </div>
+                            <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                        </div>
+                        <div class="space-y-2 mt-3">
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="w-16 text-gray-500">高优账号</span>
+                                <div class="flex-1 bg-dark-600 rounded-full h-1.5">
+                                    <div class="bg-accent-purple h-1.5 rounded-full" style="width: 100%"></div>
+                                </div>
+                                <span class="text-accent-purple">专业版时长卡</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="w-16 text-gray-500">中优账号</span>
+                                <div class="flex-1 bg-dark-600 rounded-full h-1.5">
+                                    <div class="bg-accent-cyan h-1.5 rounded-full" style="width: 70%"></div>
+                                </div>
+                                <span class="text-accent-cyan">标准版时长卡</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="w-16 text-gray-500">低优账号</span>
+                                <div class="flex-1 bg-dark-600 rounded-full h-1.5">
+                                    <div class="bg-accent-green h-1.5 rounded-full" style="width: 40%"></div>
+                                </div>
+                                <span class="text-accent-green">基础版余额卡</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between p-3 bg-dark-700/30 rounded-lg">
+                        <div>
+                            <div class="text-sm text-gray-300">负载均衡</div>
+                            <div class="text-xs text-gray-500">平均分配同一优先级账号的配额消耗</div>
+                        </div>
+                        <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between p-3 bg-dark-700/30 rounded-lg">
+                        <div>
+                            <div class="text-sm text-gray-300">过期自动迁移</div>
+                            <div class="text-xs text-gray-500">配额到期前自动迁移到备用分组</div>
+                        </div>
+                        <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 预警规则设置 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                        </svg>
+                        预警规则配置
+                    </h3>
+                    <button class="text-xs text-gray-500 hover:text-white transition-colors">重置默认</button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 时长卡预警 -->
+                    <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-8 h-8 rounded-lg bg-accent-cyan/20 flex items-center justify-center text-accent-cyan">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <div class="text-sm font-medium text-white">时长卡预警</div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-400">到期前提醒</span>
+                                <select class="bg-dark-600 border border-dark-500 rounded px-2 py-1 text-xs text-white">
+                                    <option>7 天</option>
+                                    <option>14 天</option>
+                                    <option>30 天</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-400">使用率预警</span>
+                                <select class="bg-dark-600 border border-dark-500 rounded px-2 py-1 text-xs text-white">
+                                    <option>80%</option>
+                                    <option>90%</option>
+                                    <option>95%</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 余额卡预警 -->
+                    <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-8 h-8 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                            </div>
+                            <div class="text-sm font-medium text-white">余额卡预警</div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-400">剩余篇数预警</span>
+                                <select class="bg-dark-600 border border-dark-500 rounded px-2 py-1 text-xs text-white">
+                                    <option>20 篇</option>
+                                    <option>50 篇</option>
+                                    <option>100 篇</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-400">使用率预警</span>
+                                <select class="bg-dark-600 border border-dark-500 rounded px-2 py-1 text-xs text-white">
+                                    <option>80%</option>
+                                    <option>90%</option>
+                                    <option>95%</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 通知方式 -->
+                    <div class="flex items-center justify-between p-3 bg-dark-700/30 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                            </svg>
+                            <span class="text-sm text-gray-300">邮件通知</span>
+                        </div>
+                        <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between p-3 bg-dark-700/30 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                            </svg>
+                            <span class="text-sm text-gray-300">站内通知</span>
+                        </div>
+                        <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                    </div>
+                </div>
+
+                <button class="w-full mt-6 py-2.5 rounded-lg border border-accent-purple text-accent-purple hover:bg-accent-purple hover:text-white transition-all text-sm font-medium">
+                    保存策略配置
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 创建配额分组模态框 -->
+    <div id="createModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="glass-panel rounded-2xl w-full max-w-2xl m-4 modal-enter">
+            <!-- 头部 -->
+            <div class="flex justify-between items-center p-6 border-b border-dark-600/50">
+                <div>
+                    <h3 class="text-xl font-bold text-white">创建配额分组</h3>
+                    <p class="text-sm text-gray-500 mt-1">配置新的配额分组并设置使用策略</p>
+                </div>
+                <button onclick="hideCreateModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 内容 -->
+            <div class="p-6 space-y-6">
+                <!-- 基本信息 -->
+                <div class="space-y-4">
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-300">分组名称 <span class="text-accent-red">*</span></label>
+                        <input type="text" id="groupName"
+                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
+                            placeholder="输入配额分组名称">
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-300">分组描述</label>
+                        <textarea id="groupDesc" rows="2"
+                            class                    
+</div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-300">分组描述</label>
+                        <textarea id="groupDesc" rows="2"
+                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all resize-none"
+                            placeholder="描述该分组的用途和特点"></textarea>
+                    </div>
+                </div>
+
+                <!-- 订阅分组选择 -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-medium text-gray-300">选择订阅 <span class="text-accent-red">*</span></label>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="subscriptionList">
+                        <!-- 时长卡选项 -->
+                        <div class="subscription-option cursor-pointer rounded-xl border-2 border-dark-600 bg-dark-700/50 p-4 hover:border-accent-cyan transition-all group"
+                            onclick="selectSubscription(this, 'time')" data-type="time" data-id="sub_001">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-lg bg-accent-cyan/20 flex items-center justify-center text-accent-cyan group-hover:scale-110 transition-transform">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-white font-medium text-sm">专业版时长卡</span>
+                                        <span class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded">时长卡</span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-1">剩余 45 天 · 每日 30 篇</div>
+                                    <div class="text-xs text-accent-cyan mt-1">12h 30m 后重置</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 余额卡选项 -->
+                        <div class="subscription-option cursor-pointer rounded-xl border-2 border-dark-600 bg-dark-700/50 p-4 hover:border-accent-green transition-all group"
+                            onclick="selectSubscription(this, 'balance')" data-type="balance" data-id="sub_002">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green group-hover:scale-110 transition-transform">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-white font-medium text-sm">基础版余额卡</span>
+                                        <span class="text-xs text-accent-green bg-accent-green/10 px-2 py-0.5 rounded">余额卡</span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-1">剩余 12 篇 · 永久有效</div>
+                                    <div class="text-xs text-accent-orange mt-1">⚠️ 低于预警阈值</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 更多订阅选项 -->
+                        <div class="subscription-option cursor-pointer rounded-xl border-2 border-dark-600 bg-dark-700/50 p-4 hover:border-accent-purple transition-all group"
+                            onclick="selectSubscription(this, 'time')" data-type="time" data-id="sub_003">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple group-hover:scale-110 transition-transform">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-white font-medium text-sm">企业版时长卡</span>
+                                        <span class="text-xs text-accent-purple bg-accent-purple/10 px-2 py-0.5 rounded">时长卡</span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-1">剩余 90 天 · 每日 100 篇</div>
+                                    <div class="text-xs text-accent-purple mt-1">8h 15m 后重置</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="selectedSubscription" value="">
+                </div>
+
+                <!-- 额度限制配置 -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-sm font-medium text-gray-300">额度限制（客户端二重限制）</label>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500">启用限制</span>
+                            <div class="toggle-switch active" id="quotaLimitToggle" onclick="toggleQuotaLimit()"></div>
+                        </div>
+                    </div>
+
+                    <div id="quotaLimitConfig" class="space-y-3 bg-dark-700/30 rounded-xl p-4 border border-dark-600">
+                        <div class="grid grid-cols-3 gap-4">
+                            <div class="space-y-2">
+                                <label class="text-xs text-gray-400 flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                                    </svg>
+                                    每日限制
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="dailyLimit" value="0" min="0"
+                                        class="w-full bg-dark-600 border border-dark-500 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all"
+                                        placeholder="0 = 无限制">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">篇</span>
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-xs text-gray-400 flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                    </svg>
+                                    每周限制
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="weeklyLimit" value="0" min="0"
+                                        class="w-full bg-dark-600 border border-dark-500 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all"
+                                        placeholder="0 = 无限制">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">篇</span>
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-xs text-gray-400 flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                    </svg>
+                                    每月限制
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="monthlyLimit" value="0" min="0"
+                                        class="w-full bg-dark-600 border border-dark-500 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all"
+                                        placeholder="0 = 无限制">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">篇</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-gray-500 bg-dark-600/50 rounded-lg p-2">
+                            <span class="text-accent-yellow">提示：</span> 设置 0 表示不限制，客户端将在达到任一限制时阻止发布
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分组有效期 -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-medium text-gray-300">分组有效期 <span class="text-accent-red">*</span></label>
+                    <div class="grid grid-cols-4 gap-3">
+                        <div class="validity-option cursor-pointer rounded-lg border-2 border-accent-purple bg-accent-purple/20 p-3 text-center transition-all"
+                            onclick="selectValidity(this, 7)">
+                            <div class="text-white font-medium">7 天</div>
+                            <div class="text-xs text-gray-400 mt-1">短期试用</div>
+                        </div>
+                        <div class="validity-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-purple/50 transition-all"
+                            onclick="selectValidity(this, 30)">
+                            <div class="text-white font-medium">30 天</div>
+                            <div class="text-xs text-gray-400 mt-1">月度方案</div>
+                        </div>
+                        <div class="validity-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-purple/50 transition-all"
+                            onclick="selectValidity(this, 90)">
+                            <div class="text-white font-medium">90 天</div>
+                            <div class="text-xs text-gray-400 mt-1">季度方案</div>
+                        </div>
+                        <div class="validity-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-purple/50 transition-all"
+                            onclick="selectValidity(this, 'custom')">
+                            <div class="text-white font-medium">自定义</div>
+                            <div class="text-xs text-gray-400 mt-1">指定日期</div>
+                        </div>
+                    </div>
+
+                    <!-- 自定义日期选择器（默认隐藏） -->
+                    <div id="customDatePicker" class="hidden">
+                        <input type="date" id="customExpiryDate"
+                            class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all">
+                    </div>
+
+                    <input type="hidden" id="selectedValidity" value="7">
+
+                    <div class="text-xs text-gray-500 bg-dark-700/30 rounded-lg p-3 border border-dark-600/50">
+                        <div class="flex items-start gap-2">
+                            <svg class="w-4 h-4 text-accent-red mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                            </svg>
+                            <div>
+                                <span class="text-gray-300 font-medium">过期提醒：</span>
+                                <span class="text-gray-400">分组过期后，使用该配额分组的账户都将无法发布资源。建议提前续期或迁移账号。</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部按钮 -->
+            <div class="flex justify-end gap-3 p-6 border-t border-dark-600/50">
+                <button onclick="hideCreateModal()" class="px-5 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm font-medium">
+                    取消
+                </button>
+                <button onclick="createQuotaGroup()" class="px-5 py-2.5 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white transition-all text-sm font-medium shadow-lg shadow-accent-purple/20 flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    创建分组
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 续期/充值模态框 -->
+    <div id="renewModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="glass-panel rounded-2xl w-full max-w-md m-4 modal-enter">
+            <div class="flex justify-between items-center p-6 border-b border-dark-600/50">
+                <div>
+                    <h3 id="renewModalTitle" class="text-xl font-bold text-white">续期时长卡</h3>
+                    <p id="renewModalDesc" class="text-sm text-gray-500 mt-1">延长配额分组的有效期</p>
+                </div>
+                <button onclick="hideRenewModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div id="renewOptions" class="grid grid-cols-2 gap-3">
+                    <!-- 动态生成选项 -->
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 p-6 border-t border-dark-600/50">
+                <button onclick="hideRenewModal()" class="px-5 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white transition-all text-sm font-medium">
+                    取消
+                </button>
+                <button onclick="confirmRenew()" class="px-5 py-2.5 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white transition-all text-sm font-medium shadow-lg shadow-accent-purple/20">
+                    确认支付
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 显示/隐藏创建模态框
+        function showCreateModal() {
+            document.getElementById('createModal').classList.remove('hidden');
+            document.getElementById('createModal').classList.add('flex');
+        }
+
+        function hideCreateModal() {
+            document.getElementById('createModal').classList.add('hidden');
+            document.getElementById('createModal').classList.remove('flex');
+        }
+
+        // 选择订阅
+        function selectSubscription(element, type) {
+            // 移除所有选中状态
+            document.querySelectorAll('.subscription-option').forEach(el => {
+                el.classList.remove('border-accent-cyan', 'border-accent-green', 'border-accent-purple', 'bg-dark-600');
+                el.classList.add('border-dark-600', 'bg-dark-700/50');
+            });
+
+            // 添加选中状态
+            element.classList.remove('border-dark-600', 'bg-dark-700/50');
+            if (type === 'time') {
+                element.classList.add('border-accent-cyan', 'bg-dark-600');
+            } else {
+                element.classList.add('border-accent-green', 'bg-dark-600');
+            }
+
+            document.getElementById('selectedSubscription').value = element.dataset.id;
+        }
+
+        // 切换额度限制
+        function toggleQuotaLimit() {
+            const toggle = document.getElementById('quotaLimitToggle');
+            const config = document.getElementById('quotaLimitConfig');
+            toggle.classList.toggle('active');
+
+            if (toggle.classList.contains('active')) {
+                config.classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                config.classList.add('opacity-50', 'pointer-events-none');
+            }
+        }
+
+        // 选择有效期
+        function selectValidity(element, value) {
+            document.querySelectorAll('.validity-option').forEach(el => {
+                el.classList.remove('border-accent-purple', 'bg-accent-purple/20');
+                el.classList.add('border-dark-600', 'bg-dark-700/50');
+            });
+
+            element.classList.remove('border-dark-600', 'bg-dark-700/50');
+            element.classList.add('border-accent-purple', 'bg-accent-purple/20');
+
+            document.getElementById('selectedValidity').value = value;
+
+            // 显示/隐藏自定义日期选择器
+            const customPicker = document.getElementById('customDatePicker');
+            if (value === 'custom') {
+                customPicker.classList.remove('hidden');
+            } else {
+                customPicker.classList.add('hidden');
+            }
+        }
+
+        // 创建分组
+        function createQuotaGroup() {
+            const name = document.getElementById('groupName').value;
+            const subscription = document.getElementById('selectedSubscription').value;
+            const validity = document.getElementById('selectedValidity').value;
+
+            if (!name || !subscription) {
+                alert('请填写必填项：分组名称和选择订阅');
+                return;
+            }
+
+            // 模拟创建成功
+            hideCreateModal();
+            showNotification('配额分组创建成功', 'success');
+        }
+
+        // 显示续期/充值模态框
+        function showRenewModal(type, id) {
+            const modal = document.getElementById('renewModal');
+            const title = document.getElementById('renewModalTitle');
+            const desc = document.getElementById('renewModalDesc');
+            const options = document.getElementById('renewOptions');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (type === 'time') {
+                title.textContent = '续期时长卡';
+                desc.textContent = '延长配额分组的有效期';
+                options.innerHTML = `
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-accent-cyan bg-accent-cyan/20 p-3 text-center">
+                        <div class="text-white font-bold">7 天</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 29.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-cyan/50">
+                        <div class="text-white font-bold">30 天</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 99.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-cyan/50">
+                        <div class="text-white font-bold">90 天</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 269.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-cyan/50">
+                        <div class="text-white font-bold">365 天</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 899.9</div>
+                    </div>
+                `;
+            } else {
+                title.textContent = '充值余额卡';
+                desc.textContent = '增加配额分组的可用篇数';
+                options.innerHTML = `
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-accent-green bg-accent-green/20 p-3 text-center">
+                        <div class="text-white font-bold">50 篇</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 19.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-green/50">
+                        <div class="text-white font-bold">200 篇</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 69.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-green/50">
+                        <div class="text-white font-bold">500 篇</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 149.9</div>
+                    </div>
+                    <div class="renew-option cursor-pointer rounded-lg border-2 border-dark-600 bg-dark-700/50 p-3 text-center hover:border-accent-green/50">
+                        <div class="text-white font-bold">2000 篇</div>
+                        <div class="text-xs text-gray-400 mt-1">¥ 499.9</div>
+                    </div>
+                `;
+            }
+        }
+
+        function hideRenewModal() {
+            const modal = document.getElementById('renewModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmRenew() {
+            hideRenewModal();
+            showNotification('操作成功，配额已更新', 'success');
+        }
+
+        // 通知提示
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 translate-x-full ${
+                type === 'success' ? 'bg-accent-green/90 text-white' : 'bg-accent-red/90 text-white'
+            }`;
+            notification.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    <span>${message}</span>
+                </div>
+            `;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.classList.remove('translate-x-full');
+            }, 100);
+
+            setTimeout(() => {
+                notification.classList.add('translate-x-full');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // 下拉菜单切换
+        function toggleDropdown(button) {
+            const dropdown = button.nextElementSibling;
+            const isHidden = dropdown.classList.contains('hidden');
+
+            // 关闭所有下拉菜单
+            document.querySelectorAll('.dropdown-menu').forEach(el => {
+                el.classList.add('hidden');
+            });
+
+            if (isHidden) {
+                dropdown.classList.remove('hidden');
+            }
+        }
+
+        // 点击外部关闭下拉菜单
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.relative')) {
+                document.querySelectorAll('.dropdown-menu').forEach(el => {
+                    el.classList.add('hidden');
+                });
+            }
+        });
+
+        // 点击模态框外部关闭
+        document.getElementById('createModal').addEventListener('click', function(e) {
+            if (e.target === this) hideCreateModal();
+        });
+        document.getElementById('renewModal').addEventListener('click', function(e) {
+            if (e.target === this) hideRenewModal();
+        });
+    </script>
+</body>
+</html>

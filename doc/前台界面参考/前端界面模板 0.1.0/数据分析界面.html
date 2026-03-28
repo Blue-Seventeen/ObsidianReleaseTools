@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 数据分析</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            orange: '#f97316',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '-1000px 0' },
+                            '100%': { backgroundPosition: '1000px 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        .chart-container {
+            position: relative;
+            height: 100%;
+            width: 100%;
+        }
+        .data-grid {
+            background-image: 
+                linear-gradient(rgba(139, 92, 246, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(139, 92, 246, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(6, 182, 212, 0.05) 100%);
+        }
+        .trend-up { color: #10b981; }
+        .trend-down { color: #ef4444; }
+        .heatmap-cell {
+            transition: all 0.3s ease;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.1);
+            z-index: 10;
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+    </style>
+</head>
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+        
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">发布渠道</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">数据分析</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+        
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">数据分析</h1>
+                <p class="text-gray-500 text-sm">深度洞察发布效能与平台表现</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- 时间筛选器 -->
+                <div class="glass-panel rounded-lg p-1 flex gap-1">
+                    <button class="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-purple/20 text-accent-purple transition-all">今日</button>
+                    <button class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all">本周</button>
+                    <button class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all">本月</button>
+                    <button class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all">全年</button>
+                </div>
+                <button class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4-4m0 0l-4 4m4-4v12"></path></svg>
+                    导出报告
+                </button>
+            </div>
+        </header>
+
+        <!-- 核心指标卡片 - 大数字风格 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">总阅读量</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +23.5%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono">128.5K</div>
+                <div class="text-xs text-gray-600">较上周期 +24,392</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">平均阅读完成率</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +5.2%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono">68.4%</div>
+                <div class="text-xs text-gray-600">行业平均 52%</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">互动转化率</span>
+                    <span class="trend-down text-xs flex items-center gap-1 bg-red-500/10 px-2 py-1 rounded-full">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path></svg>
+                        -2.1%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono">4.8%</div>
+                <div class="text-xs text-gray-600">点赞 + 评论 / 阅读</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">最佳发布时段</span>
+                    <span class="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-1 rounded-full">AI 推荐</span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono">20:00</div>
+                <div class="text-xs text-gray-600">周三、周五效果最佳</div>
+            </div>
+        </div>
+
+        <!-- 主图表区 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- 发布趋势图 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">发布趋势分析</h3>
+                        <p class="text-xs text-gray-500 mt-1">阅读量 vs 发布量 双轴对比</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="px-3 py-1 rounded-lg text-xs bg-accent-purple/20 text-accent-purple border border-accent-purple/30">阅读量</button>
+                        <button class="px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all">发布量</button>
+                        <button class="px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all">互动数</button>
+                    </div>
+                </div>
+                <div class="h-80 chart-container">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 平台分布 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">平台流量分布</h3>
+                    <button class="text-xs text-gray-500 hover:text-white">详情 →</button>
+                </div>
+                <div class="h-64 chart-container mb-4">
+                    <canvas id="platformChart"></canvas>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                            <span class="text-sm text-gray-300">微信公众号</span>
+                        </div>
+                        <span class="text-sm font-mono text-white">45.2%</span>
+                    </div>
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+                            <span class="text-sm text-gray-300">知乎</span>
+                        </div>
+                        <span class="text-sm font-mono text-white">28.7%</span>
+                    </div>
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <span class="text-sm text-gray-300">CSDN</span>
+                        </div>
+                        <span class="text-sm font-mono text-white">15.3%</span>
+                    </div>
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-blue-400"></div>
+                            <span class="text-sm text-gray-300">掘金</span>
+                        </div>
+                        <span class="text-sm font-mono text-white">10.8%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中部：热力图 + 内容表现 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- 发布热力图 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">发布活跃度热力图</h3>
+                        <p class="text-xs text-gray-500 mt-1">基于过去 6 个月的发布频率</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500">
+                        <span>少</span>
+                        <div class="flex gap-1">
+                            <div class="w-3 h-3 rounded bg-dark-700"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/30"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/50"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/70"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple"></div>
+                        </div>
+                        <span>多</span>
+                    </div>
+                </div>
+                
+                <!-- 月份标签 -->
+                <div class="flex gap-1 mb-2 ml-12">
+                    <span class="text-xs text-gray-600 w-8 text-center">1月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">2月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">3月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">4月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">5月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">6月</span>
+                </div>
+
+                <div class="space-y-1">
+                    <!-- 星期行 -->
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周一</span>
+                        <div class="flex gap-1" id="heatmap-mon"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周二</span>
+                        <div class="flex gap-1" id="heatmap-tue"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周三</span>
+                        <div class="flex gap-1" id="heatmap-wed"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周四</span>
+                        <div class="flex gap-1" id="heatmap-thu"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周五</span>
+                        <div class="flex gap-1" id="heatmap-fri"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周六</span>
+                        <div class="flex gap-1" id="heatmap-sat"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周日</span>
+                        <div class="flex gap-1" id="heatmap-sun"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 热门内容排行 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">热门内容 TOP 5</h3>
+                    <select class="bg-dark-700 border border-dark-600 rounded-lg text-xs px-2 py-1 text-gray-300 outline-none focus:border-accent-purple">
+                        <option>按阅读量</option>
+                        <option>按点赞数</option>
+                        <option>按分享数</option>
+                    </select>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">01</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Selenium 自动化测试实战：从零搭建企业级测试框架</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        12.5K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        892
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">02</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Obsidian 插件开发指南：构建你的知识管理系统</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        9.8K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        654
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 78%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">03</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">多平台内容分发策略：一次编写，处处发布</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        8.2K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        521
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 65%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">04</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Python 爬虫进阶：反反爬策略与数据清洗实战</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        6.5K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        438
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 52%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">05</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Markdown 高级语法：提升写作效率的 20 个技巧</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        5.1K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        389
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 40%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部：平台对比表格 + 关键词云 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- 平台详细对比 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border overflow-hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">平台效能对比</h3>
+                    <div class="flex gap-2">
+                        <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-500 hover:text-white transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        </button>
+                        <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-500 hover:text-white transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-500 border-b border-dark-600">
+                                <th class="pb-3 font-medium">平台</th>
+                                <th class="pb-3 font-medium text-right">发布数</th>
+                                <th class="pb-3 font-medium text-right">阅读量</th>
+                                <th class="pb-3 font-medium text-right">互动率</th>
+                                <th class="pb-3 font-medium text-right">粉丝增长</th>
+                                <th class="pb-3 font-medium text-center">趋势</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-dark-600/50">
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-green-600/20 flex items-center justify-center text-green-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 01-.023-.156.49.49 0 01.201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.032zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.969-.982z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">微信公众号</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">45</td>
+                                <td class="py-4 text-right font-mono text-white">58.2K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">5.2%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+1,240</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                        +12%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center text-blue-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M5.721 0C2.251 0 0 5.373 0 5.373s0 5.374 0 5.374S2.251 0 5.721 0zm12.558 0c3.47 0 5.721 5.373 5.721 5.373s0 5.374 0 5.374S21.749 0 18.279 0zM12 2.496c-5.246 0-9.504 4.258-9.504 9.504 0 5.246 4.258 9.504 9.504 9.504 5.246 0 9.504-4.258 9.504-9.504 0-5.246-4.258-9.504-9.504-9.504zM5.721 24c-3.47 0-5.721-5.373-5.721-5.373s0-5.374 0-5.374 2.251 10.747 5.721 10.747zm12.558 0c3.47 0 5.721-5.373 5.721-5.373s0-5.374 0-5.374-2.251 10.747-5.721 10.747z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">知乎</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">38</td>
+                                <td class="py-4 text-right font-mono text-white">36.9K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">8.7%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+892</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                        +8%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-red-600/20 flex items-center justify-center text-red-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">CSDN</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">32</td>
+                                <td class="py-4 text-right font-mono text-white">19.7K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">3.1%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+456</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-yellow-400 bg-yellow-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
+                                        0%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-blue-400/20 flex items-center justify-center text-blue-400">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">掘金</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">28</td>
+                                <td class="py-4 text-right font-mono text-white">13.9K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">6.4%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+328</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-red-400 bg-red-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path></svg>
+                                        -3%
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 关键词云 + 标签分析 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">热门标签</h3>
+                    <button class="text-xs text-gray-500 hover:text-white">全部 →</button>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 mb-6">
+                    <span class="px-3 py-1.5 rounded-full bg-accent-purple/20 text-accent-purple text-xs font-medium border border-accent-purple/30 hover:bg-accent-purple/30 cursor-pointer transition-all">Python</span>
+                    <span class="px-3 py-1.5 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs font-medium border border-accent-cyan/30 hover:bg-accent-cyan/30 cursor-pointer transition-all">Selenium</span>
+                    <span class="px-3 py-1.5 rounded-full bg-green-500/20 text-green-400 text-xs font-medium border border-green-500/30 hover:bg-green-500/30 cursor-pointer transition-all">自动化</span>
+                    <span class="px-3 py-1.5 rounded-full bg-blue-500/20 text-blue-400 text-xs font-medium border border-blue-500/30 hover:bg-blue-500/30 cursor-pointer transition-all">Obsidian</span>
+                    <span class="px-3 py-1.5 rounded-full bg-orange-500/20 text-orange-400 text-xs font-medium border border-orange-500/30 hover:bg-orange-500/30 cursor-pointer transition-all">爬虫</span>
+                    <span class="px-3 py-1.5 rounded-full bg-pink-500/20 text-pink-400 text-xs font-medium border border-pink-500/30 hover:bg-pink-500/30 cursor-pointer transition-all">效率工具</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">Markdown</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">测试</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">Java</span>
+                </div>
+
+                <div class="border-t border-dark-600 pt-4">
+                    <h4 class="text-sm font-medium text-gray-400 mb-3">标签效能分析</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Python</span>
+                                <span class="text-accent-purple">12.5K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-accent-purple h-1.5 rounded-full" style="width: 92%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Selenium</span>
+                                <span class="text-accent-cyan">8.3K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-accent-cyan h-1.5 rounded-full" style="width: 75%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Obsidian</span>
+                                <span class="text-blue-400">6.7K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-blue-400 h-1.5 rounded-full" style="width: 60%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // Chart.js 默认配置
+        Chart.defaults.color = '#6b7280';
+        Chart.defaults.borderColor = 'rgba(139, 92, 246, 0.1)';
+        Chart.defaults.font.family = 'Inter';
+
+        // 发布趋势图
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        const trendGradient = trendCtx.createLinearGradient(0, 0, 0, 400);
+        trendGradient.addColorStop(0, 'rgba(139, 92, 246, 0.3)');
+        trendGradient.addColorStop(1, 'rgba(139, 92, 246, 0)');
+
+        const trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                datasets: [{
+                    label: '阅读量',
+                    data: [45000, 52000, 48000, 61000, 58000, 72000, 68000, 85000, 92000, 88000, 95000, 128500],
+                    borderColor: '#8b5cf6',
+                    backgroundColor: trendGradient,
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true,
+                    pointBackgroundColor: '#8b5cf6',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }, {
+                    label: '发布量',
+                    data: [20, 24, 22, 28, 26, 32, 30, 38, 42, 40, 45, 58],
+                    borderColor: '#06b6d4',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    tension: 0.4,
+                    pointBackgroundColor: '#06b6d4',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 3,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(26, 26, 37, 0.9)',
+                        titleColor: '#fff',
+                        bodyColor: '#9ca3af',
+                        borderColor: 'rgba(139, 92, 246, 0.3)',
+                        borderWidth: 1,
+                        padding: 12,
+                        displayColors: true,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.y !== null) {
+                                    label += context.parsed.y >= 1000 ? (context.parsed.y/1000).toFixed(1) + 'K' : context.parsed.y;
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#6b7280'
+                        }
+                    },
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        grid: {
+                            color: 'rgba(139, 92, 246, 0.05)'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                return value >= 1000 ? (value/1000) + 'K' : value;
+                            }
+                        }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        grid: {
+                            drawOnChartArea: false,
+                        },
+                        ticks: {
+                            color: '#06b6d4'
+                        }
+                    }
+                }
+            }
+        });
+
+        // 平台分布环形图
+        const platformCtx = document.getElementById('platformChart').getContext('2d');
+        const platformChart = new Chart(platformCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['微信公众号', '知乎', 'CSDN', '掘金'],
+                datasets: [{
+                    data: [45.2, 28.7, 15.3, 10.8],
+                    backgroundColor: [
+                        '#10b981',
+                        '#3b82f6',
+                        '#ef4444',
+                        '#60a5fa'
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(26, 26, 37, 0.9)',
+                        titleColor: '#fff',
+                        bodyColor: '#9ca3af',
+                        borderColor: 'rgba(139, 92, 246, 0.3)',
+                        borderWidth: 1,
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 生成热力图数据
+        function generateHeatmap() {
+            const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+            const months = 6;
+            
+            days.forEach(day => {
+                const container = document.getElementById(`heatmap-${day}`);
+                for (let i = 0; i < months * 4; i++) { // 每月4周
+                    const intensity = Math.random();
+                    const cell = document.createElement('div');
+                    cell.className = 'heatmap-cell w-8 h-8 rounded-md cursor-pointer';
+                    
+                    let bgColor;
+                    if (intensity < 0.2) bgColor = 'rgba(139, 92, 246, 0.05)';
+                    else if (intensity < 0.4) bgColor = 'rgba(139, 92, 246, 0.2)';
+                    else if (intensity < 0.6) bgColor = 'rgba(139, 92, 246, 0.4)';
+                    else if (intensity < 0.8) bgColor = 'rgba(139, 92, 246, 0.6)';
+                    else bgColor = 'rgba(139, 92, 246, 0.9)';
+                    
+                    cell.style.backgroundColor = bgColor;
+                    cell.title = `${Math.floor(intensity * 10)} 篇发布`;
+                    container.appendChild(cell);
+                }
+            });
+        }
+
+        generateHeatmap();
+
+        // 模拟实时数据更新
+        setInterval(() => {
+            // 随机更新某些数值
+            const metrics = document.querySelectorAll('.metric-card .text-4xl');
+            metrics.forEach(metric => {
+                if (Math.random() > 0.7) {
+                    metric.style.opacity = '0.7';
+                    setTimeout(() => {
+                        metric.style.opacity = '1';
+                    }, 200);
+                }
+            });
+        }, 5000);
+    </script>
+</body>
+</html>

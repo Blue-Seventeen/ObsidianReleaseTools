@@ -1,0 +1,320 @@
+{
+  // 整个页面的文案配置
+  "page": {
+    // 页面主标题
+    "title": "配额管理",
+    // 页面副标题
+    "subtitle": "创建和管理配额分组，配置发布策略与预警规则",
+    // 右上角主按钮文案
+    "primaryActionLabel": "创建配额分组",
+    // 工具栏导出按钮文案
+    "exportLabel": "导出报表",
+    // 搜索框占位文案
+    "searchPlaceholder": "搜索配额分组...",
+    // 没有筛选结果时的提示
+    "emptyText": "没有符合当前筛选条件的配额分组。"
+  },
+
+  // 顶部状态摘要条
+  "headerSummary": {
+    // items 表示右上角那三段状态摘要
+    "items": [
+      {
+        // tone 表示颜色主题：cyan / green / yellow / purple / red / orange
+        "tone": "cyan",
+        // label 表示展示文本
+        "label": "4 个时长卡分组",
+        // pulse 为 true 时显示脉冲状态
+        "pulse": true
+      }
+    ]
+  },
+
+  // 顶部三个概览卡片
+  "overviewCards": [
+    {
+      // 卡片唯一标识
+      "id": "group_total",
+      // 图标类型，由前端映射为 SVG
+      "icon": "bolt",
+      // 颜色主题
+      "tone": "purple",
+      // 卡片标题
+      "title": "总配额组",
+      // 卡片主值
+      "value": "7",
+      // 右上角辅助标签
+      "sideLabel": "关联账号",
+      // 右上角辅助数值
+      "sideValue": "12",
+      // details 是卡片底部的明细行
+      "details": [
+        {
+          "label": "时长卡",
+          "value": "4 组",
+          "tone": "cyan"
+        }
+      ]
+    }
+  ],
+
+  // 列表区筛选器
+  "filters": {
+    // 类型筛选下拉
+    "typeOptions": [
+      { "value": "all", "label": "全部类型" },
+      { "value": "time", "label": "时长卡" },
+      { "value": "balance", "label": "余额卡" }
+    ],
+    // 状态筛选下拉
+    "statusOptions": [
+      { "value": "all", "label": "全部状态" },
+      { "value": "active", "label": "生效中" },
+      { "value": "warning", "label": "预警中" },
+      { "value": "expiring", "label": "即将到期" }
+    ]
+  },
+
+  // 配额分组表格数据
+  "quotaGroups": [
+    {
+      // 分组 ID
+      "id": "quota_time_pro_a",
+      // 分组名称
+      "name": "专业版时长卡 A",
+      // 分组说明
+      "description": "企业级发布配额，支持多平台",
+      // 配额类型：time / balance
+      "quotaType": "time",
+      // 配额类型展示文案
+      "quotaTypeLabel": "时长卡",
+      // 图标类型
+      "icon": "clock",
+      // 配色主题
+      "tone": "cyan",
+      // 剩余额度展示值
+      "remainingValue": "45 天",
+      // 剩余额度提示文案
+      "remainingHint": "2026-04-15 到期",
+      // 进度百分比
+      "progressPercent": 55,
+      // 进度说明文案
+      "progressText": "已用 55%",
+      // 进度条颜色主题
+      "progressTone": "cyan",
+      // 已关联账号头像数据
+      "accounts": [
+        { "id": "acc_001", "avatar": "技", "tone": "purple" }
+      ],
+      // 超出前三个后的账号数量
+      "extraAccountCount": 2,
+      // 状态 key
+      "status": "active",
+      // 状态显示文案
+      "statusLabel": "生效中",
+      // 状态颜色主题
+      "statusTone": "green",
+      // 表格快捷按钮
+      "quickAction": {
+        "type": "renew",
+        "label": "续期",
+        "tone": "cyan"
+      },
+      // 右侧更多菜单
+      "menuActions": [
+        { "label": "查看详情", "tone": "default" },
+        { "label": "删除分组", "tone": "red" }
+      ]
+    }
+  ],
+
+  // 表格分页信息
+  "pagination": {
+    "start": 1,
+    "end": 7,
+    "total": 7,
+    "currentPage": 1,
+    "totalPages": 1,
+    "prevLabel": "上一页",
+    "nextLabel": "下一页"
+  },
+
+  // 我的订阅横向卡片区
+  "subscriptions": {
+    "title": "我的订阅",
+    "subtitle": "共 6 个有效订阅，左右滑动查看更多",
+    "items": [
+      {
+        // 订阅 ID
+        "id": "sub_001",
+        // 订阅名称
+        "name": "专业版时长卡",
+        // 订阅类型
+        "type": "time",
+        // 订阅类型展示文案
+        "typeLabel": "时长卡",
+        // 主配色
+        "tone": "cyan",
+        // 订阅状态文案
+        "statusLabel": "生效中",
+        // 状态颜色
+        "statusTone": "green",
+        // 剩余额度标签
+        "remainingLabel": "剩余天数",
+        // 剩余额度值
+        "remainingValue": "45 天",
+        // 中间指标标题
+        "metricLabel": "今日已用 / 每日限额",
+        // 中间指标值
+        "metricValue": "18 / 30 篇",
+        // 进度条百分比
+        "progressPercent": 60,
+        // 进度条颜色
+        "progressTone": "cyan",
+        // 进度条左侧说明
+        "progressLeftText": "60% 已用",
+        // 进度条右侧说明
+        "progressRightText": "12 篇剩余",
+        // 卡片底部说明
+        "footerHint": "下次重置: 12h 30m",
+        // 卡片底部动作按钮文字
+        "footerActionLabel": "续期 →",
+        // 动作类型：renew / recharge
+        "footerActionType": "renew"
+      }
+    ],
+    // 横向列表最后一个“购买新订阅”卡片
+    "purchaseCard": {
+      "label": "购买新订阅"
+    }
+  },
+
+  // 策略配置区
+  "strategyConfig": {
+    // 智能分配策略
+    "allocation": {
+      "title": "智能分配策略",
+      "iconTone": "purple",
+      "enabled": true,
+      "items": [
+        {
+          "title": "优先级自动分配",
+          "description": "根据账号优先级自动选择配额分组",
+          "enabled": true,
+          // mappings 表示优先级与配额分组的映射关系
+          "mappings": [
+            {
+              "label": "高优账号",
+              "value": "专业版时长卡",
+              "tone": "purple",
+              "percent": 100
+            }
+          ]
+        }
+      ]
+    },
+    // 预警规则配置
+    "warnings": {
+      "title": "预警规则配置",
+      "iconTone": "yellow",
+      "resetLabel": "重置默认",
+      "groups": [
+        {
+          "title": "时长卡预警",
+          "tone": "cyan",
+          "rules": [
+            {
+              "label": "到期前提醒",
+              "selected": "7 天",
+              "options": ["7 天", "14 天", "30 天"]
+            }
+          ]
+        }
+      ],
+      "notifyChannels": [
+        {
+          "label": "邮件通知",
+          "icon": "mail",
+          "enabled": true
+        }
+      ],
+      "saveLabel": "保存策略配置"
+    }
+  },
+
+  // 创建分组弹窗
+  "createModal": {
+    "title": "创建配额分组",
+    "subtitle": "配置新的配额分组并关联账号",
+    "groupNameLabel": "分组名称",
+    "groupNamePlaceholder": "输入配额分组名称",
+    "groupDescLabel": "分组描述",
+    "groupDescPlaceholder": "描述该分组的用途和特点",
+    "subscriptionLabel": "选择订阅",
+    "accountLabel": "关联账号",
+    "accountSearchPlaceholder": "搜索本地账号...",
+    "selectedAccountsLabel": "已选择",
+    "selectedAccountsEmptyText": "暂无关联账号，请搜索添加",
+    "quotaLimitLabel": "额度限制（客户端二重限制）",
+    "quotaLimitEnabledLabel": "启用限制",
+    "quotaLimitHint": "设置 0 表示不限制，客户端将在达到任一限制时阻止发布",
+    "validityLabel": "分组有效期",
+    "expiryNoticeTitle": "过期提醒：",
+    "expiryNoticeBody": "分组过期后，使用该配额分组的账户都将无法发布资源。建议提前续期或迁移账号。",
+    "cancelLabel": "取消",
+    "submitLabel": "创建分组",
+    // 可选订阅列表
+    "subscriptionOptions": [
+      {
+        "id": "sub_001",
+        "type": "time",
+        "typeLabel": "时长卡",
+        "name": "专业版时长卡",
+        "description": "剩余 45 天 · 每日 30 篇",
+        "tone": "cyan"
+      }
+    ],
+    // 可关联账号列表
+    "accountOptions": [
+      {
+        "id": "acc_001",
+        "name": "技术博客主号",
+        "platform": "微信公众号",
+        "avatar": "技",
+        "tone": "purple"
+      }
+    ],
+    // 限额默认值
+    "defaultQuotaLimit": {
+      "enabled": true,
+      "daily": 0,
+      "weekly": 0,
+      "monthly": 0
+    },
+    // 有效期选项
+    "validityOptions": [
+      { "value": 7, "label": "7 天", "description": "短期试用" },
+      { "value": "custom", "label": "自定义", "description": "指定日期" }
+    ]
+  },
+
+  // 续期/充值弹窗
+  "renewModal": {
+    "cancelLabel": "取消",
+    "confirmLabel": "确认支付",
+    "time": {
+      "title": "续期时长卡",
+      "description": "延长配额分组的有效期",
+      "options": [
+        { "id": "time_7", "label": "7 天", "price": "¥ 29.9" }
+      ]
+    },
+    "balance": {
+      "title": "充值余额卡",
+      "description": "增加配额分组的可用篇数",
+      "options": [
+        { "id": "balance_50", "label": "50 篇", "price": "¥ 19.9" }
+      ]
+    }
+  }
+}

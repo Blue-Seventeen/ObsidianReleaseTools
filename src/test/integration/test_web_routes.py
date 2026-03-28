@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from src.main.web.app import create_app
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture()
+def app(tmp_path: Path):
+    return create_app(
+        root_path=tmp_path,
+        service_config_overrides={
+            "plugin_scan_path": str(REPO_ROOT / "plugins"),
+        },
+        testing=True,
+    )
+
+
+def test_console_shell_and_plugin_routes(app) -> None:
+    client = app.test_client()
+
+    page = client.get("/")
+    plugins = client.get("/api/plugins")
+    wechat_plugin = client.get("/api/plugins/plugin-mp.weixin.qq.com")
+
+    assert page.status_code == 200
+    assert "跨平台内容发布控制台" in page.get_data(as_text=True)
+    assert plugins.status_code == 200
+    assert plugins.get_json()["ok"] is True
+    assert any(item["plugin_id"] == "plugin-mp.weixin.qq.com" for item in plugins.get_json()["data"]["plugins"])
+    assert wechat_plugin.status_code == 200
+    assert wechat_plugin.get_json()["data"]["plugin_id"] == "plugin-mp.weixin.qq.com"
+
+
+def test_settings_accounts_and_activation_routes(app) -> None:
+    client = app.test_client()
+
+    settings_response = client.post(
+        "/api/settings/global",
+        json={"marker_name": "Hack3rxReleaseTools", "vault_path": "vault"},
+    )
+    create_account_response = client.post(
+        "/api/accounts",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-main",
+            "display_name": "Main WeChat",
+            "is_default": True,
+            "config": {"author": "Tester"},
+        },
+    )
+    activate_response = client.post("/api/accounts/plugin-mp.weixin.qq.com/wechat-main/activate", json={})
+    list_accounts_response = client.get("/api/accounts")
+
+    assert settings_response.status_code == 200
+    assert settings_response.get_json()["data"]["marker_name"] == "Hack3rxReleaseTools"
+    assert create_account_response.status_code == 201
+    assert create_account_response.get_json()["data"]["account_id"] == "wechat-main"
+    assert activate_response.status_code == 200
+    assert activate_response.get_json()["data"]["active"] is True
+    assert list_accounts_response.status_code == 200
+    assert any(item["account_id"] == "wechat-main" for item in list_accounts_response.get_json()["data"])
+
+
+def test_article_routes_scan_and_metadata_flow(app, tmp_path: Path) -> None:
+    client = app.test_client()
+    vault_root = tmp_path / "vault"
+    vault_root.mkdir(parents=True, exist_ok=True)
+    article_path = vault_root / "demo.md"
+    article_path.write_text("# Demo Article\n\nHello world.\n", encoding="utf-8")
+
+    client.post("/api/settings/global", json={"vault_path": str(vault_root)})
+    scan_response = client.post("/api/articles/scan", json={"vault_path": str(vault_root)})
+    write_metadata_response = client.post(
+        "/api/articles/metadata/write",
+        json={"file_path": str(article_path), "vault_root": str(vault_root)},
+    )
+    list_articles_response = client.get("/api/articles")
+
+    assert scan_response.status_code == 200
+    assert scan_response.get_json()["data"]["scanned_count"] == 1
+    assert write_metadata_response.status_code == 200
+    article_id = write_metadata_response.get_json()["data"]["article"]["article_id"]
+    assert article_id
+
+    detail_response = client.get(f"/api/articles/{article_id}")
+    assert detail_response.status_code == 200
+    assert detail_response.get_json()["data"]["article"]["article_id"] == article_id
+    assert len(list_articles_response.get_json()["data"]) == 1
+
+
+def test_message_routes_and_publish_routes_with_stubbed_publish_service(app) -> None:
+    client = app.test_client()
+
+    class PublishStub:
+        def list_tasks(self):
+            return {"ok": True, "tasks": [{"task_id": "publish-1", "status": "pending", "plugin_id": "plugin-demo", "account_id": "acct-1", "article_id": "art-1"}]}
+
+        def create_publish_task(self, payload):
+            return {"ok": True, "task": {"task_id": "publish-1", "status": "pending"}, "record": {"record_id": "rec-1"}}
+
+        def get_task(self, task_id, refresh=False):
+            return {"ok": True, "task": {"task_id": task_id, "status": "success"}, "latest_record": {"record_id": "rec-1"}}
+
+        def continue_challenge(self, task_id, payload=None):
+            return {"ok": True, "task": {"task_id": task_id, "status": "success"}}
+
+        def list_records(self, task_id=None):
+            return {"ok": True, "records": [{"record_id": "rec-1", "task_id": task_id or "publish-1"}]}
+
+        def list_plugin_messages(self, **kwargs):
+            return {"ok": True, "messages": [{"message_id": "msg-1", "plugin_id": "plugin-demo", "status": "pending", "title": "Need action", "level": "error", "category": "challenge"}]}
+
+        def poll_plugin_messages(self, payload=None):
+            return {"ok": True, "messages": [{"message_id": "msg-1"}]}
+
+        def ack_plugin_messages(self, payload=None):
+            return {"ok": True, "acknowledged_message_ids": list((payload or {}).get("message_ids") or [])}
+
+        def invoke_action_callback(self, payload=None):
+            return {"ok": True, "response": {"action_type": "open_page"}}
+
+    app.extensions["platform_services"].publish = PublishStub()
+
+    list_tasks_response = client.get("/api/publish/tasks")
+    create_task_response = client.post("/api/publish/tasks", json={"plugin_id": "plugin-demo"})
+    get_task_response = client.get("/api/publish/tasks/publish-1")
+    list_messages_response = client.get("/api/messages")
+    poll_messages_response = client.post("/api/messages/poll", json={"plugin_id": "plugin-demo"})
+    ack_messages_response = client.post("/api/messages/ack", json={"message_ids": ["msg-1"], "status": "resolved"})
+
+    assert list_tasks_response.status_code == 200
+    assert list_tasks_response.get_json()["data"]["tasks"][0]["task_id"] == "publish-1"
+    assert create_task_response.status_code == 201
+    assert create_task_response.get_json()["data"]["task"]["task_id"] == "publish-1"
+    assert get_task_response.status_code == 200
+    assert get_task_response.get_json()["data"]["task"]["status"] == "success"
+    assert list_messages_response.status_code == 200
+    assert list_messages_response.get_json()["data"]["messages"][0]["message_id"] == "msg-1"
+    assert poll_messages_response.status_code == 200
+    assert ack_messages_response.status_code == 200

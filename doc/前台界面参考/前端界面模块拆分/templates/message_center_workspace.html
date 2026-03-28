@@ -1,0 +1,36 @@
+    <main class="ml-64 p-8 max-w-[1600px] transition-all duration-300">
+
+        <header id="messagePageHeader" class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">消息中心</h1>
+                <p class="text-gray-500 text-sm">消息数据加载中...</p>
+            </div>
+        </header>
+
+        <div id="messageOverviewCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8"></div>
+
+        <div id="messageFilterBar" class="flex items-center gap-3 mb-6 overflow-x-auto pb-2"></div>
+
+        <div class="glass-panel rounded-2xl overflow-hidden glow-border">
+            <div id="messageListPanelHeader" class="p-4 border-b border-dark-600 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-white">消息列表</h3>
+                <div class="flex items-center gap-2 text-sm text-gray-500">
+                    <span>自动刷新</span>
+                    <div class="w-2 h-2 rounded-full bg-accent-green animate-pulse"></div>
+                </div>
+            </div>
+
+            <div class="divide-y divide-dark-600/50 max-h-[600px] overflow-y-auto" id="messageList">
+                <div class="p-8 text-center text-gray-500">消息数据加载中...</div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="messageDrawer" class="fixed inset-y-0 right-0 w-[520px] bg-dark-800 border-l border-dark-600 transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6" id="messageDrawerContent">
+            <div class="text-sm text-gray-500">请选择一条消息查看详情。</div>
+        </div>
+    </div>
+
+    <div id="overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 opacity-0 pointer-events-none transition-opacity duration-300" onclick="closeDrawer()"></div>

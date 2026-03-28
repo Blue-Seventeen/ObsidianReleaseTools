@@ -1,0 +1,173 @@
+{
+  // 整个全局概览页面的 mock 数据说明文件。
+  // 这个文件带中文注释，方便你核对字段含义；
+  // 真正给前端 fetch 的接口返回是纯 JSON，不会包含这些注释。
+
+  "comments": {
+    // 页面级说明，方便抓接口时快速理解每个主区块。
+    "meta": "页面元信息，包含生成时间和建议刷新间隔。",
+    "page": "页面头部区域的数据。",
+    "sidebar": "侧边栏消息角标数据。",
+    "metrics": "顶部四张指标卡的数据列表。",
+    "platformSection": "左侧平台连接状态区域的数据。",
+    "activitySection": "右侧最近动态和系统运行时长的数据。"
+  },
+
+  "meta": {
+    // 当前对象自己的用途说明。
+    "_comment": "页面元信息",
+    // 本次接口返回的生成时间。
+    "generatedAt": "2026-03-28T10:30:00+08:00",
+    // 前端建议的自动刷新间隔，单位毫秒。
+    "refreshIntervalMs": 60000
+  },
+
+  "page": {
+    "_comment": "页面头部区域",
+    // 页面主标题。
+    "title": "全局概览",
+    // 页面副标题/说明文案。
+    "description": "实时监控跨平台内容发布状态",
+    "systemStatus": {
+      "_comment": "右上角系统状态卡片",
+      // 右上角系统状态卡片的状态文案。
+      "label": "系统运行正常",
+      // 系统版本号。
+      "version": "v2.1.0",
+      // 状态语义色，前端据此选择绿色/黄色/红色等样式。
+      "tone": "success"
+    }
+  },
+
+  "sidebar": {
+    "_comment": "侧边栏消息中心角标",
+    // 左侧消息中心的未读角标数量。
+    "unreadMessageCount": 3
+  },
+
+  "metrics": [
+    {
+      // 顶部指标卡唯一标识。
+      "id": "published",
+      // 指标卡标题。
+      "label": "已发布文章",
+      // 指标卡数值。
+      "value": 1284,
+      // 数值后缀，比如百分号。
+      "suffix": "",
+      // 卡片右上角标签。
+      "tag": "本月",
+      // 视觉强调色。
+      "accent": "purple",
+      // 前端图标标识。
+      "icon": "document",
+      "trend": {
+        // 趋势类型，用来决定颜色和图标。
+        "type": "up",
+        // 趋势展示文案。
+        "label": "+12.5% 较上周"
+      }
+    },
+    {
+      "id": "platforms",
+      "label": "已连接平台",
+      "value": 8,
+      "suffix": "",
+      "tag": "活跃",
+      "accent": "cyan",
+      "icon": "share",
+      "trend": {
+        "type": "online",
+        "label": "6 个平台在线，2 个需关注"
+      }
+    },
+    {
+      "id": "tasks",
+      "label": "待处理任务",
+      "value": 23,
+      "suffix": "",
+      "tag": "队列中",
+      "accent": "orange",
+      "icon": "clock",
+      "trend": {
+        "type": "queue",
+        "label": "预计 45 分钟后完成"
+      }
+    },
+    {
+      "id": "successRate",
+      "label": "发布成功率",
+      "value": 98.2,
+      "suffix": "%",
+      "tag": "成功率",
+      "accent": "green",
+      "icon": "success",
+      "trend": {
+        "type": "success",
+        "label": "仍有 3 次失败任务待重试"
+      }
+    }
+  ],
+
+  "platformSection": {
+    "_comment": "平台连接状态区域",
+    // 左侧平台状态区域标题。
+    "title": "平台连接状态",
+    // 左侧区域右上角操作按钮文案。
+    "actionText": "管理账号 ->",
+    "items": [
+      {
+        // 单个平台卡片的唯一标识。
+        "id": "wechat",
+        // 平台名称。
+        "name": "微信公众号",
+        // 平台下方的账号配置摘要。
+        "accountSummary": "2 个账号已配置",
+        // 平台状态语义色。
+        "statusTone": "success",
+        // 平台状态文案。
+        "statusLabel": "全部在线",
+        // 在线账号数。
+        "onlineAccounts": 2,
+        // 总账号数。
+        "totalAccounts": 2,
+        // 进度条百分比。
+        "progress": 100,
+        // 平台图标强调色。
+        "accent": "green",
+        // 前端图标标识。
+        "icon": "wechat",
+        // 悬浮提示文案，为空表示不显示。
+        "hoverText": ""
+      }
+    ]
+  },
+
+  "activitySection": {
+    "_comment": "最近动态区域",
+    // 右侧最近动态区域标题。
+    "title": "最近动态",
+    // 右侧区域按钮文案。
+    "actionText": "查看全部",
+    "items": [
+      {
+        // 动态项唯一标识。
+        "id": "activity-001",
+        // 对应消息提示页中的消息 id，用于在概览页直接打开详情弹层。
+        "messageId": "msg_20240115_007",
+        // 动态类型，前端据此渲染不同色点。
+        "type": "success",
+        // 动态事件文案。
+        "message": "成功发布《Selenium 自动化实战》至微信公众号",
+        // 相对时间文案。
+        "timeAgo": "2 分钟前"
+      }
+    ],
+    "systemUptime": {
+      // 页面底部运行时长标题。
+      "label": "系统运行时间",
+      // 页面底部运行时长值。
+      "value": "14d 6h 23m"
+    }
+  }
+}

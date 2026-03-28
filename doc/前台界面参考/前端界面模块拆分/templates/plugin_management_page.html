@@ -1,0 +1,19 @@
+{% extends "global_overview_shell.html" %}
+
+{% block page_title %}Obsidian Publisher - 插件中心{% endblock %}
+
+{% block tailwind_config %}
+<script src="{{ url_for('static', filename='js/plugin_management_shell.js') }}"></script>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/plugin_management_workspace.css') }}">
+{% endblock %}
+
+{% block workspace %}
+{% include 'plugin_management_workspace.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/plugin_management_workspace.js') }}"></script>
+{% endblock %}

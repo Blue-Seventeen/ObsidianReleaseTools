@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 系统设置</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                            400: '#3d3d50',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                            orange: '#f97316',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        .toggle-switch {
+            width: 48px;
+            height: 26px;
+            background: #2d2d3d;
+            border-radius: 13px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .toggle-switch.active {
+            background: #8b5cf6;
+        }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .toggle-switch.active::after {
+            left: 24px;
+        }
+        .setting-item {
+            transition: all 0.2s ease;
+        }
+        .setting-item:hover {
+            background: rgba(139, 92, 246, 0.03);
+        }
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        .nav-item.active {
+            background: rgba(139, 92, 246, 0.15);
+            border-left: 3px solid #8b5cf6;
+            color: #8b5cf6;
+        }
+        .nav-item:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.03);
+            color: #e5e7eb;
+        }
+        .color-option {
+            transition: all 0.2s ease;
+        }
+        .color-option.selected {
+            ring: 2px;
+            ring-offset: 2px;
+            ring-offset-color: #1a1a25;
+            transform: scale(1.1);
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .code-block {
+            background: #0d0d12;
+            border: 1px solid #252535;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-track {
+            background: #2d2d3d;
+            height: 6px;
+            border-radius: 3px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #8b5cf6;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+            transition: all 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.8);
+        }
+    </style>
+</head>
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+        
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">账号管理</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">任务队列</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">插件中心</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">系统设置</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1400px]">
+        
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">系统设置</h1>
+                <p class="text-gray-500 text-sm">管理全局配置，自定义系统行为</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="glass-panel rounded-lg px-4 py-2 flex items-center gap-3">
+                    <span class="text-xs text-gray-500">当前版本</span>
+                    <span class="text-sm font-mono text-accent-cyan">v2.1.0-stable</span>
+                </div>
+                <button onclick="checkUpdate()" class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    检查更新
+                </button>
+                <button onclick="saveAllSettings()" class="bg-accent-purple hover:bg-accent-purple/80 text-white px-6 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    保存更改
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            
+            <!-- 左侧设置导航 -->
+            <div class="lg:col-span-1">
+                <div class="glass-panel rounded-2xl p-2 sticky top-8">
+                    <nav class="space-y-1">
+                        <a href="#general" class="nav-item active flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            通用设置
+                        </a>
+                        <a href="#appearance" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
+                            外观主题
+                        </a>
+                        <a href="#notifications" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                            通知管理
+                        </a>
+                        <a href="#security" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                            安全隐私
+                        </a>
+                        <a href="#advanced" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            高级选项
+                        </a>
+                        <a href="#about" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            关于系统
+                        </a>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- 右侧设置内容 -->
+            <div class="lg:col-span-3 space-y-6">
+                
+                <!-- 通用设置 -->
+                <section id="general" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        通用设置
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 语言设置 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">系统语言</div>
+                                <div class="text-sm text-gray-500">选择界面显示语言</div>
+                            </div>
+                            <select class="bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple w-40">
+                                <option>简体中文</option>
+                                <option>繁體中文</option>
+                                <option>English</option>
+                                <option>日本語</option>
+                            </select>
+                        </div>
+
+                        <!-- 启动设置 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">开机自启</div>
+                                <div class="text-sm text-gray-500">系统启动时自动运行 Obsidian Publisher</div>
+                            </div>
+                            <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                        </div>
+
+                        <!-- 默认浏览器 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">默认浏览器路径</div>
+                                <div class="text-sm text-gray-500">用于自动化发布操作的浏览器</div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <code class="text-xs text-gray-400 bg-dark-800 px-3 py-1.5 rounded font-mono">/usr/bin/google-chrome</code>
+                                <button class="px-3 py-1.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm transition-all">
+                                    更改
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 自动保存 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">自动保存草稿</div>
+                                    <div class="text-sm text-gray-500">编辑内容时自动保存到本地</div>
+                                </div>
+                                <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <span class="text-sm text-gray-400">保存间隔</span>
+                                <input type="range" min="1" max="10" value="3" class="flex-1 max-w-[200px]" oninput="document.getElementById('autosaveValue').textContent = this.value + ' 分钟'">
+                                <span class="text-sm text-white font-mono w-20 text-right" id="autosaveValue">3 分钟</span>
+                            </div>
+                        </div>
+
+                        <!-- 数据存储 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">数据存储位置</div>
+                                    <div class="text-sm text-gray-500">配置文件和缓存数据的存储路径</div>
+                                </div>
+                                <button class="px-3 py-1.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm transition-all">
+                                    更改路径
+                                </button>
+                            </div>
+                            <code class="block w-full text-xs text-gray-400 bg-dark-800 px-3 py-2 rounded font-mono truncate">/home/user/.config/obsidian-publisher</code>
+                            <div class="mt-3 flex items-center gap-4 text-xs text-gray-500">
+                                <span>已用空间: <span class="text-white">234 MB</span></span>
+                                <button class="text-accent-red hover:text-accent-red/80">清理缓存</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 外观主题 -->
+                <section id="appearance" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
+                        外观主题
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 主题模式 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="text-white font-medium mb-4">主题模式</div>
+                            <div class="grid grid-cols-3 gap-4">
+                                <button class="theme-mode-btn p-4 rounded-xl border-2 border-accent-purple bg-accent-purple/10 text-center transition-all">
+                                    <div class="w-12 h-12 rounded-full bg-dark-800 mx-auto mb-2 flex items-center justify-center">
+                                        <svg class="w-6 h-6 text-accent-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                                    </div>
+                                    <div class="text-sm text-white font-medium">深色模式</div>
+                                    <div class="text-xs text-gray-500 mt-1">当前使用</div>
+                                </button>
+                                <button class="theme-mode-btn p-4 rounded-xl border-2 border-dark-600 hover:border-gray-500 text-center transition-all opacity-60">
+                                    <div class="w-12 h-12 rounded-full bg-gray-200 mx-auto mb-2 flex items-center justify-center">
+                                        <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                                    </div>
+                                    <div class="text-sm text-gray-400 font-medium">浅色模式</div>
+                                </button>
+                                <button class="theme-mode-btn p-4 rounded-xl border-2 border-dark-600 hover:border-gray-500 text-center transition-all opacity-60">
+                                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-gray-800 to-gray-200 mx-auto mb-2 flex items-center justify-center">
+                                        <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    </div>
+                                    <div class="text-sm text-gray-400 font-medium">跟随系统</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 强调色 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="text-white font-medium mb-4">强调色</div>
+                            <div class="flex items-center gap-4">
+                                <button class="color-option selected w-10 h-10 rounded-full bg-accent-purple ring-accent-purple" onclick="selectColor(this, 'purple')"></button>
+                                <button class="color-option w-10 h-10 rounded-full bg-accent-cyan ring-accent-cyan" onclick="selectColor(this, 'cyan')"></button>
+                                <button class="color-option w-10 h-10 rounded-full bg-accent-pink ring-accent-pink" onclick="selectColor(this, 'pink')"></button>
+                                <button class="color-option w-10 h-10 rounded-full bg-accent-green ring-accent-green" onclick="selectColor(this, 'green')"></button>
+                                <button class="color-option w-10 h-10 rounded-full bg-accent-orange ring-accent-orange" onclick="selectColor(this, 'orange')"></button>
+                                <button class="color-option w-10 h-10 rounded-full bg-accent-red ring-accent-red" onclick="selectColor(this, 'red')"></button>
+                            </div>
+                        </div>
+
+                        <!-- 字体大小 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="text-white font-medium">界面缩放</div>
+                                <span class="text-sm text-white font-mono" id="scaleValue">100%</span>
+                            </div>
+                            <input type="range" min="80" max="150" value="100" class="w-full" oninput="document.getElementById('scaleValue').textContent = this.value + '%'">
+                            <div class="flex justify-between text-xs text-gray-500 mt-2">
+                                <span>80%</span>
+                                <span>100%</span>
+                                <span>150%</span>
+                            </div>
+                        </div>
+
+                        <!-- 动画效果 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">动画效果</div>
+                                <div class="text-sm text-gray-500">启用界面过渡动画</div>
+                            </div>
+                            <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 通知管理 -->
+                <section id="notifications" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                        通知管理
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 桌面通知 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">桌面通知</div>
+                                <div class="text-sm text-gray-500">发布完成或失败时显示系统通知</div>
+                            </div>
+                            <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                        </div>
+
+                        <!-- 邮件通知 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">邮件通知</div>
+                                    <div class="text-sm text-gray-500">接收每日发布报告和异常提醒</div>
+                                </div>
+                                <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="space-y-3">
+                                <input type="email" value="user@example.com" class="w-full bg-dark-800 border border-dark-600 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-accent-purple">
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" checked class="rounded bg-dark-600 border-dark-500 text-accent-purple focus:ring-0">
+                                        <span>每日摘要</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" checked class="rounded bg-dark-600 border-dark-500 text-accent-purple focus:ring-0">
+                                        <span>发布失败</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" class="rounded bg-dark-600 border-dark-500 text-accent-purple focus:ring-0">
+                                        <span>配额预警</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Webhook 通知 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">Webhook 通知</div>
+                                    <div class="text-sm text-gray-500">推送事件到自定义接口（如飞书、钉钉）</div>
+                                </div>
+                                <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <input type="url" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." class="w-full bg-dark-800 border border-dark-600 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-accent-purple">
+                        </div>
+
+                        <!-- 免打扰 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">免打扰时段</div>
+                                    <div class="text-sm text-gray-500">设置不发送通知的时间段</div>
+                                </div>
+                                <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <input type="time" value="22:00" class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-purple">
+                                <span class="text-gray-500">至</span>
+                                <input type="time" value="08:00" class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-purple">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 安全隐私 -->
+                <section id="security" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        安全隐私
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 密码保护 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">访问密码</div>
+                                    <div class="text-sm text-gray-500">启动系统时需要输入密码</div>
+                                </div>
+                                <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <input type="password" placeholder="设置密码" class="bg-dark-800 border border-dark-600 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-accent-purple">
+                                <input type="password" placeholder="确认密码" class="bg-dark-800 border border-dark-600 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-accent-purple">
+                            </div>
+                        </div>
+
+                        <!-- 数据加密 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">敏感数据加密</div>
+                                <div class="text-sm text-gray-500">使用 AES-256 加密存储账号凭证</div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs text-accent-green bg-accent-green/10 px-2 py-1 rounded">已启用</span>
+                                <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                        </div>
+
+                        <!-- 自动锁定 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">自动锁定</div>
+                                    <div class="text-sm text-gray-500">空闲一段时间后自动锁定界面</div>
+                                </div>
+                                <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <span class="text-sm text-gray-400">锁定时间</span>
+                                <select class="bg-dark-800 border border-dark-600 rounded-lg px-4 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                                    <option>5 分钟</option>
+                                    <option selected>15 分钟</option>
+                                    <option>30 分钟</option>
+                                    <option>1 小时</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 操作日志 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">操作日志</div>
+                                    <div class="text-sm text-gray-500">记录所有敏感操作以便审计</div>
+                                </div>
+                                <button class="px-3 py-1.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm transition-all">
+                                    查看日志
+                                </button>
+                            </div>
+                            <div class="text-xs text-gray-500">
+                                日志保留: <span class="text-white">30 天</span> • 最后记录: <span class="text-white">2 分钟前</span>
+                            </div>
+                        </div>
+
+                        <!-- 危险区域 -->
+                        <div class="p-4 rounded-xl bg-accent-red/5 border border-accent-red/20">
+                            <div class="text-accent-red font-medium mb-2 flex items-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                                危险区域
+                            </div>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div class="text-sm text-gray-400">清除所有数据</div>
+                                    <button onclick="confirmClearData()" class="px-3 py-1.5 rounded-lg bg-accent-red/20 text-accent-red hover:bg-accent-red/30 text-sm transition-all">
+                                        清除数据
+                                    </button>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <div class="text-sm text-gray-400">重置系统设置</div>
+                                    <button onclick="confirmReset()" class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 hover:text-white text-sm transition-all">
+                                        重置
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 高级选项 -->
+                <section id="advanced" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        高级选项
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 开发者模式 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">开发者模式</div>
+                                <div class="text-sm text-gray-500">启用调试信息和高级功能</div>
+                            </div>
+                            <div class="toggle-switch" onclick="this.classList.toggle('active'); document.getElementById('devOptions').classList.toggle('hidden')"></div>
+                        </div>
+
+                        <!-- 开发者选项（默认隐藏） -->
+                        <div id="devOptions" class="hidden space-y-4 p-4 rounded-xl bg-dark-800/50 border border-dark-600">
+                            <div>
+                                <div class="text-sm text-white mb-2">日志级别</div>
+                                <select class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                                    <option>ERROR</option>
+                                    <option>WARNING</option>
+                                    <option selected>INFO</option>
+                                    <option>DEBUG</option>
+                                    <option>VERBOSE</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div class="text-sm text-white mb-2">Selenium 驱动路径</div>
+                                <input type="text" value="/usr/local/bin/chromedriver" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-sm text-gray-300 font-mono focus:outline-none focus:border-accent-purple">
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="text-sm text-gray-400">无头模式（Headless）</div>
+                                <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                        </div>
+
+                        <!-- 网络代理 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <div class="text-white font-medium mb-1">网络代理</div>
+                                    <div class="text-sm text-gray-500">配置 HTTP/HTTPS 代理</div>
+                                </div>
+                                <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <select class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300">
+                                    <option>HTTP</option>
+                                    <option>SOCKS5</option>
+                                </select>
+                                <input type="text" placeholder="127.0.0.1" class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300">
+                                <input type="text" placeholder="7890" class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300">
+                            </div>
+                        </div>
+
+                        <!-- 备份与恢复 -->
+                        <div class="setting-item p-4 rounded-xl bg-dark-700/30">
+                            <div class="text-white font-medium mb-4">备份与恢复</div>
+                            <div class="flex gap-3">
+                                <button class="flex-1 py-2.5 rounded-lg bg-dark-800 border border-dark-600 hover:border-accent-purple text-gray-300 hover:text-white transition-all text-sm flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0l-4 4m4-4v12"></path></svg>
+                                    导出配置
+                                </button>
+                                <button class="flex-1 py-2.5 rounded-lg bg-dark-800 border border-dark-600 hover:border-accent-purple text-gray-300 hover:text-white transition-all text-sm flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0l-4 4m4-4v12"></path></svg>
+                                    导入配置
+                                </button>
+                            </div>
+                            <div class="mt-3 text-xs text-gray-500">
+                                上次备份: <span class="text-white">3 天前</span> • 文件大小: <span class="text-white">12.5 MB</span>
+                            </div>
+                        </div>
+
+                        <!-- 性能监控 -->
+                        <div class="setting-item flex items-center justify-between p-4 rounded-xl bg-dark-700/30">
+                            <div>
+                                <div class="text-white font-medium mb-1">性能监控</div>
+                                <div class="text-sm text-gray-500">收集性能数据以优化体验</div>
+                            </div>
+                            <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 关于系统 -->
+                <section id="about" class="glass-panel rounded-2xl p-6 glow-border">
+                    <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        关于系统
+                    </h2>
+
+                    <div class="text-center mb-8">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-3xl mx-auto mb-4 shadow-lg shadow-accent-purple/20">
+                            Op
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1">Obsidian Publisher</h3>
+                        <p class="text-gray-500 text-sm">跨平台内容发布管理系统</p>
+                        <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-green/10 text-accent-green text-xs border border-accent-green/30">
+                            <span class="w-1.5 h-1.5 bg-accent-green rounded-full animate-pulse"></span>
+                            运行正常
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="p-4 rounded-xl bg-dark-700/30 text-center">
+                            <div class="text-2xl font-bold text-white font-mono">v2.1.0</div>
+                            <div class="text-xs text-gray-500 mt-1">当前版本</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-dark-700/30 text-center">
+                            <div class="text-2xl font-bold text-white font-mono">2024.01.15</div>
+                            <div class="text-xs text-gray-500 mt-1">构建日期</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 mb-6">
+                        <div class="flex justify-between text-sm py-2 border-b border-dark-600/50">
+                            <span class="text-gray-500">Electron</span>
+                            <span class="text-white font-mono">v28.0.0</span>
+                        </div>
+                        <div class="flex justify-between text-sm py-2 border-b border-dark-600/50">
+                            <span class="text-gray-500">Node.js</span>
+                            <span class="text-white font-mono">v18.19.0</span>
+                        </div>
+                        <div class="flex justify-between text-sm py-2 border-b border-dark-600/50">
+                            <span class="text-gray-500">Chromium</span>
+                            <span class="text-white font-mono">v120.0.6099.56</span>
+                        </div>
+                        <div class="flex justify-between text-sm py-2">
+                            <span class="text-gray-500">系统</span>
+                            <span class="text-white">macOS 14.2 (Darwin x64)</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <a href="#" class="flex-1 py-2.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-center text-sm transition-all">使用文档</a>
+                        <a href="#" class="flex-1 py-2.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-center text-sm transition-all">反馈问题</a>
+                        <a href="#" class="flex-1 py-2.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-gray-300 text-center text-sm transition-all">GitHub</a>
+                    </div>
+
+                    <div class="mt-6 text-center text-xs text-gray-600">
+                        © 2024 Obsidian Publisher. Licensed under MIT.
+                    </div>
+                </section>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 确认对话框 -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="glass-panel rounded-2xl p-6 w-full max-w-md transform scale-95 opacity-0 transition-all duration-300" id="confirmModalContent">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-full bg-accent-red/20 flex items-center justify-center text-accent-red mx-auto mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-2" id="confirmTitle">确认操作</h3>
+                <p class="text-gray-400 text-sm" id="confirmMessage">此操作不可撤销，是否继续？</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="hideConfirmModal()" class="flex-1 py-3 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all">取消</button>
+                <button onclick="executeConfirm()" class="flex-1 py-3 rounded-lg bg-accent-red text-white hover:bg-accent-red/80 transition-all" id="confirmBtn">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 导航切换
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.querySelectorAll('.nav-item').forEach(nav => {
+                    nav.classList.remove('active');
+                    nav.classList.add('text-gray-500');
+                });
+                this.classList.add('active');
+                this.classList.remove('text-gray-500');
+                
+                const target = this.getAttribute('href');
+                document.querySelector(target).scrollIntoView({ behavior: 'smooth' });
+            });
+        });
+
+        // 颜色选择
+        function selectColor(btn, color) {
+            document.querySelectorAll('.color-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            btn.classList.add('selected');
+        }
+
+        // 主题模式选择
+        document.querySelectorAll('.theme-mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.theme-mode-btn').forEach(b => {
+                    b.classList.remove('border-accent-purple', 'bg-accent-purple/10', 'opacity-100');
+                    b.classList.add('border-dark-600', 'opacity-60');
+                    b.querySelector('.text-white').classList.remove('text-white');
+                    b.querySelector('.text-white').classList.add('text-gray-400');
+                });
+                this.classList.remove('border-dark-600', 'opacity-60');
+                this.classList.add('border-accent-purple', 'bg-accent-purple/10', 'opacity-100');
+                this.querySelector('.text-gray-400').classList.remove('text-gray-400');
+                this.querySelector('.text-gray-400').classList.add('text-white');
+            });
+        });
+
+        // 检查更新
+        function checkUpdate() {
+            const btn = event.target.closest('button');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> 检查中...`;
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 已是最新`;
+                btn.classList.remove('glass-panel', 'hover:bg-dark-700');
+                btn.classList.add('bg-accent-green/20', 'text-accent-green', 'border-accent-green/30');
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.classList.add('glass-panel', 'hover:bg-dark-700');
+                    btn.classList.remove('bg-accent-green/20', 'text-accent-green', 'border-accent-green/30');
+                    btn.disabled = false;
+                }, 2000);
+            }, 1500);
+        }
+
+    
+        // 保存设置
+function saveAllSettings() {
+    const btn = event.target.closest('button');
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> 保存中...`;
+    btn.disabled = true;
+    
+    setTimeout(() => {
+        btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 已保存`;
+        setTimeout(() => {
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+        }, 2000);
+    }, 1000);
+}
+
+        // 确认对话框
+        let confirmCallback = null;
+
+        function showConfirmModal(title, message, callback) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = callback;
+            
+            const modal = document.getElementById('confirmModal');
+            const content = document.getElementById('confirmModalContent');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function hideConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            const content = document.getElementById('confirmModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                confirmCallback = null;
+            }, 300);
+        }
+
+        function executeConfirm() {
+            if (confirmCallback) {
+                confirmCallback();
+            }
+            hideConfirmModal();
+        }
+
+        // 清除数据确认
+        function confirmClearData() {
+            showConfirmModal(
+                '清除所有数据',
+                '此操作将删除所有账号配置、发布历史和系统设置，数据不可恢复。是否继续？',
+                () => {
+                    alert('数据已清除，系统将在 3 秒后重启...');
+                    setTimeout(() => location.reload(), 3000);
+                }
+            );
+        }
+
+        // 重置设置确认
+        function confirmReset() {
+            showConfirmModal(
+                '重置系统设置',
+                '此操作将恢复所有设置为默认值，但不会删除账号数据。是否继续？',
+                () => {
+                    alert('设置已重置为默认值');
+                }
+            );
+        }
+
+        // 点击外部关闭确认框
+        document.getElementById('confirmModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                hideConfirmModal();
+            }
+        });
+
+        // 平滑滚动监听，更新导航状态
+        const sections = document.querySelectorAll('section[id]');
+        const navItems = document.querySelectorAll('.nav-item');
+
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (scrollY >= (sectionTop - 200)) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navItems.forEach(item => {
+                item.classList.remove('active');
+                item.classList.add('text-gray-500');
+                if (item.getAttribute('href') === `#${current}`) {
+                    item.classList.add('active');
+                    item.classList.remove('text-gray-500');
+                }
+            });
+        });
+
+        // 文件上传处理
+        document.getElementById('fileInput')?.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                if (file.size > 10 * 1024 * 1024) {
+                    alert('文件大小超过 10MB 限制');
+                    return;
+                }
+                alert(`已选择文件: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+            }
+        });
+
+        // 拖拽上传
+        const dropZone = document.querySelector('.border-dashed');
+        if (dropZone) {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => {
+                    dropZone.classList.add('border-accent-purple', 'bg-accent-purple/5');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => {
+                    dropZone.classList.remove('border-accent-purple', 'bg-accent-purple/5');
+                }, false);
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById('fileInput').files = files;
+                    alert(`已拖入文件: ${files[0].name}`);
+                }
+            });
+        }
+
+        // 导入配置
+        function importConfig() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json,.zip';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    alert(`正在导入配置: ${file.name}`);
+                }
+            };
+            input.click();
+        }
+
+        // 导出配置
+        function exportConfig() {
+            const config = {
+                version: '2.1.0',
+                exportTime: new Date().toISOString(),
+                settings: {
+                    language: 'zh-CN',
+                    theme: 'dark',
+                    accentColor: 'purple'
+                }
+            };
+            
+            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `obsidian-publisher-config-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 清理缓存
+        function clearCache() {
+            showConfirmModal(
+                '清理缓存数据',
+                '将清理临时文件、日志缓存和未使用的资源文件，此操作不可撤销。',
+                () => {
+                    alert('缓存已清理，释放 156 MB 空间');
+                }
+            );
+        }
+
+        // 切换开关状态同步
+        document.querySelectorAll('.toggle-switch').forEach(toggle => {
+            toggle.addEventListener('click', function() {
+                this.classList.toggle('active');
+                
+                // 触发自定义事件
+                const event = new CustomEvent('toggleChanged', {
+                    detail: { active: this.classList.contains('active') }
+                });
+                this.dispatchEvent(event);
+            });
+        });
+
+        // 开发者模式特殊处理
+        document.querySelector('#devOptions')?.previousElementSibling?.querySelector('.toggle-switch')?.addEventListener('toggleChanged', function(e) {
+            const devOptions = document.getElementById('devOptions');
+            if (e.detail.active) {
+                devOptions.classList.remove('hidden');
+                devOptions.classList.add('animate-fade-in');
+            } else {
+                devOptions.classList.add('hidden');
+            }
+        });
+
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            // Ctrl/Cmd + S 保存
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                saveAllSettings();
+            }
+            
+            // Escape 关闭模态框
+            if (e.key === 'Escape') {
+                hideConfirmModal();
+            }
+        });
+
+        // 自动保存草稿（模拟）
+        let autoSaveTimer;
+        document.querySelectorAll('input, select').forEach(input => {
+            input.addEventListener('change', () => {
+                clearTimeout(autoSaveTimer);
+                autoSaveTimer = setTimeout(() => {
+                    console.log('设置已自动保存到草稿');
+                }, 3000);
+            });
+        });
+
+        // 性能监控数据（模拟）
+        if (document.querySelector('.toggle-switch.active')?.closest('.setting-item')?.textContent.includes('性能监控')) {
+            setInterval(() => {
+                const memory = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) : 'N/A';
+                console.log(`内存使用: ${memory} MB`);
+            }, 30000);
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检查本地存储的设置
+            const savedSettings = localStorage.getItem('obsidian-publisher-settings');
+            if (savedSettings) {
+                console.log('已加载本地设置');
+            }
+
+            // 初始化滑块值显示
+            document.querySelectorAll('input[type="range"]').forEach(range => {
+                const display = range.nextElementSibling;
+                if (display && display.classList.contains('font-mono')) {
+                    range.addEventListener('input', () => {
+                        display.textContent = range.value + (range.id === 'scaleValue' ? '%' : ' 分钟');
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

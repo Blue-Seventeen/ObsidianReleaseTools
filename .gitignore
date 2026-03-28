@@ -1,3 +1,6 @@
+# 忽略参考项目文件夹
+reference_project/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -14,7 +17,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+lib/*
+!lib/README.md
 lib64/
 parts/
 sdist/
@@ -143,6 +147,19 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Project runtime resources
+res/db/*.sqlite
+res/db/*.sqlite3
+res/runtime/*
+!res/runtime/.gitkeep
+res/uploads/*
+!res/uploads/.gitkeep
+res/logs/*
+!res/logs/.gitkeep
+plugins/*/config/.env
+plugins/*/res/tmp/*
+!plugins/*/res/tmp/.gitkeep
 
 # Spyder project settings
 .spyderproject

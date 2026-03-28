@@ -1,0 +1,92 @@
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--ui-font);
+    background:
+        radial-gradient(circle at 14% 16%, rgba(102, 126, 234, 0.20), transparent 26%),
+        radial-gradient(circle at 84% 10%, rgba(139, 92, 246, 0.22), transparent 24%),
+        linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 48%, var(--bg-2) 100%);
+}
+
+img {
+    display: block;
+    max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+h1,
+h2,
+h3 {
+    font-weight: 800;
+    letter-spacing: -0.04em;
+}
+
+h1 {
+    font-size: clamp(2.9rem, 6vw, 5.4rem);
+    line-height: 0.92;
+}
+
+h2 {
+    font-size: clamp(2rem, 3.4vw, 2.7rem);
+    line-height: 1;
+}
+
+h3 {
+    font-size: 1.1rem;
+    line-height: 1.2;
+}
+
+.gradient-text {
+    background: var(--gradient-accent);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+code {
+    font-family: "Cascadia Code", Consolas, monospace;
+}
+
+@keyframes fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes drift {
+    0% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(14px, -12px, 0) scale(1.04);
+    }
+    100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}

@@ -1,0 +1,71 @@
+.marktrans-frame-shell {
+    position: relative;
+    min-height: 980px;
+    overflow: hidden;
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background:
+        radial-gradient(circle at top left, rgba(102, 126, 234, 0.18), transparent 26%),
+        radial-gradient(circle at bottom right, rgba(139, 92, 246, 0.18), transparent 24%),
+        linear-gradient(180deg, #0d101a 0%, #090a10 100%);
+    box-shadow:
+        var(--shadow-lg),
+        0 0 40px rgba(102, 126, 234, 0.12);
+}
+
+.marktrans-frame {
+    display: block;
+    width: 100%;
+    min-height: 980px;
+    border: 0;
+    border-radius: inherit;
+    background: #05060b;
+    transition: opacity 220ms ease, transform 260ms ease, filter 260ms ease;
+}
+
+.marktrans-frame-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #f9faff;
+    background: linear-gradient(180deg, rgba(10, 10, 14, 0.62), rgba(10, 10, 14, 0.84));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+}
+
+.marktrans-frame-overlay::before {
+    content: "";
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    border-top-color: #8b5cf6;
+    animation: frame-spin 1s linear infinite;
+}
+
+.marktrans-frame-shell.is-loading .marktrans-frame {
+    opacity: 0.22;
+    transform: scale(0.994);
+    filter: blur(3px) saturate(0.92);
+}
+
+.marktrans-frame-shell.is-loading .marktrans-frame-overlay {
+    opacity: 1;
+}
+
+@keyframes frame-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 860px) {
+    .marktrans-frame-shell,
+    .marktrans-frame {
+        min-height: 720px;
+    }
+}

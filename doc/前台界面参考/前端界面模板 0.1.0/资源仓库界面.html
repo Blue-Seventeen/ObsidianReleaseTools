@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 资源仓库</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                            400: '#3d3d50',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                            orange: '#f97316',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        .status-dot {
+            box-shadow: 0 0 8px currentColor;
+        }
+        .file-item {
+            transition: all 0.2s ease;
+        }
+        .file-item:hover {
+            background: rgba(139, 92, 246, 0.05);
+        }
+        .file-item.selected {
+            background: rgba(139, 92, 246, 0.1);
+            border-color: rgba(139, 92, 246, 0.3);
+        }
+        .folder-item {
+            transition: all 0.2s ease;
+        }
+        .folder-item:hover {
+            background: rgba(139, 92, 246, 0.08);
+        }
+        .folder-item.active {
+            background: rgba(139, 92, 246, 0.15);
+            border-left: 3px solid #8b5cf6;
+        }
+        .breadcrumb-item {
+            transition: all 0.2s ease;
+        }
+        .breadcrumb-item:hover {
+            color: #8b5cf6;
+        }
+        .checkbox-custom {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #3d3d50;
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .checkbox-custom:checked {
+            background: #8b5cf6;
+            border-color: #8b5cf6;
+        }
+        .checkbox-custom:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 12px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .preview-panel {
+            transition: transform 0.3s ease;
+        }
+        .tag-pill {
+            transition: all 0.2s ease;
+        }
+        .tag-pill:hover {
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+        
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">账号管理</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">任务队列</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">插件中心</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">系统设置</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+        
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">资源仓库</h1>
+                <p class="text-gray-500 text-sm">管理本地 Markdown 文件，快速发布到多平台</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="glass-panel rounded-lg px-4 py-2 flex items-center gap-3">
+                    <span class="text-sm text-gray-400">当前仓库</span>
+                    <span class="text-sm font-medium text-white">~/Documents/Obsidian/Blog</span>
+                    <button class="text-accent-cyan hover:text-accent-cyan/80 text-xs">切换</button>
+                </div>
+                <button onclick="syncRepository()" class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    同步仓库
+                </button>
+                <button onclick="batchPublish()" class="bg-accent-purple hover:bg-accent-purple/80 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    批量发布
+                </button>
+            </div>
+        </header>
+
+        <!-- 面包屑导航 -->
+        <div class="flex items-center gap-2 mb-6 text-sm">
+            <button class="breadcrumb-item flex items-center gap-1 text-gray-400 hover:text-accent-purple">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                Blog
+            </button>
+            <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            <button class="breadcrumb-item text-gray-400 hover:text-accent-purple">技术文章</button>
+            <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            <span class="text-white">2024</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            
+            <!-- 左侧文件夹树 -->
+            <div class="lg:col-span-1">
+                <div class="glass-panel rounded-2xl p-4 glow-border h-[calc(100vh-240px)] overflow-y-auto">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-semibold text-white">文件夹</h3>
+                        <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="新建文件夹">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-1">
+                        <div class="folder-item active flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-white font-medium">技术文章</span>
+                            <span class="ml-auto text-xs text-gray-500">128</span>
+                        </div>
+                        
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer pl-8">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-gray-300">2024</span>
+                            <span class="ml-auto text-xs text-gray-500">45</span>
+                        </div>
+                        
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer pl-8">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-gray-300">2023</span>
+                            <span class="ml-auto text-xs text-gray-500">83</span>
+                        </div>
+
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-gray-300">生活随笔</span>
+                            <span class="ml-auto text-xs text-gray-500">24</span>
+                        </div>
+
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-gray-300">读书笔记</span>
+                            <span class="ml-auto text-xs text-gray-500">16</span>
+                        </div>
+
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                            <span class="text-sm text-gray-300">草稿箱</span>
+                            <span class="ml-auto text-xs text-accent-red">8</span>
+                        </div>
+
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span class="text-sm text-gray-300">已发布</span>
+                            <span class="ml-auto text-xs text-gray-500">312</span>
+                        </div>
+
+                        <div class="folder-item flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+                            <svg class="w-4 h-4 text-accent-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
+                            <span class="text-sm text-gray-300">标签管理</span>
+                        </div>
+                    </div>
+
+                    <!-- 存储空间 -->
+                    <div class="mt-6 pt-4 border-t border-dark-600">
+                        <div class="flex justify-between text-xs text-gray-500 mb-2">
+                            <span>存储空间</span>
+                            <span>1.2 / 5 GB</span>
+                        </div>
+                        <div class="w-full bg-dark-600 rounded-full h-1.5">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1.5 rounded-full" style="width: 24%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中间文件列表 -->
+            <div class="lg:col-span-2">
+                <div class="glass-panel rounded-2xl p-4 glow-border h-[calc(100vh-240px)] flex flex-col">
+                    <!-- 工具栏 -->
+                    <div class="flex items-center justify-between mb-4 pb-4 border-b border-dark-600/50">
+                        <div class="flex items-center gap-3">
+                            <div class="relative">
+                                <svg class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                <input type="text" placeholder="搜索文件..." class="bg-dark-700 border border-dark-600 rounded-lg pl-10 pr-4 py-2 text-sm text-gray-300 placeholder-gray-500 focus:outline-none focus:border-accent-purple w-64 transition-all">
+                            </div>
+                            <select class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                                <option>全部文件</option>
+                                <option>未发布</option>
+                                <option>已发布</option>
+                                <option>草稿</option>
+                            </select>
+                        </div>
+                        
+                        <div class="flex items-center gap-2">
+                            <button class="text-sm text-gray-400 hover:text-white flex items-center gap-2 transition-all" onclick="toggleSelectAll()">
+                                <input type="checkbox" class="checkbox-custom" id="selectAll">
+                                <span>全选</span>
+                            </button>
+                            <div class="h-4 w-px bg-dark-600"></div>
+                            <button class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="列表视图">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                            </button>
+                            <button class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="网格视图">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 文件列表 -->
+                    <div class="flex-1 overflow-y-auto space-y-2 pr-2">
+                        
+                        <!-- 文件 1 -->
+                        <div class="file-item selected flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" checked onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">深入理解 React Hooks 原理与实践</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-green/20 text-accent-green text-xs">已发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-15</span>
+                                    <span>•</span>
+                                    <span>12.5 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        React, JavaScript
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+   <!-- 文件 2 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">TypeScript 高级类型体操指南</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-yellow/20 text-accent-yellow text-xs">草稿</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-14</span>
+                                    <span>•</span>
+                                    <span>8.3 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        TypeScript
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 文件 3 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">Node.js 性能优化实践总结</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs">未发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-12</span>
+                                    <span>•</span>
+                                    <span>15.8 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        Node.js, 后端
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 文件 4 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">Docker 容器化部署最佳实践</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-green/20 text-accent-green text-xs">已发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-10</span>
+                                    <span>•</span>
+                                    <span>22.1 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        Docker, DevOps
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 文件 5 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">微服务架构设计模式详解</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-yellow/20 text-accent-yellow text-xs">草稿</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-08</span>
+                                    <span>•</span>
+                                    <span>18.6 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        架构, 微服务
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+<!-- 文件 6 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">GraphQL vs REST API 对比分析</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-green/20 text-accent-green text-xs">已发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-05</span>
+                                    <span>•</span>
+                                    <span>10.2 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        API, GraphQL
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 文件 7 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">Kubernetes 入门到精通</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs">未发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-03-01</span>
+                                    <span>•</span>
+                                    <span>35.4 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        K8s, 云原生
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 文件 8 -->
+                        <div class="file-item flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" onclick="selectFile(this)">
+                            <input type="checkbox" class="checkbox-custom file-checkbox" onchange="updateBatchActions(event)" onclick="event.stopPropagation()">
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-medium text-white truncate">前端工程化实践指南</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-accent-green/20 text-accent-green text-xs">已发布</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-gray-500">
+                                    <span>2024-02-28</span>
+                                    <span>•</span>
+                                    <span>16.9 KB</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        工程化, 前端
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+       <!-- 分页 -->
+                    <div class="flex items-center justify-between pt-4 border-t border-dark-600/50 mt-4">
+                        <span class="text-xs text-gray-500">显示 1-8 共 128 个文件</span>
+                        <div class="flex items-center gap-2">
+                            <button class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm hover:bg-dark-600 hover:text-white transition-all disabled:opacity-50" disabled>
+                                上一页
+                            </button>
+                            <button class="px-3 py-1.5 rounded-lg bg-accent-purple text-white text-sm hover:bg-accent-purple/80 transition-all">1</button>
+                            <button class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm hover:bg-dark-600 hover:text-white transition-all">2</button>
+                            <button class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm hover:bg-dark-600 hover:text-white transition-all">3</button>
+                            <span class="text-gray-500">...</span>
+                            <button class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm hover:bg-dark-600 hover:text-white transition-all">16</button>
+                            <button class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm hover:bg-dark-600 hover:text-white transition-all">
+                                下一页
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧预览面板 -->
+            <div class="lg:col-span-1">
+                <div class="glass-panel rounded-2xl p-4 glow-border h-[calc(100vh-240px)] flex flex-col">
+                    <div class="flex items-center justify-between mb-4 pb-4 border-b border-dark-600/50">
+                        <h3 class="text-sm font-semibold text-white">文件预览</h3>
+                        <div class="flex items-center gap-2">
+                            <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="在新窗口打开">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                            </button>
+                            <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="关闭预览">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 预览内容 -->
+                    <div class="flex-1 overflow-y-auto pr-2 space-y-4">
+                        <!-- 文件信息卡片 -->
+                        <div class="bg-dark-700/50 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-xl bg-accent-purple/20 flex items-center justify-center text-accent-purple">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="text-sm font-medium text-white truncate">深入理解 React Hooks 原理与实践</h4>
+                                    <p class="text-xs text-gray-500">Markdown • 12.5 KB</p>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div class="bg-dark-600/50 rounded-lg p-2">
+                                    <span class="text-gray-500 block mb-1">创建时间</span>
+                                    <span class="text-gray-300">2024-03-15</span>
+                                </div>
+                                <div class="bg-dark-600/50 rounded-lg p-2">
+                                    <span class="text-gray-500 block mb-1">修改时间</span>
+                                    <span class="text-gray-300">2024-03-20</span>
+                                </div>
+                                <div class="bg-dark-600/50 rounded-lg p-2">
+                                    <span class="text-gray-500 block mb-1">发布状态</span>
+                                    <span class="text-accent-green flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-accent-green"></span>
+                                        已发布
+                                    </span>
+                                </div>
+                                <div class="bg-dark-600/50 rounded-lg p-2">
+                                    <span class="text-gray-500 block mb-1">字数统计</span>
+                                    <span class="text-gray-300">3,256 字</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 标签 -->
+                        <div>
+                            <h4 class="text-xs font-medium text-gray-400 mb-2">标签</h4>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-purple/20 text-accent-purple text-xs cursor-pointer">React</span>
+                                <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs cursor-pointer">JavaScript</span>
+                                <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-pink/20 text-accent-pink text-xs cursor-pointer">前端</span>
+                                <span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500">+</span>
+                            </div>
+                        </div>
+
+                        <!-- 发布历史 -->
+                        <div>
+                            <h4 class="text-xs font-medium text-gray-400 mb-2">发布历史</h4>
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-3 p-2 rounded-lg bg-dark-700/30">
+                                    <div class="w-8 h-8 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green flex-shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs text-white truncate">发布到微信公众号</p>
+                                        <p class="text-xs text-gray-500">2024-03-20 14:30</p>
+                                    </div>
+                                    <span class="text-xs text-accent-green">成功</span>
+                                </div>
+                                <div class="flex items-center gap-3 p-2 rounded-lg bg-dark-700/30">
+                                    <div class="w-8 h-8 rounded-lg bg-accent-green/20 flex items-center justify-center text-accent-green flex-shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs text-white truncate">发布到知乎专栏</p>
+                                        <p class="text-xs text-gray-500">2024-03-20 14:35</p>
+                                    </div>
+                                    <span class="text-xs text-accent-green">成功</span>
+                                </div>
+                                <div class="flex items-center gap-3 p-2 rounded-lg bg-dark-700/30">
+                                    <div class="w-8 h-8 rounded-lg bg-accent-yellow/20 flex items-center justify-center text-accent-yellow flex-shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs text-white truncate">发布到掘金</p>
+                                        <p class="text-xs text-gray-500">等待中...</p>
+                                    </div>
+                                    <span class="text-xs text-accent-yellow">排队</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 快速操作 -->
+                        <div>
+                            <h4 class="text-xs font-medium text-gray-400 mb-2">快速操作</h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                    编辑文件
+                                </button>
+                                <button class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                    复制路径
+                                </button>
+                                <button class="p-2 rounded-lg bg-accent-purple/20 hover:bg-accent-purple/30 text-accent-purple text-xs transition-all flex items-center justify-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                                    立即发布
+                                </button>
+                                <button class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    导出文件
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 内容预览 -->
+                        <div>
+                            <h4 class="text-xs font-medium text-gray-400 mb-2">内容预览</h4>
+                            <div class="bg-dark-700/30 rounded-xl p-3 text-xs text-gray-400 leading-relaxed max-h-48 overflow-y-auto">
+                                <p class="mb-2 text-white font-medium">深入理解 React Hooks 原理与实践</p>
+                                <p class="mb-2">React Hooks 是 React 16.8 引入的新特性，它让我们在函数组件中使用状态和其他 React 特性...</p>
+                                <p class="mb-2">## 什么是 Hooks</p>
+                                <p class="mb-2">Hooks 是让你在不编写 class 的情况下使用 state 以及其他的 React 特性...</p>
+                                <p>## useState 原理</p>
+                                <p>useState 是最常用的 Hook 之一，它让函数组件能够维护自己的状态...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+<!-- 批量操作浮动栏 -->
+    <div id="batchBar" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 glass-panel rounded-2xl px-6 py-3 flex items-center gap-4 shadow-2xl shadow-black/50 opacity-0 pointer-events-none transition-all duration-300" style="z-index: 100;">
+        <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-accent-purple flex items-center justify-center text-white text-xs font-bold" id="selectedCount">0</span>
+            <span class="text-sm text-gray-300">已选择</span>
+        </div>
+        <div class="h-6 w-px bg-dark-600"></div>
+        <button class="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            批量发布
+        </button>
+        <button class="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+            添加标签
+        </button>
+        <button class="flex items-center gap-2 text-sm text-gray-300 hover:text-accent-pink transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            删除
+        </button>
+        <button class="ml-2 text-gray-500 hover:text-white" onclick="clearSelection()">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+
+    <script>
+        // 选择文件
+        function selectFile(element) {
+            const checkbox = element.querySelector('.file-checkbox');
+            checkbox.checked = !checkbox.checked;
+            element.classList.toggle('selected', checkbox.checked);
+            updateBatchActions();
+        }
+
+        // 更新批量操作栏
+        function updateBatchActions(event) {
+            if (event) event.stopPropagation();
+            const checkedBoxes = document.querySelectorAll('.file-checkbox:checked');
+            const selectedCount = checkedBoxes.length;
+            const batchBar = document.getElementById('batchBar');
+            const countDisplay = document.getElementById('selectedCount');
+            
+            countDisplay.textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                batchBar.classList.remove('opacity-0', 'pointer-events-none');
+                batchBar.classList.add('opacity-100', 'pointer-events-auto');
+            } else {
+                batchBar.classList.add('opacity-0', 'pointer-events-none');
+                batchBar.classList.remove('opacity-100', 'pointer-events-auto');
+            }
+        }
+
+        // 全选/取消全选
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const fileCheckboxes = document.querySelectorAll('.file-checkbox');
+            const fileItems = document.querySelectorAll('.file-item');
+            
+            const isChecked = !selectAllCheckbox.checked;
+            selectAllCheckbox.checked = isChecked;
+            
+            fileCheckboxes.forEach((checkbox, index) => {
+                checkbox.checked = isChecked;
+                fileItems[index].classList.toggle('selected', isChecked);
+            });
+            
+            updateBatchActions();
+        }
+
+        // 清空选择
+        function clearSelection() {
+            const checkboxes = document.querySelectorAll('.file-checkbox, #selectAll');
+            const fileItems = document.querySelectorAll('.file-item');
+            
+            checkboxes.forEach(cb => cb.checked = false);
+            fileItems.forEach(item => item.classList.remove('selected'));
+            
+            updateBatchActions();
+        }
+
+        // 同步仓库
+        function syncRepository() {
+            const btn = event.target.closest('button');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = \`<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 同步中...\`;
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.disabled = false;
+                showNotification('仓库同步成功', 'success');
+            }, 2000);
+        }
+
+        // 批量发布
+        function batchPublish() {
+            showNotification('已添加到发布队列', 'info');
+        }
+
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            const colors = {
+                success: 'bg-accent-green',
+                error: 'bg-accent-red',
+                info: 'bg-accent-cyan',
+                warning: 'bg-accent-yellow'
+            };
+            
+            notification.className = \`fixed top-6 right-6 \${colors[type]} text-white px-4 py-3 rounded-xl shadow-lg transform translate-x-full transition-transform duration-300 z-50 flex items-center gap-2\`;
+            notification.innerHTML = \`
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <span class="text-sm font-medium">\${message}</span>
+            \`;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.classList.remove('translate-x-full');
+            }, 100);
+            
+            setTimeout(() => {
+                notification.classList.add('translate-x-full');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // 文件夹点击事件
+        document.querySelectorAll('.folder-item').forEach(folder => {
+            folder.addEventListener('click', function() {
+                document.querySelectorAll('.folder-item').forEach(f => f.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+    </script>
+</body>
+</html>
+

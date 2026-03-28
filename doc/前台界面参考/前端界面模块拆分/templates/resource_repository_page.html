@@ -1,0 +1,19 @@
+{% extends "global_overview_shell.html" %}
+
+{% block page_title %}Obsidian Publisher - 资源仓库{% endblock %}
+
+{% block tailwind_config %}
+<script src="{{ url_for('static', filename='js/resource_repository_shell.js') }}"></script>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/resource_repository_workspace.css') }}">
+{% endblock %}
+
+{% block workspace %}
+{% include 'resource_repository_workspace.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/resource_repository_workspace.js') }}"></script>
+{% endblock %}

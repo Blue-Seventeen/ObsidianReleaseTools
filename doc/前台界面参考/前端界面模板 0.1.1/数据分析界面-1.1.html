@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 数据分析</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            orange: '#f97316',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '-1000px 0' },
+                            '100%': { backgroundPosition: '1000px 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        .chart-container {
+            position: relative;
+            height: 100%;
+            width: 100%;
+        }
+        .data-grid {
+            background-image: 
+                linear-gradient(rgba(139, 92, 246, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(139, 92, 246, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(6, 182, 212, 0.05) 100%);
+        }
+        .trend-up { color: #10b981; }
+        .trend-down { color: #ef4444; }
+        .heatmap-cell {
+            transition: all 0.3s ease;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.1);
+            z-index: 10;
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .time-btn.active {
+            background: rgba(139, 92, 246, 0.2);
+            color: #8b5cf6;
+        }
+    </style>
+</head>
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20">
+                Op
+            </div>
+        </div>
+        
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">发布渠道</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl bg-accent-purple/20 text-accent-purple flex items-center justify-center transition-all hover:scale-105 hover:bg-accent-purple/30 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">数据分析</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all relative">
+                <span class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+        
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">数据分析</h1>
+                <p class="text-gray-500 text-sm">深度洞察发布效能与平台表现</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- 时间筛选器 -->
+                <div class="glass-panel rounded-lg p-1 flex gap-1" id="timeFilter">
+                    <button class="time-btn active px-3 py-1.5 rounded-md text-xs font-medium transition-all" data-period="day">今日</button>
+                    <button class="time-btn px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-period="week">本周</button>
+                    <button class="time-btn px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-period="month">本月</button>
+                    <button class="time-btn px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-period="year">全年</button>
+                    <button class="time-btn px-3 py-1.5 rounded-md text-xs font-medium text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-period="all">全部</button>
+                </div>
+                <button class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4-4m0 0l-4 4m4-4v12"></path></svg>
+                    导出报告
+                </button>
+            </div>
+        </header>
+
+        <!-- 核心指标卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- 总阅读量 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">总阅读量</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full" id="readTrend">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +23.5%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono" id="readCount">12.8K</div>
+                <div class="text-xs text-gray-600" id="readCompare">较昨日 +2,450</div>
+            </div>
+
+            <!-- 互动转化率 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">互动转化率</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full" id="engagementTrend">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +5.2%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono" id="engagementRate">5.2%</div>
+                <div class="text-xs text-gray-600">赞+评+藏+转+关 / 阅读</div>
+            </div>
+
+            <!-- 新增粉丝数 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">新增粉丝数</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full" id="fanTrend">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +18.3%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono" id="fanCount">+156</div>
+                <div class="text-xs text-gray-600" id="fanCompare">较昨日 +23</div>
+            </div>
+
+            <!-- 资源收益 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border metric-card">
+                <div class="flex justify-between items-start mb-4">
+                    <span class="text-xs text-gray-500 uppercase tracking-wider">资源收益</span>
+                    <span class="trend-up text-xs flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded-full" id="revenueTrend">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        +32.1%
+                    </span>
+                </div>
+                <div class="text-4xl font-bold text-white mb-2 font-mono" id="revenueCount">¥286</div>
+                <div class="text-xs text-gray-600" id="revenueCompare">较昨日 +¥45</div>
+            </div>
+        </div>
+
+        <!-- 主图表区 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- 趋势分析 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">趋势分析</h3>
+                        <p class="text-xs text-gray-500 mt-1" id="trendSubtitle">各平台数据对比趋势</p>
+                    </div>
+                    <div class="flex gap-2 flex-wrap justify-end">
+                        <button class="trend-metric-btn active px-3 py-1 rounded-lg text-xs bg-accent-purple/20 text-accent-purple border border-accent-purple/30 transition-all" data-metric="read">阅读量</button>
+                        <button class="trend-metric-btn px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-metric="publish">发布量</button>
+                        <button class="trend-metric-btn px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-metric="engagement">互动数</button>
+                        <button class="trend-metric-btn px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-metric="fans">粉丝数</button>
+                        <button class="trend-metric-btn px-3 py-1 rounded-lg text-xs text-gray-500 hover:text-white hover:bg-dark-700 transition-all" data-metric="revenue">收益数</button>
+                    </div>
+                </div>
+                
+                <!-- 平台图例 -->
+                <div class="flex flex-wrap gap-4 mb-4 px-2" id="platformLegend">
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-platform="wechat">
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        <span class="text-xs text-gray-400">微信公众号</span>
+                    </div>
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-platform="zhihu">
+                        <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+                        <span class="text-xs text-gray-400">知乎</span>
+                    </div>
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-platform="csdn">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <span class="text-xs text-gray-400">CSDN</span>
+                    </div>
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-platform="juejin">
+                        <div class="w-3 h-3 rounded-full bg-blue-400"></div>
+                        <span class="text-xs text-gray-400">掘金</span>
+                    </div>
+                    <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-platform="xhs">
+                        <div class="w-3 h-3 rounded-full bg-pink-500"></div>
+                        <span class="text-xs text-gray-400">小红书</span>
+                    </div>
+                </div>
+
+                <div class="h-80 chart-container">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 平台占比分布 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">平台占比分布</h3>
+                        <p class="text-xs text-gray-500 mt-1" id="pieSubtitle">今日阅读量占比</p>
+                    </div>
+                </div>
+                <div class="h-64 chart-container mb-4">
+                    <canvas id="platformChart"></canvas>
+                </div>
+                <div class="space-y-3" id="platformList">
+                </div>
+            </div>
+        </div>
+
+        <!-- 中部：热力图 + 内容表现 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- 发布热力图 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white">发布活跃度热力图</h3>
+                        <p class="text-xs text-gray-500 mt-1">基于过去 6 个月的发布频率</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-gray-500">
+                        <span>少</span>
+                        <div class="flex gap-1">
+                            <div class="w-3 h-3 rounded bg-dark-700"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/30"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/50"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple/70"></div>
+                            <div class="w-3 h-3 rounded bg-accent-purple"></div>
+                        </div>
+                        <span>多</span>
+                    </div>
+                </div>
+                
+                <!-- 月份标签 -->
+                <div class="flex gap-1 mb-2 ml-12">
+                    <span class="text-xs text-gray-600 w-8 text-center">1月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">2月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">3月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">4月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">5月</span>
+                    <span class="text-xs text-gray-600 w-8 text-center">6月</span>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周一</span>
+                        <div class="flex gap-1" id="heatmap-mon"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周二</span>
+                        <div class="flex gap-1" id="heatmap-tue"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周三</span>
+                        <div class="flex gap-1" id="heatmap-wed"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周四</span>
+                        <div class="flex gap-1" id="heatmap-thu"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周五</span>
+                        <div class="flex gap-1" id="heatmap-fri"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周六</span>
+                        <div class="flex gap-1" id="heatmap-sat"></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-gray-600 w-10 text-right mr-2">周日</span>
+                        <div class="flex gap-1" id="heatmap-sun"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 热门内容排行 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">热门内容 TOP 5</h3>
+                    <select class="bg-dark-700 border border-dark-600 rounded-lg text-xs px-2 py-1 text-gray-300 outline-none focus:border-accent-purple">
+                        <option>按阅读量</option>
+                        <option>按点赞数</option>
+                        <option>按分享数</option>
+                    </select>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">01</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Selenium 自动化测试实战：从零搭建企业级测试框架</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        12.5K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        892
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">02</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Obsidian 插件开发指南：构建你的知识管理系统</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        9.8K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        654
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 78%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">03</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">多平台内容分发策略：一次编写，处处发布</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        8.2K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        521
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 65%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">04</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Python 爬虫进阶：反反爬策略与数据清洗实战</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        6.5K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        438
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 52%"></div>
+                        </div>
+                    </div>
+
+                    <div class="group cursor-pointer">
+                        <div class="flex items-start gap-3 mb-2">
+                            <span class="text-2xl font-bold text-accent-purple/50 group-hover:text-accent-purple transition-colors">05</span>
+                            <div class="flex-1">
+                                <h4 class="text-sm text-gray-300 group-hover:text-white transition-colors line-clamp-2">Markdown 高级语法：提升写作效率的 20 个技巧</h4>
+                                <div class="flex items-center gap-3 mt-1 text-xs text-gray-600">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        5.1K
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                                        389
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-dark-700 rounded-full h-1">
+                            <div class="bg-gradient-to-r from-accent-purple to-accent-cyan h-1 rounded-full" style="width: 40%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部：平台对比表格 + 关键词云 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- 平台详细对比 -->
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border overflow-hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">平台效能对比</h3>
+                    <div class="flex gap-2">
+                        <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-500 hover:text-white transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        </button>
+                        <button class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-500 hover:text-white transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-500 border-b border-dark-600">
+                                <th class="pb-3 font-medium">平台</th>
+                                <th class="pb-3 font-medium text-right">发布数</th>
+                                <th class="pb-3 font-medium text-right">阅读量</th>
+                                <th class="pb-3 font-medium text-right">互动率</th>
+                                <th class="pb-3 font-medium text-right">粉丝增长</th>
+                                <th class="pb-3 font-medium text-center">趋势</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-dark-600/50">
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-green-600/20 flex items-center justify-center text-green-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 01-.023-.156.49.49 0 01.201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.032zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.969-.982z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">微信公众号</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">45</td>
+                                <td class="py-4 text-right font-mono text-white">58.2K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">5.2%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+1,240</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                        +12%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center text-blue-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M5.721 0C2.251 0 0 5.373 0 5.373s0 5.374 0 5.374S2.251 0 5.721 0zm12.558 0c3.47 0 5.721 5.373 5.721 5.373s0 5.374 0 5.374S21.749 0 18.279 0zM12 2.496c-5.246 0-9.504 4.258-9.504 9.504 0 5.246 4.258 9.504 9.504 9.504 5.246 0 9.504-4.258 9.504-9.504 0-5.246-4.258-9.504-9.504-9.504zM5.721 24c-3.47 0-5.721-5.373-5.721-5.373s0-5.374 0-5.374 2.251 10.747 5.721 10.747zm12.558 0c3.47 0 5.721-5.373 5.721-5.373s0-5.374 0-5.374-2.251 10.747-5.721 10.747z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">知乎</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">38</td>
+                                <td class="py-4 text-right font-mono text-white">36.9K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">8.7%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+892</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                        +8%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-red-600/20 flex items-center justify-center text-red-500">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">CSDN</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">32</td>
+                                <td class="py-4 text-right font-mono text-white">19.7K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">3.1%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+456</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-yellow-400 bg-yellow-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
+                                        0%
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="group hover:bg-dark-700/30 transition-colors">
+                                <td class="py-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-lg bg-blue-400/20 flex items-center justify-center text-blue-400">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                                        </div>
+                                        <span class="text-gray-300 font-medium">掘金</span>
+                                    </div>
+                                </td>
+                                <td class="py-4 text-right font-mono text-gray-300">28</td>
+                                <td class="py-4 text-right font-mono text-white">13.9K</td>
+                                <td class="py-4 text-right font-mono text-accent-cyan">6.4%</td>
+                                <td class="py-4 text-right font-mono text-green-400">+328</td>
+                                <td class="py-4 text-center">
+                                    <div class="inline-flex items-center gap-1 text-xs text-red-400 bg-red-500/10 px-2 py-1 rounded-full">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path></svg>
+                                        -3%
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 关键词云 + 标签分析 -->
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-white">热门标签</h3>
+                    <button class="text-xs text-gray-500 hover:text-white">全部 →</button>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 mb-6">
+                    <span class="px-3 py-1.5 rounded-full bg-accent-purple/20 text-accent-purple text-xs font-medium border border-accent-purple/30 hover:bg-accent-purple/30 cursor-pointer transition-all">Python</span>
+                    <span class="px-3 py-1.5 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs font-medium border border-accent-cyan/30 hover:bg-accent-cyan/30 cursor-pointer transition-all">Selenium</span>
+                    <span class="px-3 py-1.5 rounded-full bg-green-500/20 text-green-400 text-xs font-medium border border-green-500/30 hover:bg-green-500/30 cursor-pointer transition-all">自动化</span>
+                    <span class="px-3 py-1.5 rounded-full bg-blue-500/20 text-blue-400 text-xs font-medium border border-blue-500/30 hover:bg-blue-500/30 cursor-pointer transition-all">Obsidian</span>
+                    <span class="px-3 py-1.5 rounded-full bg-orange-500/20 text-orange-400 text-xs font-medium border border-orange-500/30 hover:bg-orange-500/30 cursor-pointer transition-all">爬虫</span>
+                    <span class="px-3 py-1.5 rounded-full bg-pink-500/20 text-pink-400 text-xs font-medium border border-pink-500/30 hover:bg-pink-500/30 cursor-pointer transition-all">效率工具</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">Markdown</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">测试</span>
+                    <span class="px-3 py-1.5 rounded-full bg-dark-700 text-gray-400 text-xs font-medium border border-dark-600 hover:border-gray-500 cursor-pointer transition-all">Java</span>
+                </div>
+
+                <div class="border-t border-dark-600 pt-4">
+                    <h4 class="text-sm font-medium text-gray-400 mb-3">标签效能分析</h4>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Python</span>
+                                <span class="text-accent-purple">12.5K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-accent-purple h-1.5 rounded-full" style="width: 92%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Selenium</span>
+                                <span class="text-accent-cyan">8.3K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-accent-cyan h-1.5 rounded-full" style="width: 75%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-gray-400">Obsidian</span>
+                                <span class="text-blue-400">6.7K 阅读</span>
+                            </div>
+                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                <div class="bg-blue-400 h-1.5 rounded-full" style="width: 60%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // 数据配置
+        const platformConfig = {
+            wechat: { name: '微信公众号', color: '#10b981', icon: 'wechat' },
+            zhihu: { name: '知乎', color: '#3b82f6', icon: 'zhihu' },
+            csdn: { name: 'CSDN', color: '#ef4444', icon: 'csdn' },
+            juejin: { name: '掘金', color: '#60a5fa', icon: 'juejin' },
+            xhs: { name: '小红书', color: '#ec4899', icon: 'xhs' }
+        };
+
+        // 模拟数据生成器
+        const dataGenerator = {
+            day: {
+                labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59'],
+                readCount: '12.8K',
+                readCompare: '较昨日 +2,450',
+                engagementRate: '5.2%',
+                fanCount: '+156',
+                fanCompare: '较昨日 +23',
+                revenueCount: '¥286',
+                revenueCompare: '较昨日 +¥45',
+                trends: {
+                    read: {
+                        wechat: [1200, 800, 3500, 4200, 3800, 5200, 2800],
+                        zhihu: [800, 600, 2200, 2800, 2500, 3200, 1800],
+                        csdn: [600, 400, 1200, 1600, 1400, 1800, 900],
+                        juejin: [400, 300, 800, 1000, 900, 1200, 600],
+                        xhs: [300, 200, 600, 800, 700, 900, 400]
+                    },
+                    publish: {
+                        wechat: [0, 0, 2, 1, 0, 3, 0],
+                        zhihu: [0, 0, 1, 2, 0, 1, 0],
+                        csdn: [0, 0, 1, 0, 1, 0, 0],
+                        juejin: [0, 0, 0, 1, 0, 1, 0],
+                        xhs: [0, 0, 1, 1, 0, 2, 0]
+                    },
+                    engagement: {
+                        wechat: [80, 45, 280, 320, 290, 420, 180],
+                        zhihu: [120, 80, 350, 420, 380, 480, 220],
+                        csdn: [30, 20, 80, 100, 90, 120, 50],
+                        juejin: [40, 25, 70, 85, 75, 100, 45],
+                        xhs: [60, 35, 110, 140, 120, 160, 80]
+                    },
+                    fans: {
+                        wechat: [25, 12, 58, 62, 55, 78, 35],
+                        zhihu: [18, 8, 42, 48, 42, 58, 28],
+                        csdn: [8, 5, 18, 22, 18, 25, 12],
+                        juejin: [6, 3, 12, 15, 12, 18, 8],
+                        xhs: [12, 6, 28, 32, 28, 38, 18]
+                    },
+                    revenue: {
+                        wechat: [12, 5, 45, 52, 48, 68, 32],
+                        zhihu: [8, 4, 32, 38, 35, 48, 22],
+                        csdn: [3, 2, 12, 15, 12, 18, 8],
+                        juejin: [2, 1, 8, 10, 8, 12, 5],
+                        xhs: [4, 2, 15, 18, 15, 22, 10]
+                    }
+                },
+                pieData: {
+                    wechat: 42.5,
+                    zhihu: 28.3,
+                    csdn: 15.2,
+                    juejin: 9.8,
+                    xhs: 4.2
+                }
+            },
+            week: {
+                labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                readCount: '86.5K',
+                readCompare: '较上周 +12,450',
+                engagementRate: '6.8%',
+                fanCount: '+892',
+                fanCompare: '较上周 +156',
+                revenueCount: '¥1,856',
+                revenueCompare: '较上周 +¥324',
+                trends: {
+                    read: {
+                        wechat: [15000, 16200, 18500, 17200, 19800, 22000, 20500],
+                        zhihu: [10000, 10800, 12200, 11500, 13200, 14500, 13800],
+                        csdn: [5500, 5800, 6500, 6200, 7200, 8000, 7500],
+                        juejin: [3500, 3800, 4200, 4000, 4800, 5200, 4900],
+                        xhs: [2500, 2800, 3200, 3000, 3600, 4000, 3800]
+                    },
+                    publish: {
+                        wechat: [3, 4, 5, 3, 6, 8, 6],
+                        zhihu: [2, 3, 4, 3, 4, 6, 4],
+                        csdn: [2, 2, 3, 2, 3, 4, 3],
+                        juejin: [1, 2, 2, 2, 3, 3, 3],
+                        xhs: [2, 3, 3, 2, 4, 5, 4]
+                    },
+                    engagement: {
+                        wechat: [980, 1150, 1420, 1280, 1650, 1920, 1750],
+                        zhihu: [820, 950, 1180, 1080, 1380, 1620, 1480],
+                        csdn: [280, 320, 380, 350, 450, 520, 480],
+                        juejin: [320, 380, 450, 420, 520, 620, 580],
+                        xhs: [380, 450, 550, 480, 650, 780, 720]
+                    },
+                    fans: {
+                        wechat: [280, 320, 380, 350, 450, 520, 480],
+                        zhihu: [220, 250, 300, 280, 350, 420, 380],
+                        csdn: [95, 110, 130, 120, 150, 180, 165],
+                        juejin: [65, 75, 90, 85, 105, 125, 115],
+                        xhs: [85, 100, 120, 110, 140, 165, 150]
+                    },
+                    revenue: {
+                        wechat: [165, 195, 245, 220, 285, 335, 305],
+                        zhihu: [105, 125, 155, 140, 180, 215, 195],
+                        csdn: [45, 52, 62, 58, 72, 85, 78],
+                        juejin: [28, 35, 42, 38, 48, 58, 52],
+                        xhs: [42, 52, 65, 58, 78, 95, 85]
+                    }
+                },
+                pieData: {
+                    wechat: 43.2,
+                    zhihu: 28.8,
+                    csdn: 15.8,
+                    juejin: 8.5,
+                    xhs: 3.7
+                }
+            },
+            month: {
+                labels: ['第1周', '第2周', '第3周', '第4周'],
+                readCount: '358.2K',
+                readCompare: '较上月 +48,250',
+                engagementRate: '7.2%',
+                fanCount: '+3,456',
+                fanCompare: '较上月 +892',
+                revenueCount: '¥8,245',
+                revenueCompare: '较上月 +¥1,856',
+                trends: {
+                    read: {
+                        wechat: [85000, 92000, 105000, 98000],
+                        zhihu: [58000, 62000, 72000, 68000],
+                        csdn: [32000, 35000, 38000, 36000],
+                        juejin: [22000, 24000, 28000, 26000],
+                        xhs: [15000, 18000, 22000, 20000]
+                    },
+                    publish: {
+                        wechat: [18, 22, 25, 20],
+                        zhihu: [15, 18, 20, 16],
+                        csdn: [12, 14, 15, 13],
+                        juejin: [10, 12, 14, 11],
+                        xhs: [14, 16, 18, 15]
+                    },
+                    engagement: {
+                        wechat: [5800, 6800, 8200, 7200],
+                        zhihu: [5200, 5800, 7200, 6500],
+                        csdn: [1800, 2100, 2400, 2200],
+                        juejin: [2200, 2600, 3100, 2800],
+                        xhs: [2800, 3400, 4200, 3800]
+                    },
+                    fans: {
+                        wechat: [1650, 1920, 2280, 1980],
+                        zhihu: [1350, 1580, 1880, 1650],
+                        csdn: [580, 680, 780, 720],
+                        juejin: [420, 480, 580, 520],
+                        xhs: [550, 680, 850, 750]
+                    },
+                    revenue: {
+                        wechat: [980, 1150, 1420, 1220],
+                        zhihu: [680, 780, 950, 850],
+                        csdn: [280, 320, 380, 340],
+                        juejin: [180, 220, 280, 240],
+                        xhs: [280, 350, 450, 380]
+                    }
+                },
+                pieData: {
+                    wechat: 41.8,
+                    zhihu: 29.5,
+                    csdn: 15.2,
+                    juejin: 8.8,
+                    xhs: 4.7
+                }
+            },
+            year: {
+                labels: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                readCount: '2.85M',
+                readCompare: '较上年 +485K',
+                engagementRate: '6.5%',
+                fanCount: '+28.5K',
+                fanCompare: '较上年 +5.2K',
+                revenueCount: '¥68.5K',
+                revenueCompare: '较上年 +¥12.8K',
+                trends: {
+                    read: {
+                        wechat: [45000, 52000, 48000, 61000, 58000, 72000, 68000, 85000, 92000, 88000, 95000, 128500],
+                        zhihu: [32000, 35000, 33000, 42000, 40000, 48000, 45000, 55000, 60000, 58000, 62000, 85000],
+                        csdn: [18000, 20000, 19000, 24000, 23000, 28000, 26000, 32000, 35000, 33000, 36000, 48000],
+                        juejin: [12000, 13500, 12500, 16000, 15200, 19000, 17800, 22000, 24000, 23000, 25000, 35000],
+                        xhs: [8000, 9500, 8800, 12000, 11000, 14500, 13500, 17500, 19500, 18800, 21000, 32000]
+                    },
+                    publish: {
+                        wechat: [20, 24, 22, 28, 26, 32, 30, 38, 42, 40, 45, 58],
+                        zhihu: [18, 20, 19, 24, 22, 28, 26, 32, 36, 34, 38, 52],
+                        csdn: [15, 18, 16, 20, 19, 24, 22, 28, 30, 29, 32, 42],
+                        juejin: [12, 14, 13, 16, 15, 19, 18, 22, 24, 23, 26, 35],
+                        xhs: [14, 16, 15, 20, 18, 24, 22, 28, 32, 30, 34, 48]
+                    },
+                    engagement: {
+                        wechat: [2800, 3500, 3200, 4200, 3900, 5200, 4800, 6500, 7200, 6800, 7500, 10800],
+                        zhihu: [3200, 3800, 3500, 4800, 4500, 5800, 5400, 7200, 8000, 7600, 8400, 12200],
+                        csdn: [900, 1100, 1000, 1350, 1250, 1680, 1550, 2100, 2350, 2200, 2450, 3600],
+                        juejin: [1100, 1350, 1250, 1650, 1550, 2050, 1920, 2550, 2850, 2700, 3000, 4450],
+                        xhs: [1400, 1750, 1600, 2200, 2050, 2750, 2580, 3400, 3850, 3650, 4100, 6250]
+                    },
+                    fans: {
+                        wechat: [850, 1050, 950, 1250, 1150, 1520, 1420, 1880, 2120, 2000, 2250, 3350],
+                        zhihu: [720, 880, 800, 1080, 980, 1320, 1220, 1620, 1820, 1720, 1950, 2880],
+                        csdn: [320, 395, 360, 480, 440, 585, 545, 720, 815, 765, 865, 1280],
+                        juejin: [245, 305, 275, 370, 340, 455, 425, 565, 640, 600, 680, 1020],
+                        xhs: [320, 405, 365, 505, 465, 630, 590, 795, 905, 855, 975, 1500]
+                    },
+                    revenue: {
+                        wechat: [520, 680, 620, 850, 780, 1050, 980, 1320, 1500, 1420, 1600, 2450],
+                        zhihu: [380, 480, 440, 620, 565, 780, 720, 980, 1120, 1050, 1200, 1850],
+                        csdn: [165, 210, 190, 265, 240, 330, 305, 415, 470, 440, 500, 750],
+                        juejin: [105, 138, 125, 175, 160, 225, 208, 285, 325, 305, 350, 545],
+                        xhs: [155, 205, 185, 265, 240, 340, 315, 435, 500, 470, 540, 860]
+                    }
+                },
+                pieData: {
+                    wechat: 42.5,
+                    zhihu: 29.2,
+                    csdn: 15.5,
+                    juejin: 8.2,
+                    xhs: 4.6
+                }
+            },
+            all: {
+                labels: ['2023年', '2024年', '2025年', '2026年'],
+                readCount: '8.52M',
+                readCompare: '累计总阅读量',
+                engagementRate: '6.8%',
+                fanCount: '+125.8K',
+                fanCompare: '累计新增粉丝',
+                revenueCount: '¥185.6K',
+                revenueCompare: '累计总收益',
+                trends: {
+                    read: {
+                        wechat: [1250000, 2850000, 3200000, 1220000],
+                        zhihu: [850000, 1920000, 2150000, 850000],
+                        csdn: [420000, 980000, 1150000, 450000],
+                        juejin: [280000, 650000, 780000, 320000],
+                        xhs: [180000, 450000, 620000, 280000]
+                    },
+                    publish: {
+                        wechat: [245, 520, 580, 220],
+                        zhihu: [198, 425, 480, 195],
+                        csdn: [165, 350, 395, 165],
+                        juejin: [125, 280, 335, 145],
+                        xhs: [145, 320, 385, 175]
+                    },
+                    engagement: {
+                        wechat: [85000, 195000, 228000, 92000],
+                        zhihu: [72000, 168000, 198000, 82000],
+                        csdn: [18000, 42000, 52000, 22500],
+                        juejin: [22000, 52000, 65000, 28500],
+                        xhs: [28000, 72000, 95000, 42000]
+                    },
+                    fans: {
+                        wechat: [18500, 42500, 48500, 15800],
+                        zhihu: [15200, 35800, 41200, 13800],
+                        csdn: [6200, 14800, 17500, 6200],
+                        juejin: [4800, 11500, 14200, 5200],
+                        xhs: [5800, 14200, 18800, 7200]
+                    },
+                    revenue: {
+                        wechat: [12500, 28500, 32500, 12200],
+                        zhihu: [8800, 19800, 22800, 9200],
+                        csdn: [3200, 7500, 8800, 3500],
+                        juejin: [2100, 5200, 6500, 2800],
+                        xhs: [3100, 7800, 10200, 4500]
+                    }
+                },
+                pieData: {
+                    wechat: 41.8,
+                    zhihu: 28.5,
+                    csdn: 14.2,
+                    juejin: 9.1,
+                    xhs: 6.4
+                }
+            }
+        };
+
+        // 当前状态
+        let currentPeriod = 'day';
+        let currentMetric = 'read';
+        let trendChart = null;
+        let pieChart = null;
+
+        // Chart.js 默认配置
+        Chart.defaults.color = '#6b7280';
+        Chart.defaults.borderColor = 'rgba(139, 92, 246, 0.1)';
+        Chart.defaults.font.family = 'Inter';
+
+        // 初始化图表
+        function initCharts() {
+            initTrendChart();
+            initPieChart();
+            updateMetrics();
+        }
+
+        // 趋势分析图表
+        function initTrendChart() {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            const data = dataGenerator[currentPeriod].trends[currentMetric];
+            
+            const datasets = Object.keys(platformConfig).map(key => ({
+                label: platformConfig[key].name,
+                data: data[key],
+                borderColor: platformConfig[key].color,
+                backgroundColor: platformConfig[key].color + '20',
+                borderWidth: 2,
+                tension: 0.4,
+                pointBackgroundColor: platformConfig[key].color,
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                fill: false
+            }));
+
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dataGenerator[currentPeriod].labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(26, 26, 37, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#9ca3af',
+                            borderColor: 'rgba(139, 92, 246, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label + ': ';
+                                    if (context.parsed.y >= 1000) {
+                                        label += (context.parsed.y / 1000).toFixed(1) + 'K';
+                                    } else {
+                                        label += context.parsed.y;
+                                    }
+                                    if (currentMetric === 'revenue') {
+                                        label = context.dataset.label + ': ¥' + context.parsed.y;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#6b7280' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(139, 92, 246, 0.05)' },
+                            ticks: {
+                                callback: function(value) {
+                                    if (currentMetric === 'revenue') return '¥' + value;
+                                    return value >= 1000 ? (value / 1000) + 'K' : value;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 平台占比饼图
+        function initPieChart() {
+            const ctx = document.getElementById('platformChart').getContext('2d');
+            const pieData = dataGenerator[currentPeriod].pieData;
+            
+            // 计算Top 4和其他
+            const sortedPlatforms = Object.entries(pieData).sort((a, b) => b[1] - a[1]);
+            const top4 = sortedPlatforms.slice(0, 4);
+            const others = sortedPlatforms.slice(4);
+            const othersSum = others.reduce((sum, item) => sum + item[1], 0);
+            
+            const labels = [...top4.map(item => platformConfig[item[0]].name), '其他平台'];
+            const data = [...top4.map(item => item[1]), othersSum];
+            const colors = [...top4.map(item => platformConfig[item[0]].color), '#6b7280'];
+
+            if (pieChart) {
+                pieChart.destroy();
+            }
+
+            pieChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(26, 26, 37, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#9ca3af',
+                            borderColor: 'rgba(139, 92, 246, 0.3)',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed.toFixed(1) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 更新列表
+            updatePlatformList(top4, othersSum);
+        }
+
+        // 更新平台列表
+        function updatePlatformList(top4, othersSum) {
+            const container = document.getElementById('platformList');
+            let html = '';
+            
+            top4.forEach(([key, value]) => {
+                html += `
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: ${platformConfig[key].color}"></div>
+                            <span class="text-sm text-gray-300">${platformConfig[key].name}</span>
+                        </div>
+                        <span class="text-sm font-mono text-white">${value.toFixed(1)}%</span>
+                    </div>
+                `;
+            });
+            
+            if (othersSum > 0) {
+                html += `
+                    <div class="flex items-center justify-between p-2 rounded-lg hover:bg-dark-700/50 transition-colors cursor-pointer border-t border-dark-600">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-gray-500"></div>
+                            <span class="text-sm text-gray-400">其他平台</span>
+                        </div>
+                        <span class="text-sm font-mono text-gray-400">${othersSum.toFixed(1)}%</span>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+
+        // 更新核心指标
+        function updateMetrics() {
+            const data = dataGenerator[currentPeriod];
+            
+            // 更新数值
+            document.getElementById('readCount').textContent = data.readCount;
+            document.getElementById('readCompare').textContent = data.readCompare;
+            document.getElementById('engagementRate').textContent = data.engagementRate;
+            document.getElementById('fanCount').textContent = data.fanCount;
+            document.getElementById('fanCompare').textContent = data.fanCompare;
+            document.getElementById('revenueCount').textContent = data.revenueCount;
+            document.getElementById('revenueCompare').textContent = data.revenueCompare;
+            
+            // 更新副标题
+            const periodText = {
+                day: '今日',
+                week: '本周',
+                month: '本月',
+                year: '全年',
+                all: '全部'
+            };
+            const metricText = {
+                read: '阅读量',
+                publish: '发布量',
+                engagement: '互动数',
+                fans: '粉丝数',
+                revenue: '收益数'
+            };
+            document.getElementById('pieSubtitle').textContent = `${periodText[currentPeriod]}${metricText[currentMetric]}占比`;
+        }
+
+        // 事件监听
+        document.addEventListener('DOMContentLoaded', function() {
+            // 时间筛选器
+            document.querySelectorAll('.time-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.time-btn').forEach(b => {
+                        b.classList.remove('active');
+                        b.classList.add('text-gray-500');
+                    });
+                    this.classList.add('active');
+                    this.classList.remove('text-gray-500');
+                    
+                    currentPeriod = this.dataset.period;
+                    initTrendChart();
+                    initPieChart();
+                    updateMetrics();
+                });
+            });
+
+            // 指标切换
+            document.querySelectorAll('.trend-metric-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.trend-metric-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-accent-purple/20', 'text-accent-purple', 'border-accent-purple/30');
+                        b.classList.add('text-gray-500');
+                    });
+                    this.classList.add('active', 'bg-accent-purple/20', 'text-accent-purple', 'border-accent-purple/30');
+                    this.classList.remove('text-gray-500');
+                    
+                    currentMetric = this.dataset.metric;
+                    initTrendChart();
+                    initPieChart();
+                    updateMetrics();
+                });
+            });
+
+            // 平台图例点击
+            document.querySelectorAll('#platformLegend > div').forEach(item => {
+                item.addEventListener('click', function() {
+                    const platform = this.dataset.platform;
+                    const metaIndex = Object.keys(platformConfig).indexOf(platform);
+                    const meta = trendChart.getDatasetMeta(metaIndex);
+                    meta.hidden = meta.hidden === null ? !trendChart.data.datasets[metaIndex].hidden : null;
+                    trendChart.update();
+                    this.style.opacity = meta.hidden ? '0.4' : '1';
+                });
+            });
+
+            initCharts();
+        });
+
+        // 生成热力图数据
+        function generateHeatmap() {
+            const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+            const months = 6;
+            
+            days.forEach(day => {
+                const container = document.getElementById(`heatmap-${day}`);
+                for (let i = 0; i < months * 4; i++) {
+                    const intensity = Math.random();
+                    const cell = document.createElement('div');
+                    cell.className = 'heatmap-cell w-8 h-8 rounded-md cursor-pointer';
+                    
+                    let bgColor;
+                    if (intensity < 0.2) bgColor = 'rgba(139, 92, 246, 0.05)';
+                    else if (intensity < 0.4) bgColor = 'rgba(139, 92, 246, 0.2)';
+                    else if (intensity < 0.6) bgColor = 'rgba(139, 92, 246, 0.4)';
+                    else if (intensity < 0.8) bgColor = 'rgba(139, 92, 246, 0.6)';
+                    else bgColor = 'rgba(139, 92, 246, 0.9)';
+                    
+                    cell.style.backgroundColor = bgColor;
+                    cell.title = `${Math.floor(intensity * 10)} 篇发布`;
+                    container.appendChild(cell);
+                }
+            });
+        }
+
+        generateHeatmap();
+    </script>
+</body>
+</html>

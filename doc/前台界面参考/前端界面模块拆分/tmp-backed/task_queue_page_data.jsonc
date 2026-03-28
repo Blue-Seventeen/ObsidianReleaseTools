@@ -1,0 +1,98 @@
+{
+  // 页面级信息：顶部标题、副标题、默认筛选项、默认展开抽屉的任务 ID
+  "page": {
+    "title": "任务队列",
+    "subtitle": "实时监控内容发布与同步任务，动态观察队列负载与执行细节",
+    "documentTitle": "Obsidian Publisher - 任务队列",
+    "drawerDefaultTaskId": "task_20260328_001",
+    "filters": {
+      "defaultValue": "all",
+      "items": [
+        { "value": "all", "label": "全部任务" },
+        { "value": "publish", "label": "仅看发布" },
+        { "value": "sync", "label": "仅看同步" }
+      ]
+    }
+  },
+
+  // 队列概览：头部状态和顶部四张统计卡片
+  "queueOverview": {
+    "status": {
+      "text": "队列运行中",
+      "accent": "cyan",
+      "parallelLabel": "并发",
+      "activeWorkers": 3,
+      "maxWorkers": 5,
+      "isPaused": false
+    },
+    "summaryCards": [
+      {
+        "id": "running",
+        "icon": "clock",
+        "accent": "purple",
+        "badge": "进行中",
+        "value": 3,
+        "label": "正在执行"
+      }
+    ]
+  },
+
+  // 任务列表：running 表示执行中，pending 表示排队中
+  "tasks": {
+    "running": [
+      {
+        "id": "task_20260328_001",
+        "title": "Selenium 自动化测试实战指南",
+        "statusText": "执行中",
+        "priority": "high",
+        "priorityLabel": "高优",
+        "platform": { "name": "微信公众号", "accent": "green" },
+        "taskType": { "value": "publish", "label": "发布文章" },
+        "elapsed": "00:45",
+        "progress": 65,
+        "currentStep": "正在上传图片 3/5...",
+        "detail": {
+          "icon": "document",
+          "accent": "purple",
+          "logs": [
+            { "time": "14:32:18", "message": "任务创建并加入队列" }
+          ],
+          "dispatches": [
+            { "platform": "微信公众号", "accent": "green", "statusText": "发布成功" }
+          ],
+          "actions": [
+            { "key": "terminate", "label": "终止任务", "variant": "danger" }
+          ]
+        }
+      }
+    ],
+    "pending": [
+      {
+        "id": "task_20260328_004",
+        "title": "Markdown 高级语法技巧 20 条",
+        "statusText": "等待中",
+        "priority": "high",
+        "queuePosition": 1,
+        "platform": { "name": "微信公众号", "accent": "green" },
+        "taskType": { "value": "publish", "label": "发布文章" }
+      }
+    ]
+  },
+
+  // 平台负载：右侧平台并发占用情况
+  "platformLoads": [
+    { "name": "微信公众号", "accent": "green", "statusText": "2/3 任务", "usagePercent": 66 }
+  ],
+
+  // 最近完成：右侧最近完成记录，也可点击打开任务详情抽屉
+  "recentCompleted": [
+    {
+      "id": "task_20260328_101",
+      "title": "Git 工作流最佳实践",
+      "result": "success",
+      "resultText": "发布成功",
+      "relativeTime": "2 分钟前",
+      "platform": { "name": "微信公众号", "accent": "green" }
+    }
+  ]
+}

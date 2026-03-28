@@ -1,0 +1,207 @@
+{
+  // 说明：真实接口返回的是纯 JSON。
+  // 这里使用 jsonc 只是为了给 mock 数据结构补充中文注释，便于直接阅读。
+
+  // page：页面头部和全局文案
+  "page": {
+    // 页面主标题
+    "title": "插件中心",
+    // 页面副标题
+    "subtitle": "扩展系统能力，连接更多平台与工具",
+    // 当前版本标签
+    "currentVersionLabel": "当前版本",
+    // 当前版本值
+    "currentVersionValue": "v2.1.0-stable",
+    // 右上角主按钮文案
+    "installLocalLabel": "安装本地插件",
+    // “检查更新”按钮文案
+    "checkUpdateLabel": "检查更新",
+    // 市场列表为空时的提示文案
+    "emptyText": "没有符合当前筛选条件的插件。",
+    // “加载更多插件”按钮文案
+    "loadMoreLabel": "加载更多插件"
+  },
+
+  // messages：前端交互提示文案
+  "messages": {
+    "loadFailed": "插件管理数据加载失败，请稍后重试。",
+    "refreshDone": "已重新拉取插件管理 mock 数据。",
+    "saveConfigDone": "配置已保存到本地草稿。",
+    "installDone": "插件已安装，可继续配置或启停。",
+    "toggleOn": "插件已启用。",
+    "toggleOff": "插件已停用。",
+    "cloneStarted": "已开始模拟克隆插件仓库。",
+    "uploadSelected": "已选择本地插件包，准备模拟安装。",
+    "documentationHint": "这里是 mock 页面，文档入口暂不跳转。",
+    "createHint": "这里是 mock 页面，创建插件入口仅做交互演示。",
+    "checkUpdateHint": "已模拟执行插件更新检查。",
+    // 卸载确认文案，{name} 会在前端替换成插件名称
+    "uninstallConfirmTemplate": "确定要卸载「{name}」吗？配置数据将被保留。",
+    // 卸载完成文案，{name} 会在前端替换成插件名称
+    "uninstallDoneTemplate": "已卸载「{name}」。"
+  },
+
+  // summary：头部摘要数字
+  "summary": {
+    // 当前运行中的插件数量
+    "runningCount": 8,
+    // 当前待更新的插件数量
+    "pendingUpdateCount": 2,
+    // 当前异常插件数量
+    "issueCount": 2
+  },
+
+  // installedSection：顶部“已安装插件”区块
+  "installedSection": {
+    "title": "已安装插件",
+    // “异常”按钮文案模板，{count} 会被前端替换
+    "issueLabelTemplate": "{count} 个异常",
+    // cards：顶部卡片列表
+    "cards": [
+      {
+        // 插件唯一 ID
+        "id": "core-publisher",
+        // 插件名称
+        "name": "核心发布引擎",
+        // 卡片简介 / 版本说明
+        "summary": "v2.1.0 · 系统核心",
+        // 图标类型，由前端映射成 SVG
+        "icon": "cloud-upload",
+        // 图标配色主题
+        "iconTone": "gradient",
+        // 右上角状态点颜色
+        "statusDotTone": "green",
+        // 底部状态文案
+        "statusLabel": "运行中",
+        // 状态文案颜色主题
+        "statusTone": "green",
+        // 启停开关当前是否开启
+        "toggleActive": true,
+        // 点击卡片后打开哪个配置面板
+        "configRef": "core-publisher"
+      }
+    ]
+  },
+
+  // marketplaceSection：插件市场区块
+  "marketplaceSection": {
+    "title": "插件市场",
+    "searchPlaceholder": "搜索插件...",
+    // 首屏默认渲染多少张卡片
+    "initialVisibleCount": 6,
+    // 排序下拉选项
+    "sortOptions": [
+      { "value": "comprehensive", "label": "综合排序" },
+      { "value": "updated", "label": "最近更新" },
+      { "value": "downloads", "label": "下载最多" },
+      { "value": "rating", "label": "评分最高" }
+    ],
+    // 分类筛选按钮
+    "categories": [
+      { "value": "all", "label": "全部" },
+      { "value": "platform", "label": "平台适配" },
+      { "value": "content", "label": "内容处理" },
+      { "value": "automation", "label": "自动化" },
+      { "value": "third-party", "label": "第三方" }
+    ],
+    // cards：市场插件卡片数据
+    "cards": [
+      {
+        "id": "csdn-sync",
+        "name": "CSDN 同步助手",
+        "description": "支持代码高亮、图片自动上传、标签同步等能力，适配 CSDN 平台特性。",
+        "icon": "csdn",
+        "iconTone": "red",
+        // badges：卡片顶部的小标签列表
+        "badges": [
+          { "label": "官方", "tone": "cyan", "style": "outlined" },
+          { "label": "图文", "tone": "purple", "style": "soft" }
+        ],
+        // stats：卡片底部统计信息
+        "stats": {
+          "downloadsText": "2.4K",
+          "downloads": 2400,
+          "ratingText": "4.8",
+          "rating": 4.8,
+          "versionText": "v1.2.0"
+        },
+        // 当前插件属于哪个筛选分类
+        "category": "platform",
+        // 更新时间，供“最近更新”排序使用
+        "updatedAt": "2026-03-10",
+        // 当前是否已经安装
+        "installed": false,
+        // 安装后使用哪个配置面板
+        "configRef": "csdn-sync"
+      }
+    ]
+  },
+
+  // developerCallout：底部开发者入口卡片
+  "developerCallout": {
+    "title": "开发自己的插件",
+    "description": "基于 JavaScript/TypeScript 的插件 SDK，支持自定义发布流程和数据处理。",
+    "docLabel": "查看文档",
+    "createLabel": "创建插件"
+  },
+
+  // pluginConfigs：配置弹窗数据，key 为插件 ID
+  "pluginConfigs": {
+    "wechat": {
+      "title": "微信公众号",
+      "version": "v1.5.2",
+      "icon": "wechat",
+      "iconTone": "green",
+      // fields：顶部表单项
+      "fields": [
+        {
+          "label": "AppID",
+          "type": "text",
+          "value": "wx3a2b4c5d6e7f8g9h",
+          "hint": "在微信公众号后台获取",
+          "readonly": true
+        },
+        {
+          "label": "AppSecret",
+          "type": "password",
+          "value": "************************",
+          "hint": "用于模拟配置展示",
+          "readonly": false
+        }
+      ],
+      // toggles：开关型配置项
+      "toggles": [
+        {
+          "id": "autoCover",
+          "label": "自动提取封面",
+          "description": "从文档中自动选择第一张图片作为封面",
+          "active": true
+        }
+      ],
+      // advancedConfig：高级配置 JSON，会原样显示在代码块内
+      "advancedConfig": {
+        "retryTimes": 3,
+        "timeout": 30000,
+        "concurrent": 2,
+        "imageCompress": true
+      },
+      "dangerActionLabel": "卸载插件",
+      "saveActionLabel": "保存配置"
+    }
+  },
+
+  // uploadModal：本地安装弹窗数据
+  "uploadModal": {
+    "title": "安装本地插件",
+    "dropzoneTitle": "点击或拖拽上传",
+    "dropzoneHint": "支持 .zip, .tar.gz 格式，最大 10MB",
+    "gitInstallLabel": "或通过 Git 地址安装",
+    "gitPlaceholder": "https://github.com/username/repo.git",
+    "cloneLabel": "克隆",
+    "cancelLabel": "取消",
+    // accept：文件选择器允许的后缀
+    "accept": ".zip,.tar.gz",
+    // maxSizeMb：用于前端做本地大小校验
+    "maxSizeMb": 10
+  }
+}

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Publisher - 消息中心</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a25',
+                            600: '#252535',
+                            500: '#2d2d3d',
+                            400: '#3d3d50',
+                        },
+                        accent: {
+                            purple: '#8b5cf6',
+                            cyan: '#06b6d4',
+                            pink: '#ec4899',
+                            green: '#10b981',
+                            yellow: '#f59e0b',
+                            red: '#ef4444',
+                            orange: '#f97316',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '-1000px 0' },
+                            '100%': { backgroundPosition: '1000px 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(26, 26, 37, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        .glow-border {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        .status-dot {
+            box-shadow: 0 0 8px currentColor;
+        }
+        .message-item {
+            transition: all 0.2s ease;
+        }
+        .message-item:hover {
+            background: rgba(139, 92, 246, 0.05);
+            transform: translateX(4px);
+        }
+        .message-unread {
+            border-left: 3px solid #8b5cf6;
+        }
+        .timeline-dot {
+            box-shadow: 0 0 0 4px #1a1a25;
+        }
+        .flow-step {
+            position: relative;
+        }
+        .flow-step::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 35px;
+            bottom: -15px;
+            width: 2px;
+            background: linear-gradient(to bottom, #3d3d50, #3d3d50);
+        }
+        .flow-step:last-child::before {
+            display: none;
+        }
+        .flow-step.active::before {
+            background: linear-gradient(to bottom, #8b5cf6, #06b6d4);
+        }
+        .flow-step.completed .step-icon {
+            background: linear-gradient(135deg, #10b981, #06b6d4);
+            border-color: transparent;
+        }
+        .flow-step.failed .step-icon {
+            background: linear-gradient(135deg, #ef4444, #f97316);
+            border-color: transparent;
+        }
+        .flow-step.waiting .step-icon {
+            background: #2d2d3d;
+            border-color: #3d3d50;
+        }
+        .flow-step.active .step-icon {
+            background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+            border-color: transparent;
+            animation: pulse 2s infinite;
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a25;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d2d3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .qr-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            display: inline-block;
+        }
+        .filter-btn.active {
+            background: rgba(139, 92, 246, 0.2);
+            color: #8b5cf6;
+            border-color: rgba(139, 92, 246, 0.5);
+        }
+    </style>
+</head>
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="fixed left-0 top-0 h-full w-20 bg-dark-800 border-r border-dark-600 flex flex-col items-center py-6 z-50">
+        <div class="mb-8">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20 cursor-pointer hover:scale-105 transition-transform">
+                Op
+            </div>
+        </div>
+        
+        <nav class="flex-1 flex flex-col gap-4 w-full px-3">
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">全局概览</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">资源仓库</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">账号管理</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">任务队列</span>
+            </button>
+            <button class="w-full aspect-square rounded-xl hover:bg-dark-700 text-gray-500 hover:text-gray-300 flex items-center justify-center transition-all relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                <span class="absolute left-14 bg-dark-700 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">插件中心</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto flex flex-col gap-3">
+            <button class="w-10 h-10 rounded-full bg-dark-700 hover:bg-dark-600 flex items-center justify-center transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <button class="w-10 h-10 rounded-full bg-accent-purple/20 flex items-center justify-center transition-all relative ring-2 ring-accent-purple/50">
+                <span class="absolute top-0 right-0 w-3 h-3 bg-accent-pink rounded-full animate-pulse shadow-lg shadow-accent-pink/50"></span>
+                <svg class="w-5 h-5 text-accent-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="ml-20 p-8 max-w-[1600px]">
+        
+        <!-- 顶部栏 -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1 flex items-center gap-3">
+                    消息中心
+                    <span class="text-sm font-normal text-gray-500 bg-dark-700 px-3 py-1 rounded-full">12 条未读</span>
+                </h1>
+                <p class="text-gray-500 text-sm">查看系统通知、任务状态及异常告警</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="markAllRead()" class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    全部已读
+                </button>
+                <button onclick="clearAll()" class="glass-panel hover:bg-accent-red/20 hover:text-accent-red text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    清空消息
+                </button>
+            </div>
+        </header>
+
+        <!-- 消息统计卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+            <div class="glass-panel rounded-2xl p-4 glow-border cursor-pointer" onclick="filterMessages('all')">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-accent-purple/20 flex items-center justify-center text-accent-purple">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-white font-mono">24</span>
+                </div>
+                <div class="text-sm text-gray-400">全部消息</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 glow-border cursor-pointer" onclick="filterMessages('success')">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-accent-green/20 flex items-center justify-center text-accent-green">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-white font-mono">8</span>
+                </div>
+                <div class="text-sm text-gray-400">发布成功</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 glow-border cursor-pointer" onclick="filterMessages('error')">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-accent-red/20 flex items-center justify-center text-accent-red">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-white font-mono">3</span>
+                </div>
+                <div class="text-sm text-gray-400">发布失败</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 glow-border cursor-pointer" onclick="filterMessages('warning')">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-accent-yellow/20 flex items-center justify-center text-accent-yellow">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-white font-mono">5</span>
+                </div>
+                <div class="text-sm text-gray-400">异常告警</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4 glow-border cursor-pointer" onclick="filterMessages('quota')">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-accent-orange/20 flex items-center justify-center text-accent-orange">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <span class="text-2xl font-bold text-white font-mono">2</span>
+                </div>
+                <div class="text-sm text-gray-400">配额不足</div>
+            </div>
+        </div>
+
+        <!-- 筛选栏 -->
+        <div class="flex items-center gap-3 mb-6 overflow-x-auto pb-2">
+            <button class="filter-btn active px-4 py-2 rounded-lg border border-dark-600 text-sm font-medium transition-all whitespace-nowrap" data-filter="all">
+                全部消息
+            </button>
+            <button class="filter-btn px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white text-sm font-medium transition-all whitespace-nowrap" data-filter="unread">
+                未读消息
+            </button>
+            <button class="filter-btn px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white text-sm font-medium transition-all whitespace-nowrap" data-filter="success">
+                发布成功
+            </button>
+            <button class="filter-btn px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white text-sm font-medium transition-all whitespace-nowrap" data-filter="error">
+                发布失败
+            </button>
+            <button class="filter-btn px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white text-sm font-medium transition-all whitespace-nowrap" data-filter="auth">
+                需要扫码
+            </button>
+            <button class="filter-btn px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white text-sm font-medium transition-all whitespace-nowrap" data-filter="system">
+                系统通知
+            </button>
+        </div>
+
+        <!-- 消息列表 -->
+        <div class="glass-panel rounded-2xl overflow-hidden glow-border">
+            <div class="p-4 border-b border-dark-600 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-white">消息列表</h3>
+                <div class="flex items-center gap-2 text-sm text-gray-500">
+                    <span>自动刷新</span>
+                    <div class="w-2 h-2 rounded-full bg-accent-green animate-pulse"></div>
+                </div>
+            </div>
+            
+            <div class="divide-y divide-dark-600/50 max-h-[600px] overflow-y-auto" id="messageList">
+                
+                <!-- 消息 1: 需要扫码确认 -->
+                <div class="message-item message-unread p-5 cursor-pointer" onclick="openMessageDetail('auth')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-cyan/20 flex items-center justify-center text-accent-cyan flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">需要扫码确认</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30">待处理</span>
+                                <span class="w-2 h-2 rounded-full bg-accent-purple status-dot"></span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2 line-clamp-2">发布文章《Selenium 自动化测试实战指南》到微信公众号需要管理员扫码确认，请使用微信扫描下方二维码完成验证。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-accent-green"></div>
+                                    微信公众号
+                                </span>
+                                <span>•</span>
+                                <span>2分钟前</span>
+                                <span>•</span>
+                                <span class="text-accent-cyan">点击查看二维码</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all opacity-0 group-hover:opacity-100">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息 2: 发布成功 -->
+                <div class="message-item p-5 cursor-pointer" onclick="openMessageDetail('success')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-green/20 flex items-center justify-center text-accent-green flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">文章发布成功</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-green/20 text-accent-green border border-accent-green/30">成功</span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2">文章《Obsidian 插件开发入门教程》已成功发布至知乎、CSDN、掘金三个平台，所有链接均已验证可访问。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                    知乎
+                                </span>
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-red-500"></div>
+                                    CSDN
+                                </span>
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div>
+                                    掘金
+                                </span>
+                                <span>•</span>
+                                <span>15分钟前</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息 3: 发布失败（凭证过期） -->
+                <div class="message-item message-unread p-5 cursor-pointer" onclick="openMessageDetail('error_auth')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-red/20 flex items-center justify-center text-accent-red flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">账号凭证过期</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-red/20 text-accent-red border border-accent-red/30">失败</span>
+                                <span class="w-2 h-2 rounded-full bg-accent-purple status-dot"></span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2">发布到微信公众号时检测到登录凭证已过期，需要重新扫码登录。任务已暂停，请重新授权后继续。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-accent-green"></div>
+                                    微信公众号
+                                </span>
+                                <span>•</span>
+                                <span>30分钟前</span>
+                                <span>•</span>
+                                <span class="text-accent-red">需要重新授权</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息 4: 配额不足 -->
+                <div class="message-item message-unread p-5 cursor-pointer" onclick="openMessageDetail('quota')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-orange/20 flex items-center justify-center text-accent-orange flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">发布配额不足</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-orange/20 text-accent-orange border border-accent-orange/30">配额</span>
+                                <span class="w-2 h-2 rounded-full bg-accent-purple status-dot"></span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2">账号「技术博客主号」的今日发布配额已用完（5/5），剩余文章将自动推迟至明日发布。如需立即发布，请升级配额或切换账号。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-accent-green"></div>
+                                    微信公众号
+                                </span>
+                                <span>•</span>
+                                <span>1小时前</span>
+                                <span>•</span>
+                                <span class="text-accent-orange">配额已耗尽</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息 5: 插件异常 -->
+                <div class="message-item p-5 cursor-pointer" onclick="openMessageDetail('plugin_error')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-yellow/20 flex items-center justify-center text-accent-yellow flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">插件连接异常</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-yellow/20 text-accent-yellow border border-accent-yellow/30">异常</span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2">Obsidian 插件与平台侧失去连接，无法接收文件变更通知。请检查插件是否正常运行，或尝试重启 Obsidian。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                                    Obsidian Plugin
+                                </span>
+                                <span>•</span>
+                                <span>2小时前</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息 6: 同步冲突 -->
+                <div class="message-item p-5 cursor-pointer" onclick="openMessageDetail('conflict')">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-accent-pink/20 flex items-center justify-center text-accent-pink flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="text-white font-medium">内容同步冲突</h4>
+                                <span class="px-2 py-0.5 rounded text-[10px] bg-accent-pink/20 text-accent-pink border border-accent-pink/30">冲突</span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2">检测到本地文件《Docker 容器化部署实践》与平台端内容存在冲突，平台版本更新于 2024-01-15 14:30，本地版本更新于 2024-01-15 15:20。请选择保留版本。</p>
+                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                <span class="flex items-center gap-1">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                    知乎
+                                </span>
+                                <span>•</span>
+                                <span>3小时前</span>
+                                <span>•</span>
+                                <span class="text-accent-pink">需要手动解决</span>
+                            </div>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteMessage(this)" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-500 hover:text-accent-red transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 消息详情侧边抽屉 -->
+    <div id="messageDrawer" class="fixed inset-y-0 right-0 w-[520px] bg-dark-800 border-l border-dark-600 transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6">
+            <!-- 头部 -->
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-3">
+                    <h3 class="text-xl font-bold text-white">消息详情</h3>
+                    <span id="detailStatus" class="px-2 py-0.5 rounded text-xs bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30">待处理</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="prevMessage()" class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <button onclick="nextMessage()" class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                    <button onclick="closeDrawer()" class="p-2 rounded-lg hover:bg-accent-red/20 text-gray-400 hover:text-accent-red transition-all ml-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 基本信息 -->
+            <div class="mb-6">
+                <div class="w-12 h-12 rounded-xl bg-accent-cyan/20 flex items-center justify-center text-accent-cyan mb-4">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                </div>
+                <h4 class="text-lg font-medium text-white mb-2">需要扫码确认</h4>
+                <div class="flex items-center gap-3 text-sm text-gray-400">
+                    <span class="flex items-center gap-1">
+                        <div class="w-1.5 h-1.5 rounded-full bg-accent-green"></div>
+                        微信公众号
+                    </span>
+                    <span>•</span>
+                    <span>2024-01-15 14:32:18</span>
+                    <span>•</span>
+                    <span class="font-mono text-xs">MSG_20240115_001</span>
+                </div>
+            </div>
+
+            <!-- 二维码区域（动态显示） -->
+            <div id="qrSection" class="mb-6 p-6 bg-dark-700/30 rounded-xl border border-dark-600">
+                <h5 class="text-sm font-medium text-gray-400 mb-4 uppercase tracking-wider">微信扫码验证</h5>
+                <div class="flex flex-col items-center">
+                    <div class="qr-container mb-4 relative">
+                        <!-- 模拟二维码 -->
+                        <div class="w-48 h-48 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg flex items-center justify-center relative overflow-hidden">
+                            <div class="absolute inset-0 grid grid-cols-6 grid-rows-6 gap-1 p-4">
+                                <div class="col-span-2 row-span-2 bg-dark-800 rounded"></div>
+                                <div class="col-span-1 row-span-1 bg-dark-800 rounded col-start-4"></div>
+                                <div class="col-span-1 row-span-2 bg-dark-800 rounded col-start-6"></div>
+                                <div class="col-span-2 row-span-1 bg-dark-800 rounded row-start-3"></div>
+                                <div class="col-span-1 row-span-2 bg-dark-800 rounded col-start-3 row-start-4"></div>
+                                <div class="col-span-2 row-span-2 bg-dark-800 rounded col-start-5 row-start-5"></div>
+                                <div class="col-span-1 row-span-1 bg-dark-800 rounded col-start-1 row-start-5"></div>
+                                <div class="col-span-1 row-span-1 bg-dark-800 rounded col-start-2 row-start-6"></div>
+                            </div>
+                            <!-- 微信图标 -->
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <div class="w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center shadow-lg">
+                                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8.5,13.5A1.5,1.5 0 1,0 7,12A1.5,1.5 0 0,0 8.5,13.5M14.5,13.5A1.5,1.5 0 1,0 13,12A1.5,1.5 0 0,0 14.5,13.5M12,2C6.5,2 2,6 2,11C2,13.5 3.5,15.5 5.5,17C5.5,18 4.5,19 4.5,19C4.5,19 7,19 8.5,18C9.5,18.5 10.5,18.5 12,18.5C17.5,18.5 22,14.5 22,9.5C22,6 17.5,2 12,2Z"></path></svg>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="absolute -bottom-2 -right-2 w-6 h-6 bg-accent-cyan rounded-full animate-pulse"></div>
+                    </div>
+                    <p class="text-sm text-gray-400 text-center mb-2">请使用微信扫描上方二维码</p>
+                    <p class="text-xs text-gray-500 text-center">二维码将在 <span class="text-accent-cyan font-mono">4:59</span> 后过期</p>
+                    <button onclick="refreshQR()" class="mt-4 px-4 py-2 rounded-lg bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30 transition-all text-sm flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        刷新二维码
+                    </button>
+                </div>
+            </div>
+
+            <!-- 任务流程追踪 -->
+            <div class="mb-6">
+                <h5 class="text-sm font-medium text-gray-400 mb-4 uppercase tracking-wider">发布流程追踪</h5>
+                <div class="space-y-0">
+                    
+                    <!-- 步骤 1: 已完成 -->
+                    <div class="flow-step completed flex gap-4 pb-6">
+                        <div class="step-icon w-8 h-8 rounded-full border-2 border-accent-green flex items-center justify-center flex-shrink-0">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                        <div class="flex-1 pt-1">
+                            <div class="text-sm text-white font-medium mb-1">任务创建</div>
+                            <div class="text-xs text-gray-500 mb-1">文章已加入发布队列</div>
+                            <div class="text-xs text-accent-green font-mono">14:32:18</div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤 2: 已完成 -->
+                    <div class="flow-step completed flex gap-4 pb-6">
+                        <div class="step-icon w-8 h-8 rounded-full border-2 border-accent-green flex items-center justify-center flex-shrink-0">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                        <div class="flex-1 pt-1">
+                            <div class="text-sm text-white font-medium mb-1">Markdown 渲染</div>
+                            <div class="text-xs text-gray-500 mb-1">格式转换完成，图片预处理成功</div>
+                            <div class="text-xs text-accent-green font-mono">14:32:25</div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤 3: 已完成 -->
+                    <div class="flow-step completed flex gap-4 pb-6">
+                        <div class="step-icon w-8 h-8 rounded-full border-2 border-accent-green flex items-center justify-center flex-shrink-0">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                        <div class="flex-1 pt-1">
+                            <div class="text-sm text-white font-medium mb-1">平台登录</div>
+                            <div class="text-xs text-gray-500 mb-1">检测到已有有效凭证</div>
+                            <div class="text-xs text-accent-green font-mono">14:32:30</div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤 4: 进行中（需要扫码） -->
+                    <div class="flow-step active flex gap-4 pb-6">
+                        <div class="step-icon w-8 h-8 rounded-full border-2 border-accent-purple flex items-center justify-center flex-shrink-0">
+                            <div class="w-2 h-2 rounded-full bg-white animate-pulse"></div>
+                        </div>
+                        <div class="flex-1 pt-1">
+                            <div class="text-sm text-accent-cyan font-medium mb-1 flex items-center gap-2">
+                                安全验证
+                                <span class="px-1.5 py-0.5 rounded text-[10px] bg-accent-cyan/20 text-accent-cyan">当前</span>
+                            </div>
+                            <div class="text-xs text-gray-400 mb-1">等待管理员扫码确认发布操作</div>
+                            <div class="text-xs text-accent-cyan font-mono">14:33:05 - 进行中</div>
+                            <div class="mt-2 p-2 bg-dark-700/50 rounded text-xs text-gray-400">
+                                <span class="text-accent-yellow">提示：</span>由于该账号开启了安全验证，发布文章需要管理员扫码确认
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤 5: 等待中 -->
+                    <div class="flow-step waiting flex gap-4">
+                        <div class="step-icon w-8 h-8 rounded-full border-2 border-dark-500 flex items-center justify-center flex-shrink-0">
+                            <div class="w-2 h-2 rounded-full bg-gray-600"></div>
+                        </div>
+                        <div class="flex-1 pt-1">
+                            <div class="text-sm text-gray-500 font-medium mb-1">正式发布</div>
+                            <div class="text-xs text-gray-600">等待验证通过后执行</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 错误详情（失败时显示） -->
+            <div id="errorSection" class="mb-6 hidden">
+                <h5 class="text-sm font-medium text-gray-400 mb-4 uppercase tracking-wider">错误详情</h5>
+                <div class="p-4 bg-accent-red/10 border border-accent-red/30 rounded-xl">
+                    <div class="flex items-start gap-3">
+                        <svg class="w-5 h-5 text-accent-red flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <div>
+                            <div class="text-sm text-accent-red font-medium mb-1">认证失败</div>
+                            <div class="text-xs text-gray-400 mb-2">调用微信 API 时返回 401 错误</div>
+                            <div class="bg-dark-800 rounded p-2 font-mono text-xs text-gray-500 overflow-x-auto">
+                                Error: AccessToken expired<br>
+                                Code: 40001<br>
+                                Time: 2024-01-15T14:33:05+08:00
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex gap-3">
+                <button onclick="retryTask()" class="flex-1 py-2.5 rounded-lg bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30 transition-all text-sm font-medium flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    重试任务
+                </button>
+                <button onclick="viewOriginal()" class="flex-1 py-2.5 rounded-lg bg-dark-700 text-gray-300 hover:bg-dark-600 transition-all text-sm font-medium">
+                    查看原文
+                </button>
+                <button onclick="dismissMessage()" class="px-4 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm">
+                    忽略
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 遮罩层 -->
+    <div id="overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 opacity-0 pointer-events-none transition-opacity duration-300" onclick="closeDrawer()"></div>
+
+    <script>
+        // 筛选功能
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                // 这里可以添加实际的筛选逻辑
+            });
+        });
+
+        // 打开详情抽屉
+        function openMessageDetail(type) {
+            const drawer = document.getElementById('messageDrawer');
+            const overlay = document.getElementById('overlay');
+            const qrSection = document.getElementById('qrSection');
+            const errorSection = document.getElementById('errorSection');
+            const detailStatus = document.getElementById('detailStatus');
+            
+            // 根据类型显示/隐藏不同区域
+            if (type === 'auth' || type === 'error_auth') {
+                qrSection.classList.remove('hidden');
+                errorSection.classList.add('hidden');
+                detailStatus.textContent = '待处理';
+                detailStatus.className = 'px-2 py-0.5 rounded text-xs bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30';
+            } else if (type === 'error' || type === 'error_auth') {
+                qrSection.classList.add('hidden');
+                errorSection.classList.remove('hidden');
+                detailStatus.textContent = '失败';
+                detailStatus.className = 'px-2 py-0.5 rounded text-xs bg-accent-red/20 text-accent-red border border-accent-red/30';
+            } else {
+                qrSection.classList.add('hidden');
+                errorSection.classList.add('hidden');
+                detailStatus.textContent = '成功';
+                detailStatus.className = 'px-2 py-0.5 rounded text-xs bg-accent-green/20 text-accent-green border border-accent-green/30';
+            }
+            
+            drawer.classList.remove('translate-x-full');
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        // 关闭抽屉
+        function closeDrawer() {
+            const drawer = document.getElementById('messageDrawer');
+            const overlay = document.getElementById('overlay');
+            drawer.classList.add('translate-x-full');
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        // 刷新二维码
+        function refreshQR() {
+            const btn = event.target.closest('button');
+            btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 刷新中...';
+            setTimeout(() => {
+                btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 刷新二维码';
+            }, 1500);
+        }
+
+        // 删除消息
+        function deleteMessage(btn) {
+            const item = btn.closest('.message-item');
+            item.style.opacity = '0';
+            item.style.transform = 'translateX(20px)';
+            setTimeout(() => item.remove(), 300);
+        }
+
+        // 标记全部已读
+        function markAllRead() {
+            document.querySelectorAll('.message-unread').forEach(item => {
+                item.classList.remove('message-unread');
+                const dot = item.querySelector('.status-dot');
+                if (dot) dot.remove();
+            });
+        }
+
+        // 清空消息
+        function clearAll() {
+            if (confirm('确定要清空所有消息吗？此操作不可恢复。')) {
+                const list = document.getElementById('messageList');
+                list.style.opacity = '0';
+                setTimeout(() => {
+                    list.innerHTML = '<div class="p-8 text-center text-gray-500">暂无消息</div>';
+                    list.style.opacity = '1';
+                }, 300);
+            }
+        }
+
+        // 筛选消息（统计卡片点击）
+        function filterMessages(type) {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.filter === type) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        // 重试任务
+        function retryTask() {
+            const btn = event.target;
+            btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 重试中...';
+            setTimeout(() => {
+                btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 重试任务';
+                alert('任务已重新加入队列');
+            }, 1500);
+        }
+
+        // 查看原文
+        function viewOriginal() {
+            alert('跳转到原文编辑页面');
+        }
+
+        // 忽略消息
+        function dismissMessage() {
+            closeDrawer();
+        }
+
+        // 上一条/下一条
+        function prevMessage() {
+            console.log('上一条消息');
+        }
+        function nextMessage() {
+            console.log('下一条消息');
+        }
+
+        // 模拟实时更新
+        setInterval(() => {
+            const dots = document.querySelectorAll('.animate-pulse');
+            dots.forEach(dot => {
+                dot.style.opacity = Math.random() > 0.5 ? '1' : '0.5';
+            });
+        }, 2000);
+    </script>
+</body>
+</html>

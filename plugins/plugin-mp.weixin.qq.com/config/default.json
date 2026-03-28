@@ -1,0 +1,21 @@
+{
+  "platform": "mp.weixin.qq.com",
+  "login_url": "https://mp.weixin.qq.com/",
+  "api_base": "https://api.weixin.qq.com/cgi-bin",
+  "browser": {
+    "path": "",
+    "headless": false
+  },
+  "auth": {
+    "use_stable_token": true,
+    "stable_force_refresh": false,
+    "stable_token_safe_gap": 120
+  },
+  "publish": {
+    "author": "ObsidianReleaseTools",
+    "default_thumb_image": "",
+    "default_article_digest": "",
+    "default_marktrans_style_id": 0,
+    "attachment_directory_path": ""
+  }
+}

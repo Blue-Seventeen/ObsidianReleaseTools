@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeChat MP Plugin Console</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        <div class="background-grid" aria-hidden="true"></div>
+        <div class="ambient ambient-left" aria-hidden="true"></div>
+        <div class="ambient ambient-right" aria-hidden="true"></div>
+
+        <header class="hero" data-component="hero-shell">
+            <div class="hero-copy">
+                <p class="eyebrow">plugin-mp.weixin.qq.com</p>
+                <h1><span class="gradient-text">Meridian Console</span><br>为插件和平台双侧复用而设计。</h1>
+                <p class="subtitle">
+                    这一版控制台按 README 中定义的页面功能逻辑重新组织。账号上下文、登录测试、发布配置、文章管理、
+                    OpenAPI 管理和 MarkTrans 工作台都拆成了独立模块，平台侧后续可以直接引用某个小功能点。
+                </p>
+                <div class="hero-tags">
+                    <span class="hero-tag">Glass UI</span>
+                    <span class="hero-tag">Reusable Modules</span>
+                    <span class="hero-tag">Backend-driven</span>
+                </div>
+            </div>
+
+            <div class="hero-aside">
+                <article class="hero-card">
+                    <p class="hero-card-label">配置状态</p>
+                    <div class="hero-card-stack">
+                        <span class="status-badge" id="persistBadge">未检测到本地持久化配置</span>
+                        <span class="status-badge subtle" id="sessionBadge">当前未恢复浏览器会话配置</span>
+                    </div>
+                    <code class="path-chip" id="persistPath">plugins/plugin-mp.weixin.qq.com/config/.env</code>
+                </article>
+
+                <article class="hero-card hero-card-accent">
+                    <p class="hero-card-label">页面复用建议</p>
+                    <p class="hero-card-copy">
+                        二维码展示模块、文章发布配置模块、结果回显模块、接口列表模块都拆成了独立脚本与样式层，
+                        平台侧可直接摘取局部能力嵌入。
+                    </p>
+                </article>
+            </div>
+        </header>
+
+        <nav class="section-nav" id="mainSectionNav" aria-label="控制台导航" data-component="section-nav">
+            <button type="button" class="section-nav-item is-active" data-section-target="settings">系统设置</button>
+            <button type="button" class="section-nav-item" data-section-target="account">账号上下文</button>
+            <button type="button" class="section-nav-item" data-section-target="login">登录管理</button>
+            <button type="button" class="section-nav-item" data-section-target="publish">发布中心</button>
+            <button type="button" class="section-nav-item" data-section-target="articles">文章管理</button>
+            <button type="button" class="section-nav-item" data-section-target="metrics">API 管理</button>
+            <button type="button" class="section-nav-item" data-section-target="marktrans">MarkTrans 工作台</button>
+        </nav>
+
+        <section class="section-panel" id="section-settings" data-section-panel="settings">
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">System Setup</p>
+                        <h2>系统设置模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="saveSessionSettingsBtn" type="button">临时保存到浏览器</button>
+                        <button id="reloadSettingsBtn" type="button">加载本地持久化配置</button>
+                        <button id="persistSettingsBtn" type="button" class="primary">持久化保存</button>
+                        <button id="clearSettingsBtn" type="button" class="danger">清除本地持久化配置</button>
+                    </div>
+                </div>
+
+                <div class="module-grid module-grid-settings">
+                    <article class="module-card module-card-tone">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Logic Summary</p>
+                                <h3>本页负责什么</h3>
+                            </div>
+                        </div>
+                        <p class="section-copy">
+                            当前页负责插件级默认配置：API 凭据、浏览器配置、默认封面图、默认正文配图、默认附件目录、
+                            默认 MarkTrans 风格与 token 策略。这里的内容会成为后续登录、发布和配额查询的默认运行参数。
+                        </p>
+                        <ul class="feature-list">
+                            <li>支持浏览器会话级临时保存</li>
+                            <li>支持写入本地 `.env` 做调试复用</li>
+                            <li>支持切换默认转换样式和浏览器运行状态</li>
+                        </ul>
+                    </article>
+
+                    <article class="module-card" data-component="publish-config">
+                        <div class="form-grid">
+                            <label>
+                                <span>WECHAT_APPID</span>
+                                <input id="appid" type="text" autocomplete="off" placeholder="公众号 AppID">
+                            </label>
+                            <label>
+                                <span>WECHAT_APPSECRET</span>
+                                <input id="appsecret" type="password" autocomplete="off" placeholder="公众号 AppSecret">
+                            </label>
+                            <label>
+                                <span>作者</span>
+                                <input id="author" type="text" autocomplete="off" placeholder="发布时显示的作者名称">
+                            </label>
+                            <label>
+                                <span>浏览器路径</span>
+                                <input id="browserPath" type="text" autocomplete="off" placeholder="可选，便携 Chrome 或本机 Chrome 路径">
+                            </label>
+                            <label>
+                                <span>默认封面图路径</span>
+                                <input id="thumbImage" type="text" autocomplete="off" placeholder="本地图片绝对路径">
+                            </label>
+                            <label>
+                                <span>默认附件目录</span>
+                                <input id="attachmentDirectoryPath" type="text" autocomplete="off" placeholder="Markdown 相对资源默认查找目录">
+                            </label>
+                            <label>
+                                <span>默认 MarkTrans 转换样式</span>
+                                <select id="marktransStyleId"></select>
+                            </label>
+                            <label class="wide">
+                                <span>默认摘要</span>
+                                <input id="defaultDigest" type="text" autocomplete="off" placeholder="发布草稿时的默认摘要">
+                            </label>
+                            <label class="checkbox">
+                                <input id="headless" type="checkbox">
+                                <span>Headless 浏览器</span>
+                            </label>
+                            <label class="checkbox">
+                                <input id="useStableToken" type="checkbox" checked>
+                                <span>优先使用 stable_token</span>
+                            </label>
+                            <label class="checkbox">
+                                <input id="stableForceRefresh" type="checkbox">
+                                <span>强制刷新 stable_token</span>
+                            </label>
+                        </div>
+                    </article>
+                </div>
+
+                <pre id="settingsResult" class="result-panel" data-component="result-panel"></pre>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-account" data-section-panel="account" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">Account Context</p>
+                        <h2>账号上下文模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="activateAccountBtn" type="button" class="primary">激活账号上下文</button>
+                        <button id="refreshAccountSchemaBtn" type="button">读取账号 Schema</button>
+                        <button id="refreshAccountSessionsBtn" type="button">刷新会话列表</button>
+                    </div>
+                </div>
+
+                <div class="module-grid module-grid-settings">
+                    <article class="module-card module-card-tone">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Account Input</p>
+                                <h3>宿主平台账号注入</h3>
+                            </div>
+                        </div>
+                        <p class="section-copy">
+                            这一页对应 README 中的“账号上下文切换模块”。账号真源由宿主平台统一管理，当前页只负责接收、
+                            激活和查看运行时账号上下文，不负责持久化账号数据。
+                        </p>
+                        <div class="form-grid">
+                            <label>
+                                <span>account_id</span>
+                                <input id="accountId" type="text" autocomplete="off" placeholder="宿主平台账号唯一标识">
+                            </label>
+                            <label>
+                                <span>display_name</span>
+                                <input id="accountDisplayName" type="text" autocomplete="off" placeholder="账号显示名称">
+                            </label>
+                            <label>
+                                <span>账号 AppID</span>
+                                <input id="accountAppId" type="text" autocomplete="off" placeholder="可覆盖默认 AppID">
+                            </label>
+                            <label>
+                                <span>账号 AppSecret</span>
+                                <input id="accountAppSecret" type="password" autocomplete="off" placeholder="可覆盖默认 AppSecret">
+                            </label>
+                            <label class="wide">
+                                <span>WECHAT_COOKIE</span>
+                                <textarea id="accountCookie" rows="4" placeholder="如宿主平台已有登录态，可把 Cookie 注入到这里"></textarea>
+                            </label>
+                        </div>
+                    </article>
+
+                    <article class="module-card">
+                        <div class="stack-panels">
+                            <section class="mini-panel">
+                                <div class="display-card-head">
+                                    <p>当前激活账号</p>
+                                    <span class="display-chip">Runtime</span>
+                                </div>
+                                <pre id="accountActiveResult" class="result-panel result-panel-compact"></pre>
+                            </section>
+                            <section class="mini-panel">
+                                <div class="display-card-head">
+                                    <p>账号 Schema</p>
+                                    <span class="display-chip subtle">Schema</span>
+                                </div>
+                                <pre id="accountSchemaResult" class="result-panel result-panel-compact"></pre>
+                            </section>
+                            <section class="mini-panel">
+                                <div class="display-card-head">
+                                    <p>运行时会话列表</p>
+                                    <span class="display-chip subtle">Sessions</span>
+                                </div>
+                                <pre id="accountSessionsResult" class="result-panel result-panel-compact"></pre>
+                            </section>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-login" data-section-panel="login" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">Access & Auth</p>
+                        <h2>登录管理模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="startLoginBtn" type="button" class="primary">组合自动登录</button>
+                        <button id="refreshQrBtn" type="button">刷新二维码</button>
+                        <button id="stopLoginBtn" type="button" class="danger">关闭登录会话</button>
+                    </div>
+                </div>
+
+                <div class="module-grid module-grid-login">
+                    <article class="module-card qr-display-card" data-component="qr-display">
+                        <div class="status-line">
+                            <strong id="loginStatus">NOT_STARTED</strong>
+                            <span id="loginStatusText">登录会话尚未启动</span>
+                        </div>
+                        <div class="login-actions-grid">
+                            <button type="button" class="ghost-action" id="loginByCookieBtn">凭据注入登录</button>
+                            <button type="button" class="ghost-action" id="loginByPasswordBtn">账号密码登录</button>
+                            <button type="button" class="ghost-action" id="loginByQrcodeBtn">二维码登录</button>
+                            <button type="button" class="ghost-action" id="refreshLoginStateBtn">刷新状态</button>
+                        </div>
+                        <div class="qr-display-grid">
+                            <section class="display-card">
+                                <div class="display-card-head">
+                                    <p>二维码展示模块</p>
+                                    <span class="display-chip">Reusable</span>
+                                </div>
+                                <img id="qrImage" alt="登录二维码预览">
+                            </section>
+                            <section class="display-card">
+                                <div class="display-card-head">
+                                    <p>页面截图模块</p>
+                                    <span class="display-chip subtle">Preview</span>
+                                </div>
+                                <img id="pageImage" alt="登录页面截图预览">
+                            </section>
+                        </div>
+                    </article>
+
+                    <article class="module-card module-card-tone">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Mode Notes</p>
+                                <h3>登录测试功能说明</h3>
+                            </div>
+                        </div>
+                        <p class="section-copy">
+                            根据 README 定义，这一页承担“单项登录测试”和“组合自动化登录测试”。当前前端会把不同登录模式传给同一后端入口，
+                            后续你只需要在后端继续补模式分支即可。
+                        </p>
+                        <pre id="loginResult" class="result-panel" data-component="result-panel"></pre>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-publish" data-section-panel="publish" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">Compose & Ship</p>
+                        <h2>自动发布模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="loadMarkdownByPathBtn" type="button">按路径读取</button>
+                        <button id="previewTransformBtn" type="button">预览转换</button>
+                        <button id="publishDraftBtn" type="button" class="primary">发布到草稿箱</button>
+                        <button id="publishOneClickBtn" type="button">直接发布 / 一键发布</button>
+                    </div>
+                </div>
+
+                <div class="publish-layout">
+                    <article class="module-card publish-config-card" data-component="publish-config">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Publish Config</p>
+                                <h3>文章发布配置模块</h3>
+                            </div>
+                            <span class="display-chip">Embeddable</span>
+                        </div>
+                        <p class="section-copy">
+                            文章路径、附件路径、转换样式、标题、摘要、封面图、正文配图都集中在这个模块中，平台侧后续可以单独复用它。
+                        </p>
+                        <div class="form-grid">
+                            <label class="wide">
+                                <span>文章路径</span>
+                                <input id="articlePath" type="text" autocomplete="off" placeholder="优先使用本地文章路径，当前稳定支持 .md">
+                            </label>
+                            <label class="wide">
+                                <span>当前选中转换样式</span>
+                                <select id="currentMarktransStyleSelect"></select>
+                            </label>
+                            <label>
+                                <span>标题</span>
+                                <input id="articleTitle" type="text" autocomplete="off" placeholder="为空时自动从 Markdown / AST 中推断">
+                            </label>
+                            <label>
+                                <span>本次摘要</span>
+                                <input id="articleDigest" type="text" autocomplete="off" placeholder="为空时使用默认摘要">
+                            </label>
+                            <label>
+                                <span>本次封面图</span>
+                                <input id="articleThumbImage" type="text" autocomplete="off" placeholder="为空时使用默认封面图">
+                            </label>
+                            <label class="wide">
+                                <span>本次附件目录</span>
+                                <input id="articleAttachmentDirectoryPath" type="text" autocomplete="off" placeholder="为空时使用默认附件目录">
+                            </label>
+                        </div>
+                    </article>
+
+                    <article class="module-card editor-stack-card">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Article Body</p>
+                                <h3>正文展示与转换模块</h3>
+                            </div>
+                        </div>
+                        <div class="content-columns">
+                            <label class="content-column">
+                                <span>Markdown 内容</span>
+                                <textarea id="articleMarkdown" rows="20" placeholder="支持手动输入 Markdown，或通过按路径读取加载文件"></textarea>
+                            </label>
+                            <label class="content-column">
+                                <span>AST JSON 内容</span>
+                                <textarea id="articleAst" rows="20" placeholder='预览转换后会自动填充 AST JSON，也可以手动传入 {"type":"root","children":[...]} 包装结构'></textarea>
+                            </label>
+                            <label class="content-column">
+                                <span>HTML 内容</span>
+                                <textarea id="articleHtml" rows="20" placeholder="预览转换后会自动填充 HTML，也可以手动粘贴最终 HTML"></textarea>
+                            </label>
+                        </div>
+                    </article>
+                </div>
+
+                <pre id="publishResult" class="result-panel result-panel-tall" data-component="result-panel"></pre>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-articles" data-section-panel="articles" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">Records & Assets</p>
+                        <h2>文章管理模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="refreshArticlesBtn" type="button" class="primary">刷新文章记录</button>
+                        <button id="refreshDraftsBtn" type="button">刷新草稿记录</button>
+                        <button id="refreshAssetsBtn" type="button">刷新素材库</button>
+                    </div>
+                </div>
+
+                <div class="triple-grid">
+                    <article class="module-card">
+                        <div class="display-card-head">
+                            <p>发表记录</p>
+                            <span class="display-chip">Published</span>
+                        </div>
+                        <p class="section-copy">展示公众平台已发表文章记录。当前后端仍是 TODO 时，会直接把错误回显到结果框。</p>
+                        <pre id="articleRecordsResult" class="result-panel result-panel-compact"></pre>
+                    </article>
+
+                    <article class="module-card">
+                        <div class="display-card-head">
+                            <p>草稿记录</p>
+                            <span class="display-chip subtle">Drafts</span>
+                        </div>
+                        <p class="section-copy">草稿列表入口已在页面保留，后续后端补上接口后即可直接接通。</p>
+                        <pre id="draftRecordsResult" class="result-panel result-panel-compact"></pre>
+                    </article>
+
+                    <article class="module-card">
+                        <div class="display-card-head">
+                            <p>素材库</p>
+                            <span class="display-chip subtle">Assets</span>
+                        </div>
+                        <p class="section-copy">素材列表用于展示图片、视频和文件资源，也作为平台侧未来可复用的素材面板壳。</p>
+                        <pre id="assetRecordsResult" class="result-panel result-panel-compact"></pre>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-metrics" data-section-panel="metrics" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">OpenAPI Control</p>
+                        <h2>API 管理模块</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="refreshCatalogBtn" type="button">刷新接口列表</button>
+                        <button id="quotaQueryBtn" type="button" class="primary">查询配额</button>
+                        <button id="quotaResetBtn" type="button">重置配额</button>
+                    </div>
+                </div>
+
+                <div class="module-grid module-grid-quota">
+                    <article class="module-card">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">Quota Query</p>
+                                <h3>配额查询模块</h3>
+                            </div>
+                        </div>
+                        <div class="form-grid">
+                            <label class="wide">
+                                <span>CGI 路径</span>
+                                <textarea id="cgiPaths" rows="4" placeholder="/cgi-bin/token&#10;/cgi-bin/draft/add"></textarea>
+                            </label>
+                            <label class="wide">
+                                <span>从 Markdown 文件提取 CGI 路径</span>
+                                <input id="quotaMarkdownPath" type="text" autocomplete="off" placeholder="可选，本地 Markdown 文件路径">
+                            </label>
+                        </div>
+                    </article>
+
+                    <article class="module-card module-card-tone">
+                        <div class="card-head">
+                            <div>
+                                <p class="card-kicker">API Catalog</p>
+                                <h3>接口列表模块</h3>
+                            </div>
+                        </div>
+                        <label class="wide">
+                            <span>按分类或名称搜索</span>
+                            <input id="catalogSearch" type="text" autocomplete="off" placeholder="例如：quota / draft / 获取 access_token">
+                        </label>
+                    </article>
+                </div>
+
+                <article class="module-card table-card">
+                    <div class="display-card-head">
+                        <p>接口列表</p>
+                        <span class="display-chip">Catalog</span>
+                    </div>
+                    <div class="catalog-shell" id="openApiCatalog"></div>
+                </article>
+
+                <pre id="quotaResult" class="result-panel" data-component="result-panel"></pre>
+            </div>
+        </section>
+
+        <section class="section-panel" id="section-marktrans" data-section-panel="marktrans" hidden>
+            <div class="module-shell">
+                <div class="module-header">
+                    <div>
+                        <p class="module-kicker">Workbench</p>
+                        <h2>MarkTrans 工作台</h2>
+                    </div>
+                    <div class="panel-actions">
+                        <button id="openMarktransNewTabBtn" type="button">新页面打开工作台</button>
+                    </div>
+                </div>
+                <p class="section-copy">
+                    这里直接嵌入 MarkTrans 页面本体。风格管理、规则管理和转换调试都在 iframe 中完成；后续平台侧可以独立复用这块 frame 壳和加载态。
+                </p>
+                <div class="marktrans-frame-shell" id="marktransFrameShell">
+                    <div class="marktrans-frame-overlay" aria-hidden="true">
+                        <span>MarkTrans 页面切换中...</span>
+                    </div>
+                    <iframe
+                        id="marktransFrame"
+                        class="marktrans-frame"
+                        src="/workbench"
+                        title="MarkTrans Workbench"
+                        loading="lazy"
+                    ></iframe>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

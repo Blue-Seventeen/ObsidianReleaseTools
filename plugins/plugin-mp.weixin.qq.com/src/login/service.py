@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+from browser.chromium import create_browser
+from common.config import WechatPluginSettings, load_settings
+from common.constants import LOGIN_SUCCESS_URL_KEYWORDS, QR_SELECTORS, RESCAN_SELECTORS, SUCCESS_ICON_SELECTORS, SUCCESS_TITLE_SELECTORS, TMP_DIR
+
+
+class WechatMpLoginService:
+    """微信公众号扫码登录服务。"""
+
+    def __init__(
+        self,
+        settings: WechatPluginSettings | None = None,
+        browser: Any | None = None,
+        home_tab: Any | None = None,
+    ) -> None:
+        """初始化登录服务、浏览器实例和主页标签页。"""
+        self.settings = settings or load_settings()
+        self.browser = browser
+        self.home_tab = home_tab
+        self._opened = False
+        TMP_DIR.mkdir(parents=True, exist_ok=True)
+
+    def ensure_session(self) -> Any:
+        """确保浏览器会话和主页标签页已准备好。"""
+        if self.browser is None:
+            self.browser = create_browser(self.settings)
+        if self.home_tab is None:
+            self.home_tab = self.browser.latest_tab
+        if not self._opened:
+            self.home_tab.get(self.settings.login_url)
+            self._opened = True
+        return self.home_tab
+
+    def _find_first(self, selectors: tuple[str, ...], timeout: float = 0.5, tab: Any | None = None) -> Any | None:
+        """按顺序查找第一个命中的页面元素。"""
+        target_tab = tab or self.ensure_session()
+        for selector in selectors:
+            element = target_tab.ele(selector, timeout=timeout)
+            if element:
+                return element
+        return None
+
+    def login_status_check(self) -> bool:
+        """通过新标签页检查当前会话是否已经登录。"""
+        self.ensure_session()
+        check_tab = self.browser.new_tab(url=self.settings.login_url)
+        try:
+            self.browser.activate_tab(check_tab)
+            current_url = check_tab.url or ""
+            return any(flag in current_url for flag in LOGIN_SUCCESS_URL_KEYWORDS)
+        finally:
+            check_tab.close()
+
+    def is_logged_in(self, tab: Any | None = None) -> bool:
+        """判断指定标签页是否处于已登录状态。"""
+        target_tab = tab or self.ensure_session()
+        current_url = target_tab.url or ""
+        return any(flag in current_url for flag in LOGIN_SUCCESS_URL_KEYWORDS)
+
+    def get_qr_element(self, tab: Any | None = None) -> Any:
+        """获取登录页二维码元素。"""
+        qr_element = self._find_first(QR_SELECTORS, timeout=1, tab=tab)
+        if not qr_element:
+            raise RuntimeError(f"未找到登录二维码元素，尝试过定位器：{QR_SELECTORS}")
+        return qr_element
+
+    def get_qr_src(self, tab: Any | None = None) -> str:
+        """获取二维码图片地址。"""
+        src = self.get_qr_element(tab=tab).attr("src") or ""
+        if src.startswith("/"):
+            return f"https://mp.weixin.qq.com{src}"
+        return src
+
+    def screenshot_qr(self, file_name: str = "wechat-login-qr.png", tab: Any | None = None) -> Path:
+        """截取二维码图片并保存到临时目录。"""
+        file_path = TMP_DIR / file_name
+        self.get_qr_element(tab=tab).get_screenshot(path=str(file_path))
+        return file_path
+
+    def screenshot_panel(self, file_name: str = "wechat-login-panel.png", tab: Any | None = None) -> Path:
+        """截取当前登录页面面板截图。"""
+        file_path = TMP_DIR / file_name
+        target_tab = tab or self.ensure_session()
+        target_tab.get_screenshot(path=str(file_path), full_page=False)
+        return file_path
+
+    def detect_status(self, tab: Any | None = None) -> tuple[str, str]:
+        """识别当前登录页的状态文本与状态码。"""
+        target_tab = tab or self.ensure_session()
+
+        if self.is_logged_in(tab=target_tab):
+            return "LOGGED_IN", "已登录成功"
+
+        title_element = self._find_first(SUCCESS_TITLE_SELECTORS, timeout=0.2, tab=target_tab)
+        if title_element and "扫码成功" in (title_element.text or ""):
+            return "SCANNED", "扫码成功，请在微信中确认登录"
+
+        icon_element = self._find_first(SUCCESS_ICON_SELECTORS, timeout=0.2, tab=target_tab)
+        if icon_element:
+            return "SCANNED", "扫码成功，请在微信中确认登录"
+
+        rescan_element = self._find_first(RESCAN_SELECTORS, timeout=0.2, tab=target_tab)
+        if rescan_element and "重新扫码" in (rescan_element.text or ""):
+            return "EXPIRED", "二维码已失效，请重新扫码"
+
+        return "WAIT_SCAN", "等待扫码"
+
+    def refresh_qr_code(self, tab: Any | None = None) -> bool:
+        """点击“重新扫码”入口刷新二维码。"""
+        target_tab = tab or self.ensure_session()
+        rescan_element = self._find_first(RESCAN_SELECTORS, timeout=1, tab=target_tab)
+        if not rescan_element:
+            raise RuntimeError("未找到“重新扫码”入口")
+        rescan_element.click()
+        return True
+
+    def snapshot(self, tab: Any | None = None) -> dict[str, Any]:
+        """返回当前登录状态快照。"""
+        target_tab = tab or self.ensure_session()
+        qr_src = ""
+        try:
+            qr_src = self.get_qr_src(tab=target_tab)
+        except Exception:
+            pass
+
+        status, status_text = self.detect_status(tab=target_tab)
+        return {
+            "status": status,
+            "status_text": status_text,
+            "qr_src": qr_src,
+            "updated_at": int(time.time()),
+            "logged_in": status == "LOGGED_IN",
+            "login_url": self.settings.login_url,
+        }
+
+    def login_by_qr_code(self, file_name: str = "wechat-login-qr.png", tab: Any | None = None) -> Path:
+        """按二维码登录模式获取二维码或成功页截图。"""
+        if self.login_status_check():
+            return self.screenshot_panel(file_name="wechat-login-success.png", tab=tab)
+        return self.screenshot_qr(file_name=file_name, tab=tab)
+
+    def close(self) -> None:
+        """关闭当前浏览器实例并清理引用。"""
+        if self.browser is not None:
+            try:
+                self.browser.quit()
+            finally:
+                self.browser = None
+                self.home_tab = None
+                self._opened = False

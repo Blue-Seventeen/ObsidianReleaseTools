@@ -1,0 +1,15 @@
+{
+  "id": "plugin-mp.weixin.qq.com",
+  "name": "WeChat MP Plugin",
+  "version": "0.1.0",
+  "platform": "mp.weixin.qq.com",
+  "entry": "src/plugin.py",
+  "capabilities": [
+    "login",
+    "publish_draft",
+    "publish_one_click",
+    "query_api_quota",
+    "collect_metrics",
+    "web_console"
+  ]
+}

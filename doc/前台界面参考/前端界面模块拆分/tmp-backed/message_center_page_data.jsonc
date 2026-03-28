@@ -1,0 +1,190 @@
+{
+  // 整个消息中心页面的数据入口
+  "_comment": "消息中心整页数据，前端拿到后动态渲染页面",
+
+  // 页面头部文案
+  "page": {
+    // 页面标题
+    "title": "消息中心",
+    // 页面副标题
+    "subtitle": "查看系统通知、任务状态及异常告警",
+    // 头部未读数量
+    "unreadCount": 12,
+    // 未读数量后缀，前端一般会拼成“12 条未读”
+    "unreadSuffix": "条未读",
+    // 头部“全部已读”按钮文案
+    "markAllReadLabel": "全部已读",
+    // 头部“清空消息”按钮文案
+    "clearAllLabel": "清空消息",
+    // 列表面板标题
+    "listTitle": "消息列表",
+    // 列表面板右侧自动刷新文案
+    "autoRefreshLabel": "自动刷新",
+    // 没有消息时的空态文案
+    "emptyText": "暂无消息",
+    // 请求失败时的文案
+    "loadErrorText": "消息加载失败，请稍后重试。"
+  },
+
+  // 顶部统计卡片
+  "overviewCards": [
+    {
+      // 卡片唯一标识
+      "id": "all",
+      // 点击卡片后切换到哪个筛选值
+      "filterValue": "all",
+      // 图标类型，由前端映射成 SVG
+      "icon": "list",
+      // 颜色主题
+      "tone": "purple",
+      // 主数字
+      "value": "24",
+      // 卡片标题
+      "label": "全部消息"
+    },
+    {
+      "id": "success",
+      "filterValue": "success",
+      "icon": "success",
+      "tone": "green",
+      "value": "8",
+      "label": "发布成功"
+    }
+  ],
+
+  // 顶部筛选按钮
+  "filters": {
+    // 默认激活的筛选值
+    "defaultValue": "all",
+    // 每一项就是一个按钮
+    "items": [
+      { "value": "all", "label": "全部消息" },
+      { "value": "unread", "label": "未读消息" },
+      { "value": "success", "label": "发布成功" },
+      { "value": "error", "label": "发布失败" },
+      { "value": "auth", "label": "需要扫码" },
+      { "value": "system", "label": "系统通知" }
+    ]
+  },
+
+  // 消息列表数据
+  "messages": [
+    {
+      // 消息唯一 ID
+      "id": "msg_20240115_001",
+      // 这条消息属于哪些筛选分类
+      "filters": ["all", "unread", "auth"],
+      // 是否未读
+      "unread": true,
+      // 列表图标类型
+      "icon": "qr",
+      // 主色调
+      "tone": "cyan",
+      // 列表标题
+      "title": "需要扫码确认",
+      // 列表摘要
+      "summary": "发布文章《Selenium 自动化测试实战指南》到微信公众号需要管理员扫码确认，请使用微信扫描下方二维码完成验证。",
+      // 标题右侧状态徽标
+      "statusBadge": {
+        "label": "待处理",
+        "tone": "cyan"
+      },
+      // 列表下方的平台标签
+      "platformTags": [
+        {
+          // 平台名字
+          "label": "微信公众号",
+          // 标签颜色
+          "tone": "green",
+          // 展示样式，dot 表示前面有圆点，icon 表示前面是图标
+          "style": "dot"
+        }
+      ],
+      // 时间文案
+      "timeText": "2分钟前",
+      // 额外强调文案
+      "highlightText": "点击查看二维码",
+      // 强调文案颜色
+      "highlightTone": "cyan",
+
+      // 详情抽屉数据
+      "detail": {
+        // 抽屉顶部状态徽标
+        "statusBadge": {
+          "label": "待处理",
+          "tone": "cyan"
+        },
+        // 抽屉头部大图标
+        "headerIcon": "qr",
+        // 抽屉头部图标主色
+        "headerTone": "cyan",
+        // 抽屉标题
+        "title": "需要扫码确认",
+        // 平台信息
+        "platform": {
+          "label": "微信公众号",
+          "tone": "green"
+        },
+        // 发生时间
+        "occurredAt": "2024-01-15 14:32:18",
+        // 消息编号
+        "messageCode": "MSG_20240115_001",
+
+        // 二维码区域，为 null 表示当前消息没有二维码卡片
+        "qrSection": {
+          "title": "微信扫码验证",
+          "instruction": "请使用微信扫描上方二维码",
+          "expireText": "二维码将在 4:59 后过期",
+          "refreshLabel": "刷新二维码",
+          // provider 让前端知道用什么风格去画二维码占位
+          "provider": "wechat"
+        },
+
+        // 流程追踪标题
+        "flowTitle": "发布流程追踪",
+        // 流程节点
+        "flowSteps": [
+          {
+            // 节点状态：completed / active / waiting / failed
+            "state": "completed",
+            "title": "任务创建",
+            "description": "文章已加入发布队列",
+            "timeText": "14:32:18"
+          },
+          {
+            "state": "active",
+            "title": "安全验证",
+            "description": "等待管理员扫码确认发布操作",
+            "timeText": "14:33:05 - 进行中",
+            // 当前节点附加提示卡片
+            "hintText": "由于该账号开启了安全验证，发布文章需要管理员扫码确认",
+            "hintTone": "yellow",
+            // 小角标文案
+            "badgeLabel": "当前"
+          }
+        ],
+
+        // 错误详情区域，为 null 表示没有错误卡片
+        "errorSection": null,
+
+        // 抽屉底部按钮文案
+        "actions": {
+          "primaryLabel": "重试任务",
+          "secondaryLabel": "查看原文",
+          "tertiaryLabel": "忽略"
+        }
+      }
+    }
+  ],
+
+  // 前端本地交互要用到的提示文案
+  "interactionText": {
+    "deleteConfirm": "确定要删除这条消息吗？",
+    "clearConfirm": "确定要清空所有消息吗？此操作不可恢复。",
+    "markAllReadSuccess": "伪后端已接收“全部已读”请求",
+    "clearAllSuccess": "伪后端已接收“清空消息”请求",
+    "dismissSuccess": "伪后端已接收“忽略消息”请求",
+    "viewOriginalHint": "伪后端仅用于测试前端渲染，这里没有真实原文地址。",
+    "loadingText": "消息数据加载中..."
+  }
+}
