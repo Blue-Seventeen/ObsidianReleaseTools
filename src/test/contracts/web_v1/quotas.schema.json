@@ -1,0 +1,361 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/quota_management.json",
+  "title": "Quota Management Page V1 Schema",
+  "description": "Schema for quota management page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "overviewCards", "filters", "quotaGroups", "meta"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "subtitle"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "primaryActionLabel": { "type": "string" },
+        "emptyText": { "type": "string" },
+        "exportLabel": { "type": "string" },
+        "searchPlaceholder": { "type": "string" }
+      }
+    },
+    "overviewCards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "value", "icon", "tone"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "value": { "type": "string" },
+          "icon": { "type": "string" },
+          "tone": { "type": "string" },
+          "suffix": { "type": "string" },
+          "sideValue": { "type": "string" },
+          "sideLabel": { "type": "string" },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": "string" },
+                "tone": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "headerSummary": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tone": { "type": "string" },
+              "label": { "type": "string" },
+              "pulse": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "filters": {
+      "type": "object",
+      "required": ["typeOptions", "statusOptions"],
+      "properties": {
+        "typeOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "label"]
+          }
+        },
+        "statusOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "label"]
+          }
+        }
+      }
+    },
+    "quotaGroups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "quotaType", "status", "remainingValue", "totalLimit"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "quotaType": { "type": "string", "enum": ["time", "balance"] },
+          "quotaTypeLabel": { "type": "string" },
+          "status": { "type": "string" },
+          "statusLabel": { "type": "string" },
+          "statusTone": { "type": "string" },
+          "totalLimit": { "type": "string" },
+          "remainingValue": { "type": "string" },
+          "remainingHint": { "type": "string" },
+          "remainingPercent": { "type": "number" },
+          "expiryDate": { "type": "string" },
+          "expiryLabel": { "type": "string" },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "platform": { "type": "string" },
+                "avatar": { "type": "string" },
+                "tone": { "type": "string" }
+              }
+            }
+          },
+          "extraAccountCount": { "type": "integer" },
+          "totalAccounts": { "type": "integer" },
+          "warningLevel": { "type": "string" },
+          "warningLevelTone": { "type": "string" }
+        }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "properties": {
+        "prevLabel": { "type": "string" },
+        "nextLabel": { "type": "string" }
+      }
+    },
+    "subscriptions": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "type", "tone"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "type": { "type": "string" },
+              "typeLabel": { "type": "string" },
+              "description": { "type": "string" },
+              "tone": { "type": "string" },
+              "price": { "type": "string" },
+              "features": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "strategyConfig": {
+      "type": "object",
+      "properties": {
+        "allocation": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "iconTone": { "type": "string" },
+            "enabled": { "type": "boolean" },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "enabled": { "type": "boolean" },
+                  "mappings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": { "type": "string" },
+                        "value": { "type": "string" },
+                        "percent": { "type": "number" },
+                        "tone": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "iconTone": { "type": "string" },
+            "resetLabel": { "type": "string" },
+            "saveLabel": { "type": "string" },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tone": { "type": "string" },
+                  "title": { "type": "string" },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": { "type": "string" },
+                        "selected": { "type": "string" },
+                        "options": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "notifyChannels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "icon": { "type": "string" },
+                  "label": { "type": "string" },
+                  "enabled": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "createModal": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "groupNameLabel": { "type": "string" },
+        "groupNamePlaceholder": { "type": "string" },
+        "groupDescLabel": { "type": "string" },
+        "groupDescPlaceholder": { "type": "string" },
+        "subscriptionLabel": { "type": "string" },
+        "accountLabel": { "type": "string" },
+        "accountSearchPlaceholder": { "type": "string" },
+        "selectedAccountsLabel": { "type": "string" },
+        "quotaLimitLabel": { "type": "string" },
+        "quotaLimitEnabledLabel": { "type": "string" },
+        "quotaLimitHint": { "type": "string" },
+        "validityLabel": { "type": "string" },
+        "expiryNoticeTitle": { "type": "string" },
+        "expiryNoticeBody": { "type": "string" },
+        "cancelLabel": { "type": "string" },
+        "submitLabel": { "type": "string" },
+        "subscriptionOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "type": { "type": "string" },
+              "typeLabel": { "type": "string" },
+              "description": { "type": "string" },
+              "tone": { "type": "string" }
+            }
+          }
+        },
+        "accountOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "platform": { "type": "string" },
+              "avatar": { "type": "string" },
+              "tone": { "type": "string" }
+            }
+          }
+        },
+        "defaultQuotaLimit": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "daily": { "type": "integer" },
+            "weekly": { "type": "integer" },
+            "monthly": { "type": "integer" }
+          }
+        },
+        "validityOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": { "type": ["string", "integer"] },
+              "label": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "renewModal": {
+      "type": "object",
+      "properties": {
+        "cancelLabel": { "type": "string" },
+        "confirmLabel": { "type": "string" },
+        "time": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "label": { "type": "string" },
+                  "price": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "balance": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "label": { "type": "string" },
+                  "price": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/global_overview.json",
+  "title": "Global Overview Page V1 Schema",
+  "description": "Schema for global overview page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "metrics", "platformSection", "activitySection", "meta"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "description", "systemStatus"],
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "systemStatus": {
+          "type": "object",
+          "required": ["label", "tone", "version"],
+          "properties": {
+            "label": { "type": "string" },
+            "tone": { "type": "string", "enum": ["success", "warning", "danger", "muted"] },
+            "version": { "type": "string" }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "value", "icon", "accent", "trend"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "value": { "type": "string" },
+          "suffix": { "type": "string" },
+          "tag": { "type": "string" },
+          "icon": { "type": "string" },
+          "accent": { "type": "string" },
+          "trend": {
+            "type": "object",
+            "required": ["type", "label"],
+            "properties": {
+              "type": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "platformSection": {
+      "type": "object",
+      "required": ["title", "actionText", "items"],
+      "properties": {
+        "title": { "type": "string" },
+        "actionText": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "icon", "accountSummary", "statusLabel", "statusTone", "accent", "onlineAccounts", "totalAccounts", "progress"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "icon": { "type": "string" },
+              "accountSummary": { "type": "string" },
+              "statusLabel": { "type": "string" },
+              "statusTone": { "type": "string", "enum": ["success", "warning", "danger", "muted"] },
+              "accent": { "type": "string" },
+              "onlineAccounts": { "type": "integer" },
+              "totalAccounts": { "type": "integer" },
+              "progress": { "type": "number" },
+              "hoverText": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "activitySection": {
+      "type": "object",
+      "required": ["title", "actionText", "items", "systemUptime"],
+      "properties": {
+        "title": { "type": "string" },
+        "actionText": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "message", "timeAgo"],
+            "properties": {
+              "type": { "type": "string", "enum": ["success", "info", "warning", "danger", "primary"] },
+              "message": { "type": "string" },
+              "timeAgo": { "type": "string" },
+              "messageId": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "systemUptime": {
+          "type": "object",
+          "required": ["label", "value"],
+          "properties": {
+            "label": { "type": "string" },
+            "value": { "type": "string" }
+          }
+        }
+      }
+    },
+    "sidebar": {
+      "type": "object",
+      "properties": {
+        "unreadMessageCount": { "type": "integer" }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "refreshIntervalMs": { "type": "integer" },
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  }
+}

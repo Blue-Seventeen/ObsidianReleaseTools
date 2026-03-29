@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/account_management.json",
+  "title": "Account Management Page V1 Schema",
+  "description": "Schema for account management page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "headerSummary", "platformCatalog", "table", "addModal"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "subtitle"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "searchPlaceholder": { "type": "string" }
+      }
+    },
+    "headerSummary": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["statusKey", "suffix", "tone"],
+            "properties": {
+              "statusKey": { "type": "string" },
+              "suffix": { "type": "string" },
+              "tone": { "type": "string" },
+              "pulse": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "platformCatalog": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "avatarClass", "tone"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "shortName": { "type": "string" },
+              "symbol": { "type": "string" },
+              "avatarClass": { "type": "string" },
+              "tone": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": ["columns", "accounts"],
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "label"],
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "handle", "platformId", "statusCode", "statusLabel", "priorityCode", "quota"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "handle": { "type": "string" },
+              "platformId": { "type": "string" },
+              "statusCode": { "type": "string", "enum": ["online", "offline", "error", "syncing"] },
+              "statusLabel": { "type": "string" },
+              "priorityCode": { "type": "string", "enum": ["high", "normal", "low"] }
+            }
+          }
+        }
+      }
+    },
+    "addModal": {
+      "type": "object",
+      "required": ["title", "subtitle", "tabs", "footer"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "tabs": {
+          "type": "array",
+          "items": { "type": "object", "required": ["id", "label"] }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  },
+  "responseWrappers": {
+    "actionResponse": {
+      "type": "object",
+      "required": ["message", "account"],
+      "properties": {
+        "message": { "type": "string" },
+        "account": { "$ref": "#/definitions/account" }
+      }
+    }
+  },
+  "definitions": {
+    "account": {
+      "type": "object",
+      "required": ["id", "name", "platformId", "statusCode"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "platformId": { "type": "string" },
+        "statusCode": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/task_queue.json",
+  "title": "Task Queue Page V1 Schema",
+  "description": "Schema for task queue page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "queueOverview", "tasks", "meta"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "subtitle"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "emptyText": { "type": "string" }
+      }
+    },
+    "queueOverview": {
+      "type": "object",
+      "required": ["status", "summaryCards"],
+      "properties": {
+        "status": {
+          "type": "object",
+          "required": ["isPaused", "text"],
+          "properties": {
+            "isPaused": { "type": "boolean" },
+            "text": { "type": "string" },
+            "accent": { "type": "string" },
+            "activeWorkers": { "type": "integer" },
+            "maxWorkers": { "type": "integer" }
+          }
+        },
+        "summaryCards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "value", "icon", "accent"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "value": { "type": "string" },
+              "badge": { "type": "string" },
+              "icon": { "type": "string" },
+              "accent": { "type": "string" },
+              "pulse": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "object",
+      "required": ["running", "pending"],
+      "properties": {
+        "running": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "platform", "priority", "progress"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "taskType": {
+                "type": "object",
+                "required": ["value", "label"]
+              },
+              "platform": {
+                "type": "object",
+                "required": ["id", "name", "accent"]
+              },
+              "priority": { "type": "string", "enum": ["high", "normal", "low"] },
+              "progress": { "type": "integer", "minimum": 0, "maximum": 100 }
+            }
+          }
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "platform"]
+          }
+        }
+      }
+    },
+    "platformLoads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "accent", "usagePercent", "statusText"]
+      }
+    },
+    "recentCompleted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "result", "platform", "timeText"]
+      }
+    },
+    "filters": {
+      "type": "object",
+      "required": ["defaultValue", "items"],
+      "properties": {
+        "defaultValue": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "type": "object", "required": ["value", "label"] }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  }
+}

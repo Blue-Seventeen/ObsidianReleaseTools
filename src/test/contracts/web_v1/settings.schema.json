@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/system_settings.json",
+  "title": "System Settings Page V1 Schema",
+  "description": "Schema for system settings page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["header", "navigation", "sections", "api", "ui"],
+  "properties": {
+    "header": {
+      "type": "object",
+      "required": ["title", "subtitle", "actions"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "versionLabel": { "type": "string" },
+        "versionValue": { "type": "string" },
+        "actions": {
+          "type": "object",
+          "required": ["checkUpdate", "saveSettings"],
+          "properties": {
+            "checkUpdate": {
+              "type": "object",
+              "required": ["label", "loadingLabel", "successLabel"],
+              "properties": {
+                "label": { "type": "string" },
+                "loadingLabel": { "type": "string" },
+                "successLabel": { "type": "string" }
+              }
+            },
+            "saveSettings": {
+              "type": "object",
+              "required": ["label"],
+              "properties": {
+                "label": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "navigation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "icon", "label"],
+        "properties": {
+          "id": { "type": "string" },
+          "icon": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "icon", "iconTone", "title", "items"],
+        "properties": {
+          "id": { "type": "string" },
+          "icon": { "type": "string" },
+          "iconTone": { "type": "string", "enum": ["purple", "cyan", "green", "red", "yellow", "orange", "pink", "blue", "gray"] },
+          "title": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "type"],
+              "properties": {
+                "id": { "type": "string" },
+                "type": { "type": "string" },
+                "title": { "type": "string" },
+                "description": { "type": "string" },
+                "enabled": { "type": "boolean" },
+                "value": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "api": {
+      "type": "object",
+      "required": ["checkUpdate", "saveSettings"],
+      "properties": {
+        "checkUpdate": { "type": "string", "format": "uri" },
+        "saveSettings": { "type": "string", "format": "uri" }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "required": ["toastDurationMs"],
+      "properties": {
+        "defaultPassiveMessage": { "type": "string" },
+        "autoSaveDraftMessage": { "type": "string" },
+        "performanceLogTemplate": { "type": "string" },
+        "toastDurationMs": { "type": "integer", "minimum": 1000 }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "refreshIntervalMs": { "type": "integer" }
+      }
+    }
+  },
+  "responseWrappers": {
+    "actionResponse": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string" },
+        "pageData": { "$ref": "#/definitions/responseData" }
+      }
+    },
+    "refreshResponse": {
+      "type": "object",
+      "required": ["pageData"],
+      "properties": {
+        "pageData": { "$ref": "#/definitions/responseData" },
+        "usedSpace": { "type": "string" }
+      }
+    }
+  },
+  "definitions": {
+    "responseData": {
+      "$ref": "https://obsidian-release-tools.test/schemas/web_v1/system_settings.json"
+    }
+  }
+}

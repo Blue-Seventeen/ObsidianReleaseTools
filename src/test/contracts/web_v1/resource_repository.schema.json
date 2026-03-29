@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/resource_repository.json",
+  "title": "Resource Repository Page V1 Schema",
+  "description": "Schema for resource repository page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "directoryBrowser", "files", "tagsPanel", "notifications"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "description", "repositoryCards"],
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "repositoryCards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "name", "type"],
+            "properties": {
+              "path": { "type": "string" },
+              "name": { "type": "string" },
+              "type": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "directoryBrowser": {
+      "type": "object",
+      "required": ["rootLabel", "nodes"],
+      "properties": {
+        "rootLabel": { "type": "string" },
+        "currentPath": { "type": "string" },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "name"],
+            "properties": {
+              "path": { "type": "string" },
+              "name": { "type": "string" },
+              "settingsKey": { "type": "string" },
+              "childFolders": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "name", "count"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "name": { "type": "string" },
+                    "count": { "type": "integer" },
+                    "tone": { "type": "string" }
+                  }
+                }
+              },
+              "fileIds": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "status", "tags"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "summary": { "type": "string" },
+          "category": { "type": "string" },
+          "status": { "type": "string", "enum": ["published", "pending", "draft", "failed"] },
+          "isLatest": { "type": "boolean" },
+          "needsSync": { "type": "boolean" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "wordCount": { "type": "integer", "minimum": 0 },
+          "preview": {
+            "type": "object",
+            "required": ["title", "contentLines"],
+            "properties": {
+              "title": { "type": "string" },
+              "contentLines": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tagsPanel": {
+      "type": "object",
+      "required": ["tags"],
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "tone"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "tone": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "notifications": {
+      "type": "object",
+      "required": ["syncSuccess"],
+      "properties": {
+        "syncSuccess": { "type": "string" },
+        "folderSettingsSaved": { "type": "string" },
+        "selectFileFirst": { "type": "string" }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  }
+}

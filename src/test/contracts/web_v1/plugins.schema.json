@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/plugin_management.json",
+  "title": "Plugin Management Page V1 Schema",
+  "description": "Schema for plugin management page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "summary", "installedSection", "marketplaceSection", "pluginConfigs", "messages"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "subtitle"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "installLocalLabel": { "type": "string" },
+        "checkUpdateLabel": { "type": "string" },
+        "emptyText": { "type": "string" },
+        "loadMoreLabel": { "type": "string" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["runningCount", "pendingUpdateCount"],
+      "properties": {
+        "runningCount": { "type": "integer", "minimum": 0 },
+        "pendingUpdateCount": { "type": "integer", "minimum": 0 },
+        "issueCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "installedSection": {
+      "type": "object",
+      "required": ["title", "cards"],
+      "properties": {
+        "title": { "type": "string" },
+        "issueLabelTemplate": { "type": "string" },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "summary", "icon", "statusLabel", "toggleActive"],
+            "properties": {
+              "id": { "type": "string" },
+              "configRef": { "type": "string" },
+              "name": { "type": "string" },
+              "summary": { "type": "string" },
+              "icon": { "type": "string" },
+              "iconTone": { "type": "string", "enum": ["purple", "cyan", "green", "yellow", "red", "blue", "orange", "pink", "gray"] },
+              "statusLabel": { "type": "string" },
+              "statusTone": { "type": "string" },
+              "toggleActive": { "type": "boolean" },
+              "topMetaLabel": { "type": "string" },
+              "topMetaTone": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "marketplaceSection": {
+      "type": "object",
+      "required": ["cards"],
+      "properties": {
+        "title": { "type": "string" },
+        "searchPlaceholder": { "type": "string" },
+        "sortOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "properties": {
+              "value": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "description", "icon", "stats"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "description": { "type": "string" },
+              "icon": { "type": "string" },
+              "installed": { "type": "boolean" },
+              "category": { "type": "string" },
+              "badges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["label", "tone"],
+                  "properties": {
+                    "label": { "type": "string" },
+                    "tone": { "type": "string" },
+                    "style": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pluginConfigs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["title", "saveActionLabel"],
+        "properties": {
+          "title": { "type": "string" },
+          "version": { "type": "string" },
+          "icon": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "type"],
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": "string" },
+                "type": { "type": "string", "enum": ["text", "password"] },
+                "readonly": { "type": "boolean" },
+                "hint": { "type": "string" }
+              }
+            }
+          },
+          "toggles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "active"],
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "description": { "type": "string" },
+                "active": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "messages": {
+      "type": "object",
+      "required": ["loadFailed", "toggleOn", "toggleOff", "installDone"],
+      "properties": {
+        "loadFailed": { "type": "string" },
+        "refreshDone": { "type": "string" },
+        "toggleOn": { "type": "string" },
+        "toggleOff": { "type": "string" },
+        "installDone": { "type": "string" },
+        "uninstallConfirmTemplate": { "type": "string" },
+        "uninstallDoneTemplate": { "type": "string" },
+        "saveConfigDone": { "type": "string" }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "apiEndpoint": { "type": "string", "format": "uri" }
+      }
+    }
+  }
+}

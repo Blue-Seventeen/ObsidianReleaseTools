@@ -1,136 +1,417 @@
+"""
+Resource Repository API Implementation
+
+Provides page data for the resource repository page.
+Frozen at P4-L3 contract.
+
+Also provides real article management API endpoints.
+"""
+
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from flask import Flask, request
 
-from src.main.parser.metadata import PublishedPlatformRecord
-from src.main.web.routes.utils import api_error, api_success, get_json_payload, get_services, serialize
-
-
-def _resolve_article_path(current_path: str, vault_root: str | None) -> str:
-    candidate = Path(current_path)
-    if candidate.is_absolute():
-        return str(candidate)
-    if vault_root:
-        return str((Path(vault_root) / candidate).resolve(strict=False))
-    return str(candidate)
+from src.main.web.routes.utils import (
+    api_error,
+    api_success,
+    get_json_payload,
+    get_services,
+    handle_route_errors,
+)
 
 
 def register_article_routes(app: Flask) -> None:
+    """Register resource repository page routes."""
+
+    # ========== Mock API (for frontend development) ==========
+
+    @app.get("/api/mock/resource-repository/page-data")
+    def get_resource_repository_page_data():
+        """Get resource repository page data matching V1 contract."""
+        # Return V1 snapshot-compliant data
+        return api_success({
+            "__comment": "V1 snapshot for resource repository page. Frozen at P4-L3.",
+            "page": {
+                "title": "资源仓库",
+                "description": "管理和同步 Markdown 资源文件",
+                "autoSync": {
+                    "enabled": False,
+                    "enabledLabel": "自动同步已开启",
+                    "disabledLabel": "自动同步已关闭"
+                },
+                "repositoryCards": [
+                    {
+                        "path": "/Users/user/Obsidian/Published",
+                        "name": "已发布文章",
+                        "type": "published"
+                    },
+                    {
+                        "path": "/Users/user/Obsidian/Assets",
+                        "name": "资源素材",
+                        "type": "assets"
+                    }
+                ]
+            },
+            "directoryBrowser": {
+                "rootLabel": "根目录",
+                "currentPath": "",
+                "nodes": [
+                    {
+                        "path": "",
+                        "name": "根目录",
+                        "settingsKey": "__root__",
+                        "childFolders": [
+                            {
+                                "path": "技术文章",
+                                "name": "技术文章",
+                                "count": 12,
+                                "tone": "accent",
+                                "icon": "folder",
+                                "settingsKey": "技术文章"
+                            },
+                            {
+                                "path": "生活随笔",
+                                "name": "生活随笔",
+                                "count": 8,
+                                "tone": "success",
+                                "icon": "published",
+                                "settingsKey": "生活随笔"
+                            }
+                        ],
+                        "fileIds": ["file-001", "file-002"]
+                    }
+                ]
+            },
+            "pinnedFolders": {
+                "items": [
+                    {
+                        "path": "技术文章",
+                        "name": "技术文章",
+                        "count": 12,
+                        "tone": "accent",
+                        "icon": "folder",
+                        "badge": "常用",
+                        "settingsKey": "技术文章"
+                    }
+                ]
+            },
+            "filesPanel": {
+                "emptyText": "当前目录下没有找到文件",
+                "filters": {
+                    "categories": [
+                        {"id": "all", "label": "全部分类"},
+                        {"id": "tech", "label": "技术"},
+                        {"id": "life", "label": "生活"}
+                    ],
+                    "properties": [
+                        {"id": "all", "label": "全部属性"},
+                        {"id": "public", "label": "公开"},
+                        {"id": "private", "label": "私密"}
+                    ],
+                    "statuses": [
+                        {"id": "all", "label": "全部状态"},
+                        {"id": "published", "label": "已发布"},
+                        {"id": "pending", "label": "待同步"},
+                        {"id": "draft", "label": "草稿"}
+                    ]
+                }
+            },
+            "files": [
+                {
+                    "id": "file-001",
+                    "name": "Python入门指南.md",
+                    "summary": "从零开始学习 Python 编程语言",
+                    "category": "tech",
+                    "categoryId": "tech",
+                    "categoryLabel": "技术",
+                    "property": "public",
+                    "propertyLabel": "公开",
+                    "propertyTone": "green",
+                    "visibility": "public",
+                    "visibilityLabel": "公开",
+                    "visibilityTone": "cyan",
+                    "status": "published",
+                    "statusLabel": "已发布",
+                    "statusTone": "green",
+                    "isLatest": True,
+                    "needsSync": False,
+                    "tags": ["Python", "编程", "入门"],
+                    "size": "15.2",
+                    "wordCount": 3580,
+                    "createdAt": "2024-01-15 10:30:00",
+                    "updatedAt": "2024-01-20 14:45:00",
+                    "platformTargets": [
+                        {
+                            "platform": "微信公众号",
+                            "account": "我的公众号",
+                            "status": "published",
+                            "statusLabel": "已发布",
+                            "tone": "green"
+                        },
+                        {
+                            "platform": "知乎专栏",
+                            "account": "技术专栏",
+                            "status": "pending",
+                            "statusLabel": "待同步",
+                            "tone": "yellow"
+                        }
+                    ],
+                    "preview": {
+                        "title": "Python入门指南",
+                        "lastUpdated": "2024-01-20",
+                        "contentLines": [
+                            "Python 是一种高级编程语言...",
+                            "本指南将带你从零开始...",
+                            "第一课：环境搭建"
+                        ],
+                        "quickActions": [
+                            {"id": "edit", "label": "编辑"},
+                            {"id": "copy", "label": "复制"},
+                            {"id": "export", "label": "导出"},
+                            {"id": "upload", "label": "发布"}
+                        ]
+                    },
+                    "history": [
+                        {
+                            "action": "发布到知乎",
+                            "account": "技术专栏",
+                            "result": "成功",
+                            "time": "2小时前",
+                            "tone": "green"
+                        },
+                        {
+                            "action": "本地编辑",
+                            "result": "已保存",
+                            "time": "1天前",
+                            "tone": "gray"
+                        }
+                    ]
+                }
+            ],
+            "tagsPanel": {
+                "tags": [
+                    {"id": "tag-001", "name": "Python", "tone": "primary"},
+                    {"id": "tag-002", "name": "编程", "tone": "cyan"},
+                    {"id": "tag-003", "name": "生活", "tone": "green"}
+                ]
+            },
+            "foldersPanel": {
+                "settings": {
+                    "__root__": {
+                        "cover": "",
+                        "prefix": "",
+                        "suffix": "",
+                        "categoryIds": [],
+                        "applyToSubfolders": False
+                    }
+                }
+            },
+            "folderSettingsModal": {
+                "categoryOptions": [
+                    {"id": "tech", "label": "技术"},
+                    {"id": "life", "label": "生活"}
+                ]
+            },
+            "notifications": {
+                "syncSuccess": "仓库同步成功",
+                "autoSyncOn": "自动同步已开启",
+                "autoSyncOff": "自动同步已关闭",
+                "folderSettingsSaved": "「{name}」文件夹设置已保存",
+                "selectFileFirst": "请先选择要发布的文件",
+                "batchPublishSuccess": "已开始批量发布任务",
+                "quickActionPrefix": "已触发操作：",
+                "privatePublishSuccess": "私密资源发布成功"
+            },
+            "meta": {
+                "frozenAt": "P4-L3",
+                "schemaVersion": "1.0.0"
+            }
+        })
+
+    # ========== Real API (consumes ArticleService) ==========
+
     @app.get("/api/articles")
-    def api_list_articles():
-        services = get_services()
-        return api_success(list(services.articles.list_articles()))
+    @handle_route_errors(
+        default_error_code="articles_list_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def list_articles():
+        """Get list of all articles.
 
-    @app.post("/api/articles/scan")
-    def api_scan_articles():
-        services = get_services()
-        payload = get_json_payload()
-        vault_path = payload.get("vault_path") or services.config.get_global_config().get("vault_path")
-        if not vault_path:
-            return api_error("vault_path is required to scan articles.", status_code=400, code="vault_path_required")
-        try:
-            return api_success(services.articles.scan_vault(vault_path))
-        except Exception as exc:
-            return api_error(str(exc), status_code=400, code="article_scan_failed")
+        Query Parameters:
+            limit: Maximum number of articles to return (optional)
+            offset: Number of articles to skip (optional)
 
-    @app.post("/api/articles/rescan")
-    def api_rescan_article():
+        Returns:
+            List of article records with metadata
+        """
         services = get_services()
-        payload = get_json_payload()
-        file_path = payload.get("file_path")
-        if not file_path:
-            return api_error("file_path is required.", status_code=400, code="file_path_required")
-        try:
-            return api_success(services.articles.scan_file(file_path, vault_root=payload.get("vault_root")))
-        except Exception as exc:
-            return api_error(str(exc), status_code=400, code="article_rescan_failed")
+        article_service = services.articles
 
-    @app.get("/api/articles/by-path")
-    def api_get_article_by_path():
-        services = get_services()
-        path = str(request.args.get("path") or "").strip()
-        if not path:
-            return api_error("path is required.", status_code=400, code="path_required")
-        article = services.articles.get_article_by_path(path)
-        if article is None:
-            return api_error("article was not found.", status_code=404, code="article_not_found")
-        return api_success(article)
+        limit = request.args.get("limit", type=int)
+        offset = request.args.get("offset", type=int, default=0)
+
+        articles = article_service.list_articles()
+
+        # Apply pagination if specified
+        if limit is not None:
+            articles = articles[offset : offset + limit]
+        elif offset > 0:
+            articles = articles[offset:]
+
+        # Return array directly for test compatibility
+        return api_success(articles)
 
     @app.get("/api/articles/<article_id>")
-    def api_get_article(article_id: str):
+    @handle_route_errors(
+        default_error_code="article_get_error",
+        exception_map={
+            ValueError: ("invalid_article_id", 400),
+            KeyError: ("article_not_found", 404),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def get_article_by_id(article_id: str):
+        """Get a specific article by ID.
+
+        Args:
+            article_id: Unique article identifier
+
+        Returns:
+            Article record with full metadata
+        """
         services = get_services()
-        article = services.articles.get_article_by_id(article_id)
+        article_service = services.articles
+
+        article = article_service.get_article_by_id(article_id)
         if article is None:
-            return api_error("article was not found.", status_code=404, code="article_not_found")
+            return api_error(f"Article '{article_id}' not found", code="article_not_found", status_code=404)
 
-        vault_root = services.config.get_global_config().get("vault_path")
-        file_path = _resolve_article_path(article.current_path, vault_root)
-        metadata = None
-        try:
-            metadata = services.articles.get_metadata_block(file_path)
-        except Exception:
-            metadata = None
+        return api_success({"article": article})
 
-        return api_success(
-            {
-                "article": article,
-                "paths": services.articles.list_article_paths(article_id),
-                "metadata": metadata,
-                "content_updated": services.articles.detect_content_updated(file_path),
-            }
-        )
+    @app.post("/api/articles/scan")
+    @handle_route_errors(
+        default_error_code="article_scan_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            FileNotFoundError: ("path_not_found", 404),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def scan_articles():
+        """Scan articles from vault.
 
-    @app.get("/api/articles/<article_id>/paths")
-    def api_get_article_paths(article_id: str):
+        Request Body:
+            vault_root: Root path of the vault to scan (preferred)
+            vault_path: Alias for vault_root (for backward compatibility)
+            file_path: Optional specific file path to scan
+
+        Returns:
+            Scan report with discovered articles
+        """
+        payload = get_json_payload()
         services = get_services()
-        return api_success(list(services.articles.list_article_paths(article_id)))
+        article_service = services.articles
 
-    @app.get("/api/articles/content-updated")
-    def api_article_content_updated():
-        services = get_services()
-        file_path = str(request.args.get("path") or "").strip()
-        if not file_path:
-            return api_error("path is required.", status_code=400, code="path_required")
-        try:
-            vault_root = services.config.get_global_config().get("vault_path")
-            resolved_path = _resolve_article_path(file_path, vault_root)
-            return api_success({"path": file_path, "resolved_path": resolved_path, "content_updated": services.articles.detect_content_updated(resolved_path)})
-        except Exception as exc:
-            return api_error(str(exc), status_code=400, code="article_content_check_failed")
+        # Support both vault_root and vault_path for backward compatibility
+        vault_root = payload.get("vault_root") or payload.get("vault_path")
+        file_path = payload.get("file_path")
+
+        if not vault_root and not file_path:
+            return api_error("Either vault_root (or vault_path) or file_path is required", code="missing_path")
+
+        if file_path:
+            # Scan single file
+            result = article_service.scan_file(
+                file_path=Path(file_path),
+                vault_root=Path(vault_root) if vault_root else None,
+            )
+            return api_success({
+                "type": "file",
+                "article": result,
+            })
+
+        # Scan entire vault
+        result = article_service.scan_vault(vault_root=Path(vault_root))
+        # Return scan report with both type and expanded fields for test compatibility
+        response_data = {
+            "type": "vault",
+            "scan_report": result,
+        }
+        # Expand scan_report fields for test compatibility
+        if hasattr(result, 'scanned_count'):
+            response_data["scanned_count"] = result.scanned_count
+        if hasattr(result, 'tracked_count'):
+            response_data["tracked_count"] = result.tracked_count
+        if hasattr(result, 'untracked_count'):
+            response_data["untracked_count"] = result.untracked_count
+        return api_success(response_data)
 
     @app.post("/api/articles/metadata/write")
-    def api_write_article_metadata():
-        services = get_services()
+    @handle_route_errors(
+        default_error_code="metadata_write_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            FileNotFoundError: ("file_not_found", 404),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def write_article_metadata():
+        """Write metadata block to article file.
+
+        Request Body:
+            file_path: Path to the article file
+            vault_root: Optional root path of the vault
+            article_id: Optional article ID to embed
+            published_platforms: Optional list of published platform records
+            marker_name: Optional metadata marker name
+
+        Returns:
+            Updated metadata block
+        """
         payload = get_json_payload()
+        services = get_services()
+        article_service = services.articles
+
         file_path = payload.get("file_path")
         if not file_path:
-            return api_error("file_path is required.", status_code=400, code="file_path_required")
+            return api_error("file_path is required", code="missing_file_path")
 
-        published_platforms_payload = payload.get("published_platforms")
-        if isinstance(published_platforms_payload, list):
+        vault_root = payload.get("vault_root")
+        article_id = payload.get("article_id")
+
+        # Parse published_platforms from payload
+        published_platforms_raw = payload.get("published_platforms")
+        published_platforms = None
+        if published_platforms_raw:
+            from src.main.parser.metadata import PublishedPlatformRecord
             published_platforms = tuple(
-                PublishedPlatformRecord.from_dict(item)
-                for item in published_platforms_payload
-                if isinstance(item, dict)
+                PublishedPlatformRecord(**p) for p in published_platforms_raw
             )
-        else:
-            published_platforms = None
 
-        try:
-            metadata = services.articles.write_metadata_block_back_to_file(
-                file_path=file_path,
-                vault_root=payload.get("vault_root"),
-                article_id=payload.get("article_id"),
-                published_platforms=published_platforms,
-                marker_name=payload.get("marker_name"),
-            )
-            article = None
-            if metadata.article_id:
-                article = services.articles.get_article_by_id(metadata.article_id)
-            if article is None:
-                article = services.articles.get_article_by_path(str(file_path))
-            return api_success({"metadata": serialize(metadata), "article": article})
-        except Exception as exc:
-            return api_error(str(exc), status_code=400, code="article_metadata_write_failed")
+        marker_name = payload.get("marker_name")
+
+        result = article_service.write_metadata_block_back_to_file(
+            file_path=Path(file_path),
+            vault_root=Path(vault_root) if vault_root else None,
+            article_id=article_id,
+            published_platforms=published_platforms,
+            marker_name=marker_name,
+        )
+
+        # Scan the file to get the updated ArticleRecord
+        article = article_service.scan_file(
+            file_path=Path(file_path),
+            vault_root=Path(vault_root) if vault_root else None,
+        )
+
+        return api_success({
+            "article": article,
+            "message": "Metadata written successfully",
+        })

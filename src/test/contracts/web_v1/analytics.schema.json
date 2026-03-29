@@ -1,0 +1,231 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://obsidian-release-tools.test/schemas/web_v1/data_analysis.json",
+  "title": "Data Analysis Page V1 Schema",
+  "description": "Schema for data analysis page data contract (V1 frozen at P4-L3)",
+  "type": "object",
+  "required": ["page", "meta", "dashboard"],
+  "properties": {
+    "page": {
+      "type": "object",
+      "required": ["title", "subtitle"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["defaultPeriod", "defaultMetric", "periods", "metrics", "platforms"],
+      "properties": {
+        "defaultPeriod": { "type": "string" },
+        "defaultMetric": { "type": "string" },
+        "periods": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "rankingMetrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "platforms": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["name", "accent"],
+            "properties": {
+              "name": { "type": "string" },
+              "badgeText": { "type": "string" },
+              "accent": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "required": ["periods"],
+      "properties": {
+        "periods": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "summaryCards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "label", "value", "trend"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "label": { "type": "string" },
+                    "value": { "type": "string" },
+                    "trend": {
+                      "type": "object",
+                      "required": ["direction", "value"],
+                      "properties": {
+                        "direction": { "type": "string", "enum": ["up", "down", "neutral"] },
+                        "value": { "type": "string" }
+                      }
+                    },
+                    "detail": { "type": "string" }
+                  }
+                }
+              },
+              "trend": {
+                "type": "object",
+                "properties": {
+                  "subtitle": { "type": "string" },
+                  "labels": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "series": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": { "type": "number" }
+                      }
+                    }
+                  }
+                }
+              },
+              "platformPerformance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["platform", "publishCount", "readCount"],
+                  "properties": {
+                    "platform": { "type": "string" },
+                    "publishCount": { "type": "string" },
+                    "readCount": { "type": "string" },
+                    "engagementRate": { "type": "string" },
+                    "fanGrowth": { "type": "string" },
+                    "trend": {
+                      "type": "object",
+                      "properties": {
+                        "direction": { "type": "string" },
+                        "value": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "heatmap": {
+          "type": "object",
+          "properties": {
+            "subtitle": { "type": "string" },
+            "months": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["label", "values"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "values": {
+                    "type": "array",
+                    "items": { "type": "number" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "topContent": {
+          "type": "object",
+          "properties": {
+            "defaultMetric": { "type": "string" },
+            "itemsByMetric": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["title", "primaryStat", "secondaryStat"],
+                  "properties": {
+                    "title": { "type": "string" },
+                    "primaryStat": {
+                      "type": "object",
+                      "required": ["icon", "value"]
+                    },
+                    "secondaryStat": {
+                      "type": "object",
+                      "required": ["icon", "value"]
+                    },
+                    "progress": { "type": "number" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": {
+          "type": "object",
+          "properties": {
+            "cloud": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["label"],
+                "properties": {
+                  "label": { "type": "string" }
+                }
+              }
+            },
+            "performance": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["label", "valueLabel", "percentage"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "valueLabel": { "type": "string" },
+                  "percentage": { "type": "number" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["frozenAt", "schemaVersion"],
+      "properties": {
+        "frozenAt": { "const": "P4-L3" },
+        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    }
+  }
+}

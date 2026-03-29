@@ -1,0 +1,198 @@
+{
+  "__comment": "V1 snapshot for resource repository page. Frozen at P4-L3.",
+  "page": {
+    "title": "资源仓库",
+    "description": "管理和同步 Markdown 资源文件",
+    "autoSync": {
+      "enabled": false,
+      "enabledLabel": "自动同步已开启",
+      "disabledLabel": "自动同步已关闭"
+    },
+    "repositoryCards": [
+      {
+        "path": "/Users/user/Obsidian/Published",
+        "name": "已发布文章",
+        "type": "published"
+      },
+      {
+        "path": "/Users/user/Obsidian/Assets",
+        "name": "资源素材",
+        "type": "assets"
+      }
+    ]
+  },
+  "directoryBrowser": {
+    "rootLabel": "根目录",
+    "currentPath": "",
+    "nodes": [
+      {
+        "path": "",
+        "name": "根目录",
+        "settingsKey": "__root__",
+        "childFolders": [
+          {
+            "path": "技术文章",
+            "name": "技术文章",
+            "count": 12,
+            "tone": "accent",
+            "icon": "folder",
+            "settingsKey": "技术文章"
+          },
+          {
+            "path": "生活随笔",
+            "name": "生活随笔",
+            "count": 8,
+            "tone": "success",
+            "icon": "published",
+            "settingsKey": "生活随笔"
+          }
+        ],
+        "fileIds": ["file-001", "file-002"]
+      }
+    ]
+  },
+  "pinnedFolders": {
+    "items": [
+      {
+        "path": "技术文章",
+        "name": "技术文章",
+        "count": 12,
+        "tone": "accent",
+        "icon": "folder",
+        "badge": "常用",
+        "settingsKey": "技术文章"
+      }
+    ]
+  },
+  "filesPanel": {
+    "emptyText": "当前目录下没有找到文件",
+    "filters": {
+      "categories": [
+        { "id": "all", "label": "全部分类" },
+        { "id": "tech", "label": "技术" },
+        { "id": "life", "label": "生活" }
+      ],
+      "properties": [
+        { "id": "all", "label": "全部属性" },
+        { "id": "public", "label": "公开" },
+        { "id": "private", "label": "私密" }
+      ],
+      "statuses": [
+        { "id": "all", "label": "全部状态" },
+        { "id": "published", "label": "已发布" },
+        { "id": "pending", "label": "待同步" },
+        { "id": "draft", "label": "草稿" }
+      ]
+    }
+  },
+  "files": [
+    {
+      "id": "file-001",
+      "name": "Python入门指南.md",
+      "summary": "从零开始学习 Python 编程语言",
+      "category": "tech",
+      "categoryId": "tech",
+      "categoryLabel": "技术",
+      "property": "public",
+      "propertyLabel": "公开",
+      "propertyTone": "green",
+      "visibility": "public",
+      "visibilityLabel": "公开",
+      "visibilityTone": "cyan",
+      "status": "published",
+      "statusLabel": "已发布",
+      "statusTone": "green",
+      "isLatest": true,
+      "needsSync": false,
+      "tags": ["Python", "编程", "入门"],
+      "size": "15.2 KB",
+      "wordCount": 3580,
+      "createdAt": "2024-01-15 10:30:00",
+      "updatedAt": "2024-01-20 14:45:00",
+      "platformTargets": [
+        {
+          "platform": "微信公众号",
+          "account": "我的公众号",
+          "status": "published",
+          "statusLabel": "已发布",
+          "tone": "green"
+        },
+        {
+          "platform": "知乎专栏",
+          "account": "技术专栏",
+          "status": "pending",
+          "statusLabel": "待同步",
+          "tone": "yellow"
+        }
+      ],
+      "preview": {
+        "title": "Python入门指南",
+        "lastUpdated": "2024-01-20",
+        "contentLines": [
+          "Python 是一种高级编程语言...",
+          "本指南将带你从零开始...",
+          "第一课：环境搭建"
+        ],
+        "quickActions": [
+          { "id": "edit", "label": "编辑" },
+          { "id": "copy", "label": "复制" },
+          { "id": "export", "label": "导出" },
+          { "id": "upload", "label": "发布" }
+        ]
+      },
+      "history": [
+        {
+          "action": "发布到知乎",
+          "account": "技术专栏",
+          "result": "成功",
+          "time": "2小时前",
+          "tone": "green"
+        },
+        {
+          "action": "本地编辑",
+          "result": "已保存",
+          "time": "1天前",
+          "tone": "gray"
+        }
+      ]
+    }
+  ],
+  "tagsPanel": {
+    "tags": [
+      { "id": "tag-001", "name": "Python", "tone": "primary" },
+      { "id": "tag-002", "name": "编程", "tone": "cyan" },
+      { "id": "tag-003", "name": "生活", "tone": "green" }
+    ]
+  },
+  "foldersPanel": {
+    "settings": {
+      "__root__": {
+        "cover": "",
+        "prefix": "",
+        "suffix": "",
+        "categoryIds": [],
+        "applyToSubfolders": false
+      }
+    }
+  },
+  "folderSettingsModal": {
+    "categoryOptions": [
+      { "id": "tech", "label": "技术" },
+      { "id": "life", "label": "生活" }
+    ]
+  },
+  "notifications": {
+    "syncSuccess": "仓库同步成功",
+    "autoSyncOn": "自动同步已开启",
+    "autoSyncOff": "自动同步已关闭",
+    "folderSettingsSaved": "「{name}」文件夹设置已保存",
+    "selectFileFirst": "请先选择要发布的文件",
+    "batchPublishSuccess": "已开始批量发布任务",
+    "quickActionPrefix": "已触发操作：",
+    "privatePublishSuccess": "私密资源发布成功"
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}
