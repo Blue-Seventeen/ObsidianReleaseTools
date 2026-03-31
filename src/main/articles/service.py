@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from src.main.articles.identity import ArticleIdentityService
 from src.main.articles.models import ArticlePathRecord, ArticleRecord, VaultScanReport
@@ -9,15 +10,31 @@ from src.main.articles.scanner import ArticleScanner
 from src.main.parser.metadata import MetadataBlock, PublishedPlatformRecord
 from src.main.parser.service import MetadataBlockService
 
+if TYPE_CHECKING:
+    from src.main.repo_context.accessor import ArticlesAccessor
+
 
 class ArticleService:
-    """Facade for article scanning, lookup, metadata writes, and update detection."""
+    """Facade for article scanning, lookup, metadata writes, and update detection.
+
+    This service supports dependency injection for flexible storage backends:
+    - In-memory repository (default, for testing and legacy compatibility)
+    - Database repository (for production, consumes repo context)
+
+    Use the factory methods to create instances with specific storage backends.
+    """
 
     def __init__(
         self,
         repository: ArticleRepository | None = None,
         metadata_service: MetadataBlockService | None = None,
     ) -> None:
+        """Create ArticleService with custom repository.
+
+        Args:
+            repository: Custom repository (defaults to in-memory ArticleRepository)
+            metadata_service: Optional custom metadata service
+        """
         self.repository = repository or ArticleRepository()
         self.metadata_service = metadata_service or MetadataBlockService()
         self.identity_service = ArticleIdentityService(metadata_service=self.metadata_service)
@@ -25,6 +42,61 @@ class ArticleService:
             repository=self.repository,
             identity_service=self.identity_service,
         )
+
+    @classmethod
+    def with_db_context(
+        cls,
+        accessor: ArticlesAccessor | None = None,
+        metadata_service: MetadataBlockService | None = None,
+    ) -> "ArticleService":
+        """Create ArticleService with database repository consuming repo context.
+
+        This factory method creates a service that uses DatabaseArticleRepository,
+        which automatically accesses the current active repository context through
+        the ArticlesAccessor.
+
+        Args:
+            accessor: Optional ArticlesAccessor for repo context access
+            metadata_service: Optional custom metadata service
+
+        Returns:
+            ArticleService configured with database repository
+
+        Raises:
+            RuntimeError: If no active repository context is available during operations
+        """
+        from src.main.articles.db_repository import DatabaseArticleRepository
+        from src.main.repo_context.accessor import ArticlesAccessor
+
+        accessor = accessor or ArticlesAccessor()
+        repository = DatabaseArticleRepository(accessor, lazy_init=True)
+
+        return cls(repository=repository, metadata_service=metadata_service)
+
+    @classmethod
+    def with_hybrid_repository(
+        cls,
+        use_db: bool = True,
+        accessor: ArticlesAccessor | None = None,
+        metadata_service: MetadataBlockService | None = None,
+    ) -> "ArticleService":
+        """Create ArticleService with hybrid repository (memory or database).
+
+        Args:
+            use_db: If True, use database; otherwise use in-memory storage
+            accessor: Optional ArticlesAccessor for repo context access
+            metadata_service: Optional custom metadata service
+
+        Returns:
+            ArticleService configured with hybrid repository
+        """
+        from src.main.articles.db_repository import HybridArticleRepository
+        from src.main.repo_context.accessor import ArticlesAccessor
+
+        accessor = accessor or ArticlesAccessor()
+        repository = HybridArticleRepository(use_db=use_db, accessor=accessor)
+
+        return cls(repository=repository, metadata_service=metadata_service)
 
     def scan_vault(self, vault_root: Path | str) -> VaultScanReport:
         return self.scanner.scan_vault(vault_root)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,8 @@ class PluginManagerService:
         self.loader = loader or PluginLoader(self.plugins_root, self.cache_root)
         self.registry = registry or PluginRegistry()
         self.installer = installer or PluginInstaller(self.plugins_root)
+        self._last_refresh_time: datetime | None = None
+        self._last_refresh_error: Exception | None = None
 
         if auto_refresh:
             self.refresh()
@@ -35,8 +38,16 @@ class PluginManagerService:
     def refresh(self) -> dict[str, Any]:
         """Rescan the plugins root and rebuild the in-memory registry."""
 
-        bundles, failures = self.loader.load_all()
-        self.registry.replace_all(bundles, failures)
+        self._last_refresh_time = datetime.now()
+        self._last_refresh_error = None
+
+        try:
+            bundles, failures = self.loader.load_all()
+            self.registry.replace_all(bundles, failures)
+        except Exception as exc:
+            self._last_refresh_error = exc
+            raise
+
         return self.snapshot()
 
     def snapshot(self) -> dict[str, Any]:
@@ -46,6 +57,27 @@ class PluginManagerService:
             "plugins": self.list_plugins(),
             "failures": self.list_failures(),
             "capability_index": self.registry.get_capability_index(),
+            "runtime_state": self._build_runtime_state(),
+        }
+
+    def _build_runtime_state(self) -> dict[str, Any]:
+        """Build runtime state snapshot for diagnostics."""
+
+        return {
+            "plugins_root": str(self.plugins_root),
+            "cache_root": str(self.cache_root),
+            "plugins_root_exists": self.plugins_root.exists(),
+            "cache_root_exists": self.cache_root.exists(),
+            "last_refresh_time": self._last_refresh_time.isoformat() if self._last_refresh_time else None,
+            "last_refresh_error": {
+                "type": type(self._last_refresh_error).__name__,
+                "message": str(self._last_refresh_error),
+            } if self._last_refresh_error else None,
+            "total_plugins": len(self.registry.list_registrations()),
+            "total_failures": len(self.registry.list_failures()),
+            "enabled_plugins": len([r for r in self.registry.list_registrations() if r.record.status == "loaded"]),
+            "disabled_plugins": len([r for r in self.registry.list_registrations() if r.record.status == "disabled"]),
+            "total_capabilities": len(self.registry.get_capability_index()),
         }
 
     def list_plugins(self) -> list[dict[str, Any]]:
@@ -100,3 +132,48 @@ class PluginManagerService:
         removed_path = self.installer.uninstall(registration.source.source_path)
         self.refresh()
         return removed_path
+
+    def get_all_capabilities(self) -> dict[str, Any]:
+        """Return a complete capability index across all plugins."""
+        return self.registry.get_capability_index()
+
+    def get_runtime_exception_summary(self) -> dict[str, Any]:
+        """Return a summary of any runtime exceptions during last refresh."""
+        return {
+            "last_refresh_error": {
+                "type": type(self._last_refresh_error).__name__,
+                "message": str(self._last_refresh_error),
+            } if self._last_refresh_error else None,
+            "last_refresh_time": self._last_refresh_time.isoformat() if self._last_refresh_time else None,
+            "failure_count": len(self.registry.list_failures()),
+            "failures_by_error_code": self._group_failures_by_error_code(),
+        }
+
+    def get_plugin_health_status(self, plugin_id: str) -> dict[str, Any]:
+        """Return detailed health status for a specific plugin."""
+        registration = self.registry.get_registration(plugin_id)
+        return {
+            "plugin_id": plugin_id,
+            "status": registration.record.status,
+            "source_type": registration.source.source_type,
+            "source_path": str(registration.source.source_path),
+            "manifest_valid": True,
+            "entry_methods_present": len(registration.capabilities) > 0,
+            "capability_count": len(registration.capabilities),
+            "last_validation_error": None,
+        }
+
+    def list_all_plugin_health(self) -> list[dict[str, Any]]:
+        """Return health status for all registered plugins."""
+        return [
+            self.get_plugin_health_status(registration.manifest.plugin_id)
+            for registration in self.registry.list_registrations()
+        ]
+
+    def _group_failures_by_error_code(self) -> dict[str, int]:
+        """Group loading failures by error code for diagnostics."""
+        groups: dict[str, int] = {}
+        for failure in self.registry.list_failures():
+            code = failure.error_code
+            groups[code] = groups.get(code, 0) + 1
+        return groups

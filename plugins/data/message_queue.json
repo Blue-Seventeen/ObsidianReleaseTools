@@ -1,0 +1,17 @@
+{
+  "messages": [
+    {
+      "message_id": "test-sync-001",
+      "plugin_id": "plugin-test-message-generator",
+      "level": "warning",
+      "category": "publish",
+      "code": "SYNC_TEST",
+      "title": "同步测试消息",
+      "message": "测试消息同步",
+      "status": "pending",
+      "source": "manual",
+      "created_at": "2026-03-30T10:44:56.360390+00:00"
+    }
+  ],
+  "counter": 1
+}

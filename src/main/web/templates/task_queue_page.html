@@ -1,0 +1,19 @@
+{% extends "global_overview_shell.html" %}
+
+{% block page_title %}Obsidian Publisher - 任务队列{% endblock %}
+
+{% block tailwind_config %}
+<script src="{{ url_for('static', filename='js/task_queue_shell.js') }}"></script>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task_queue_workspace.css') }}">
+{% endblock %}
+
+{% block workspace %}
+{% include 'task_queue_workspace.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/task_queue_workspace.js') }}"></script>
+{% endblock %}

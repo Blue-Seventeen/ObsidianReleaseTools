@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配额管理 - Obsidian Release Tools</title>
+    <script src="/static/shared/utils.js"></script>
+    <script src="/static/shared/page-adapter.js"></script>
+    <script src="/static/shared/shell-ui.js"></script>
+    <script src="/static/shared/app-helpers.js"></script>
+    <script src="/static/pages/renderers.js"></script>
+    <script src="/static/app.js"></script>
+</head>
+<body class="app-shell bg-dark-900 text-gray-100" data-page="quota">
+    <script id="page-state" type="application/json">{"page":"quota"}</script>
+
+    <!-- 背景效果 -->
+    <div class="fixed inset-0 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient"></div>
+        <div class="absolute inset-0 bg-grid"></div>
+        <div class="absolute inset-0 bg-noise"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-a"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-b"></div>
+    </div>
+
+    <!-- 页面内容容器 -->
+    <main class="ml-64 p-8 max-w-[1600px] transition-all duration-300" id="quota-page-root">
+        <!-- Loading state -->
+        <div class="glass-panel rounded-2xl p-6" id="quota-loading">
+            <div class="flex items-center gap-3 text-sm text-gray-400">
+                <div class="w-2 h-2 rounded-full bg-accent-cyan animate-pulse"></div>
+                正在从后端加载配额管理数据...
+            </div>
+        </div>
+
+        <!-- Error state -->
+        <div class="hidden glass-panel rounded-2xl p-6 border-l-4 border-accent-red" id="quota-error">
+            <div class="text-sm text-accent-red">配额管理后端不可用，请检查接口注册。</div>
+        </div>
+
+        <!-- Main content will be rendered here -->
+        <div id="quota-content" class="hidden"></div>
+    </main>
+
+    <!-- Quota page script -->
+    <script src="/static/pages/quota/index.js"></script>
+</body>
+</html>

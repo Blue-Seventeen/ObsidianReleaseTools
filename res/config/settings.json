@@ -1,0 +1,74 @@
+{
+  "advanced": {
+    "developer_mode": {
+      "driver_path": "G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/lib/GoogleChromePortable@142.0.7444.135/GoogleChromePortable.exe",
+      "enabled": false,
+      "headless_enabled": false,
+      "log_level": "INFO"
+    },
+    "network_proxy": {
+      "enabled": false,
+      "host": "",
+      "port": 0,
+      "protocol": "http"
+    },
+    "performance_monitor": {
+      "enabled": true
+    }
+  },
+  "appearance": {
+    "accent_color": "#3B82F6",
+    "animation_enabled": true,
+    "interface_scale_percent": 100,
+    "theme_mode": "dark"
+  },
+  "editor": {
+    "auto_save_enabled": true,
+    "auto_save_interval_minutes": 5
+  },
+  "general": {
+    "article_marker_enabled": true,
+    "article_marker_name": "Hack3rxReleaseTools",
+    "directory_config_file_hide": true,
+    "directory_config_filename": ".hack3rxReleaseToolsFolder.config",
+    "language": "zh-CN",
+    "launch_on_startup": false
+  },
+  "notifications": {
+    "desktop": {
+      "enabled": true
+    },
+    "email": {
+      "address": "",
+      "enabled": false,
+      "scenes": [
+        "daily_summary",
+        "publish_failed",
+        "quota_warning"
+      ]
+    },
+    "quiet_hours": {
+      "enabled": false,
+      "end": "08:00",
+      "start": "22:00"
+    },
+    "webhook": {
+      "enabled": false
+    }
+  },
+  "schema_version": 1,
+  "security": {
+    "access_password": {
+      "enabled": false
+    },
+    "auto_lock": {
+      "enabled": true,
+      "timeout_minutes": 30
+    }
+  },
+  "storage": {
+    "secrets_path": "{系统根路径}/res/db/privacy.db",
+    "system_runtime_db_hide": true,
+    "system_runtime_db_path": "{仓库根路径}/.Hack3rxReleaseTools/"
+  }
+}

@@ -36,6 +36,7 @@ class PluginMessageRecord:
     status: str = "pending"
     display: dict[str, Any] = field(default_factory=dict)
     action: dict[str, Any] | None = None
+    blocks: dict[str, Any] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -43,7 +44,7 @@ class PluginMessageRecord:
 
 
 class PluginMessageStore:
-    """Thread-safe store for plugin messages and polling cursors."""
+    """Base class for plugin message stores with default in-memory implementation."""
 
     def __init__(self) -> None:
         self._lock = RLock()
@@ -130,11 +131,117 @@ class PluginMessageStore:
 
 
 class PluginMessageBridge:
-    """Platform-side polling bridge for plugin runtime messages."""
+    """Platform-side polling bridge for plugin runtime messages.
 
-    def __init__(self, plugin_provider: Any, repository: PluginMessageStore | None = None) -> None:
+    This bridge can use either in-memory or persistent storage for messages,
+    depending on the repository instance provided.
+
+    For persistent storage, pass a PluginMessageDBStore instance.
+    """
+
+    def __init__(
+        self,
+        plugin_provider: Any,
+        repository: PluginMessageStore | None = None,
+    ) -> None:
         self._plugin_provider = plugin_provider
         self.repository = repository or PluginMessageStore()
+
+    def poll_all_plugins(self, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Poll messages from all loaded plugins.
+
+        This method iterates through all plugins in the plugin provider
+        and polls messages from each one, aggregating the results.
+
+        Args:
+            payload: Optional parameters
+                - account_id: Filter by account ID
+                - task_id: Filter by task ID
+                - levels: Filter by message levels
+
+        Returns:
+            Dict with aggregated results from all plugins.
+        """
+        request = dict(payload or {})
+        all_messages: list[PluginMessageRecord] = []
+        poll_results: list[dict[str, Any]] = []
+        errors: list[dict[str, Any]] = []
+
+        # Get all plugins from provider
+        try:
+            plugins = self._get_all_plugins()
+        except Exception as e:
+            return {
+                "ok": False,
+                "error": f"Failed to get plugin list: {e}",
+                "messages": [],
+                "total": 0,
+            }
+
+        # Poll each plugin
+        for plugin_id, plugin in plugins.items():
+            try:
+                poll_request = dict(request)
+                poll_request["plugin_id"] = plugin_id
+
+                plugin_messages = plugin.poll_messages(poll_request)
+                normalized = self._normalize_poll_response(plugin_id, plugin_messages)
+                stored = self.repository.upsert_messages(normalized["messages"])
+
+                all_messages.extend(stored)
+                poll_results.append({
+                    "plugin_id": plugin_id,
+                    "count": len(stored),
+                    "has_more": normalized["has_more"],
+                })
+            except Exception as e:
+                errors.append({
+                    "plugin_id": plugin_id,
+                    "error": str(e),
+                })
+
+        return {
+            "ok": True,
+            "messages": [msg.to_dict() for msg in all_messages],
+            "total": len(all_messages),
+            "poll_results": poll_results,
+            "errors": errors,
+        }
+
+    def _get_all_plugins(self) -> dict[str, Any]:
+        """Get all loaded plugins from the provider.
+
+        Returns:
+            Dict mapping plugin_id to plugin instance.
+        """
+        plugins: dict[str, Any] = {}
+
+        # Try different ways to get plugins from provider
+        if hasattr(self._plugin_provider, "list_plugin_records"):
+            # PluginManagerService
+            records = self._plugin_provider.list_plugin_records()
+            for record in records:
+                plugin_id = record.plugin_id
+                try:
+                    plugin = self._plugin_provider.get_plugin(plugin_id)
+                    if plugin:
+                        plugins[plugin_id] = plugin
+                except Exception:
+                    pass
+        elif hasattr(self._plugin_provider, "list_registrations"):
+            # PluginRegistry
+            registrations = self._plugin_provider.list_registrations()
+            for reg in registrations:
+                plugin_id = reg.manifest.plugin_id
+                if reg.plugin:
+                    plugins[plugin_id] = reg.plugin
+        elif hasattr(self._plugin_provider, "items"):
+            # Dict-like
+            for plugin_id, plugin in self._plugin_provider.items():
+                if plugin:
+                    plugins[plugin_id] = plugin
+
+        return plugins
 
     def poll_plugin_messages(self, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
         request = dict(payload or {})
@@ -294,6 +401,9 @@ class PluginMessageBridge:
         display = payload.get("display")
         if not isinstance(display, Mapping):
             display = {}
+        blocks = payload.get("blocks")
+        if not isinstance(blocks, Mapping):
+            blocks = {}
 
         return PluginMessageRecord(
             message_id=str(payload.get("message_id") or "").strip() or _new_message_id(),
@@ -310,6 +420,7 @@ class PluginMessageBridge:
             status=str(payload.get("status") or "pending").strip().lower() or "pending",
             display=dict(display),
             action=dict(action) if isinstance(action, Mapping) else None,
+            blocks=dict(blocks),
             raw=_clone(payload),
         )
 
@@ -335,4 +446,4 @@ class PluginMessageBridge:
         return next(iter(plugin_ids))
 
 
-__all__ = ["PluginMessageBridge", "PluginMessageRecord", "PluginMessageStore"]
+__all__ = ["PluginMessageBridge", "PluginMessageRecord", "PluginMessageStore", "_new_message_id"]

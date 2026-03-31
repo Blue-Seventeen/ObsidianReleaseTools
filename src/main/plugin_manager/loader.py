@@ -129,6 +129,14 @@ class PluginLoader:
 
         source = self.resolve_source(candidate)
         manifest = self._read_manifest(source)
+        if not source.readme_path.exists() or not source.readme_path.is_file():
+            raise PluginLoadError(
+                "Plugin README.md was not found.",
+                details={
+                    "plugin_id": manifest.plugin_id,
+                    "readme_path": str(source.readme_path),
+                },
+            )
         entry_path = source.root_path / manifest.entry_path
         if not entry_path.exists():
             raise PluginLoadError(
@@ -172,6 +180,7 @@ class PluginLoader:
                 source_path=candidate.source_path,
                 root_path=candidate.source_path,
                 manifest_path=candidate.source_path / "manifest.json",
+                readme_path=candidate.source_path / "README.md",
             )
 
         if candidate.source_type == PLUGIN_SOURCE_ZIP:
@@ -213,6 +222,7 @@ class PluginLoader:
             source_path=archive_path,
             root_path=root_path,
             manifest_path=root_path / "manifest.json",
+            readme_path=root_path / "README.md",
             extracted_path=extract_root,
         )
 
@@ -263,6 +273,15 @@ class PluginLoader:
         before_modules = set(sys.modules)
         before_sys_path = list(sys.path)
         module_name = self._build_module_name(source)
+
+        # Add plugin root and entry parent directory to sys.path for intra-plugin imports
+        # This allows plugin entry files to import sibling modules
+        plugin_root = str(source.root_path.resolve())
+        entry_parent = str(entry_path.parent.resolve())
+        if plugin_root not in sys.path:
+            sys.path.insert(0, plugin_root)
+        if entry_parent not in sys.path and entry_parent != plugin_root:
+            sys.path.insert(0, entry_parent)
 
         spec = importlib.util.spec_from_file_location(module_name, entry_path)
         if spec is None or spec.loader is None:
@@ -347,6 +366,42 @@ class PluginLoader:
                 return False
         except OSError:
             return False
+
+    def unload_plugin(self, plugin_path: Path) -> None:
+        """Unload a plugin from memory by removing its modules from sys.modules.
+
+        This is necessary on Windows to release file locks before overwriting.
+
+        Args:
+            plugin_path: Path to the plugin directory
+        """
+        plugin_root = Path(plugin_path).resolve()
+
+        # Find and remove all modules that were loaded from this plugin
+        modules_to_remove = []
+        for module_name, module in list(sys.modules.items()):
+            if self._module_under_root(module, plugin_root):
+                modules_to_remove.append(module_name)
+
+        for module_name in modules_to_remove:
+            sys.modules.pop(module_name, None)
+            print(f"[PluginLoader] Unloaded module: {module_name}")
+
+        # Remove any sys.path entries pointing to this plugin
+        paths_to_remove = []
+        for i, path_entry in enumerate(sys.path):
+            try:
+                if Path(path_entry).resolve().is_relative_to(plugin_root):
+                    paths_to_remove.append(i)
+            except (OSError, ValueError):
+                pass
+
+        # Remove in reverse order to preserve indices
+        for i in reversed(paths_to_remove):
+            sys.path.pop(i)
+            print(f"[PluginLoader] Removed sys.path entry: {i}")
+
+        print(f"[PluginLoader] Unloaded {len(modules_to_remove)} modules from {plugin_path}")
 
     def _build_module_name(self, source: PluginSource) -> str:
         stem = re.sub(r"[^0-9a-zA-Z_]+", "_", source.source_path.stem)

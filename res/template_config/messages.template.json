@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "__own_description": "消息中心配置模板。包含页面显示、刷新策略、过滤器配置和消息保留规则。",
+  "__own_html_pos": "消息中心=>配置",
+  "__own_version": "1.0.0",
+
+  "page": {
+    "title": "消息中心",
+    "__own_description": "页面标题。",
+    "__own_value_type": "string",
+    "__own_html_pos": "消息中心=>页面标题",
+
+    "subtitle": "查看系统通知、任务状态及异常告警",
+    "__own_description_subtitle": "页面副标题。",
+    "__own_value_type_subtitle": "string",
+    "__own_html_pos_subtitle": "消息中心=>页面副标题",
+
+    "list_title": "消息列表",
+    "__own_description_list_title": "消息列表区域的标题。",
+    "__own_value_type_list_title": "string",
+    "__own_html_pos_list_title": "消息中心=>列表标题",
+
+    "mark_all_read_label": "全部已读",
+    "__own_description_mark_all_read_label": "全部标记已读按钮的文字。",
+    "__own_value_type_mark_all_read_label": "string",
+    "__own_html_pos_mark_all_read_label": "消息中心=>全部已读按钮",
+
+    "clear_all_label": "清空消息",
+    "__own_description_clear_all_label": "清空所有消息按钮的文字。",
+    "__own_value_type_clear_all_label": "string",
+    "__own_html_pos_clear_all_label": "消息中心=>清空消息按钮",
+
+    "unread_suffix": "条未读",
+    "__own_description_unread_suffix": "未读数量后缀文字。",
+    "__own_value_type_unread_suffix": "string",
+    "__own_html_pos_unread_suffix": "消息中心=>未读后缀",
+
+    "auto_refresh_label": "自动刷新",
+    "__own_description_auto_refresh_label": "自动刷新开关的文字。",
+    "__own_value_type_auto_refresh_label": "string",
+    "__own_html_pos_auto_refresh_label": "消息中心=>自动刷新开关",
+
+    "empty_text": "暂无消息",
+    "__own_description_empty_text": "消息列表为空时显示的文字。",
+    "__own_value_type_empty_text": "string",
+    "__own_html_pos_empty_text": "消息中心=>空状态文字"
+  },
+
+  "refresh": {
+    "interval_seconds": 1,
+    "__own_description": "自动刷新间隔（秒）。",
+    "__own_value_type": "integer",
+    "__own_value_range": {"min": 1, "max": 300},
+    "__own_html_pos": "消息中心=>刷新间隔",
+
+    "auto_refresh_enabled": true,
+    "__own_description_auto_refresh_enabled": "是否启用自动刷新。",
+    "__own_value_type_auto_refresh_enabled": "boolean",
+    "__own_html_pos_auto_refresh_enabled": "消息中心=>自动刷新开关",
+
+    "pause_on_idle_seconds": 50,
+    "__own_description_pause_on_idle_seconds": "用户无操作多久后暂停自动刷新（秒），0 表示不暂停。",
+    "__own_value_type_pause_on_idle_seconds": "integer",
+    "__own_value_range_pause_on_idle_seconds": {"min": 0, "max": 300},
+    "__own_html_pos_pause_on_idle_seconds": "消息中心=>空闲暂停时间"
+  },
+
+  "filters": {
+    "default_value": "all",
+    "__own_description": "默认选中的过滤器值。",
+    "__own_value_type": "string",
+    "__own_value_enum": ["all", "unread", "success", "error", "auth", "system"],
+    "__own_html_pos": "消息中心=>默认过滤器",
+
+    "items": [
+      {"value": "all", "label": "全部消息"},
+      {"value": "unread", "label": "未读消息"},
+      {"value": "success", "label": "发布成功"},
+      {"value": "error", "label": "发布失败"},
+      {"value": "auth", "label": "需要扫码"},
+      {"value": "system", "label": "系统通知"}
+    ],
+    "__own_description_items": "过滤器选项列表。",
+    "__own_value_type_items": "array",
+    "__own_html_pos_items": "消息中心=>过滤器选项"
+  },
+
+  "interaction": {
+    "loading_text": "消息数据加载中...",
+    "__own_description": "加载中的提示文字。",
+    "__own_value_type": "string",
+    "__own_html_pos": "消息中心=>加载提示",
+
+    "clear_confirm": "确定要清空所有消息吗？此操作不可恢复。",
+    "__own_description_clear_confirm": "清空消息前的确认提示。",
+    "__own_value_type_clear_confirm": "string",
+    "__own_html_pos_clear_confirm": "消息中心=>清空确认",
+
+    "delete_confirm": "确定要删除这条消息吗？",
+    "__own_description_delete_confirm": "删除单条消息前的确认提示。",
+    "__own_value_type_delete_confirm": "string",
+    "__own_html_pos_delete_confirm": "消息中心=>删除确认"
+  },
+
+  "retention": {
+    "auto_delete_days": 7,
+    "__own_description": "已读消息自动删除天数，0 表示不自动删除。",
+    "__own_value_type": "integer",
+    "__own_value_range": {"min": 0, "max": 365},
+    "__own_html_pos": "消息中心=>自动删除天数",
+
+    "keep_error_messages": true,
+    "__own_description_keep_error_messages": "是否保留错误消息不被自动删除。",
+    "__own_value_type_keep_error_messages": "boolean",
+    "__own_html_pos_keep_error_messages": "消息中心=>保留错误消息"
+  }
+}

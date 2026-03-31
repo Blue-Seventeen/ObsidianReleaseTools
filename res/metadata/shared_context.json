@@ -1,0 +1,13 @@
+{
+  "repo_context": {
+    "repo_id": "",
+    "repo_root": "",
+    "repo_fingerprint": "",
+    "runtime_dir": "",
+    "runtime_db_path": "",
+    "source": "none",
+    "override_reason": "no legacy vault_path"
+  },
+  "created_at": "now",
+  "migrated_from_vault_path": true
+}

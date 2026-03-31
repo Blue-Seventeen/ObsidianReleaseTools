@@ -1,0 +1,124 @@
+{
+  "__comment": "V1 snapshot for message center page. Frozen at P4-L3.",
+  "page": {
+    "title": "消息中心",
+    "subtitle": "查看系统通知和平台消息",
+    "listTitle": "消息列表",
+    "markAllReadLabel": "全部已读",
+    "clearAllLabel": "清空消息",
+    "unreadSuffix": "条未读",
+    "autoRefreshLabel": "自动刷新",
+    "emptyText": "暂无消息"
+  },
+  "overviewCards": [
+    {
+      "id": "all",
+      "label": "全部消息",
+      "value": "12",
+      "filterValue": "all",
+      "icon": "list",
+      "tone": "gray"
+    },
+    {
+      "id": "unread",
+      "label": "未读消息",
+      "value": "5",
+      "filterValue": "unread",
+      "icon": "warning",
+      "tone": "red"
+    },
+    {
+      "id": "error",
+      "label": "错误消息",
+      "value": "2",
+      "filterValue": "error",
+      "icon": "error",
+      "tone": "red"
+    }
+  ],
+  "filters": {
+    "defaultValue": "all",
+    "items": [
+      { "value": "all", "label": "全部消息" },
+      { "value": "unread", "label": "未读消息" },
+      { "value": "success", "label": "成功消息" },
+      { "value": "error", "label": "错误消息" },
+      { "value": "auth", "label": "授权相关" }
+    ]
+  },
+  "messages": [
+    {
+      "id": "msg-001",
+      "title": "知乎专栏发布成功",
+      "summary": "您的文章「Python入门指南」已成功发布到知乎专栏",
+      "tone": "green",
+      "icon": "success",
+      "statusBadge": {
+        "label": "成功",
+        "tone": "green"
+      },
+      "unread": true,
+      "filters": ["success", "publish"],
+      "platformTags": [
+        { "label": "知乎", "tone": "blue", "style": "icon" }
+      ],
+      "timeText": "5分钟前",
+      "highlightText": "新增 12 阅读",
+      "highlightTone": "cyan",
+      "detail": {
+        "statusBadge": {
+          "label": "已发布",
+          "tone": "green"
+        },
+        "headerTone": "green",
+        "headerIcon": "success",
+        "title": "文章发布成功",
+        "platform": {
+          "label": "知乎专栏",
+          "tone": "blue"
+        },
+        "occurredAt": "2024-01-15 14:30",
+        "messageCode": "MSG-2024-001",
+        "qrSection": null,
+        "flowTitle": "发布流程",
+        "flowSteps": [
+          {
+            "state": "completed",
+            "title": "提交任务",
+            "description": "用户提交发布任务",
+            "timeText": "14:25"
+          },
+          {
+            "state": "completed",
+            "title": "内容上传",
+            "description": "上传文章内容和封面",
+            "timeText": "14:26"
+          },
+          {
+            "state": "completed",
+            "title": "发布成功",
+            "description": "文章成功发布到平台",
+            "timeText": "14:30",
+            "badgeLabel": "新增 12 阅读"
+          }
+        ],
+        "errorSection": null,
+        "actions": {
+          "primaryLabel": "重试任务",
+          "secondaryLabel": "查看原文",
+          "tertiaryLabel": "忽略"
+        }
+      }
+    }
+  ],
+  "interactionText": {
+    "loadingText": "消息数据加载中...",
+    "clearConfirm": "确定要清空所有消息吗？此操作不可恢复。",
+    "deleteConfirm": "确定要删除这条消息吗？",
+    "viewOriginalHint": "伪后端仅用于测试前端渲染，这里没有真实原文地址。"
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

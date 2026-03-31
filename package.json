@@ -1,0 +1,33 @@
+{
+  "name": "obsidian-release-tools",
+  "version": "0.1.0",
+  "description": "Obsidian Publisher - Release Management Tools",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "python app.py",
+    "electron": "electron .",
+    "electron-dev": "concurrently \"python app.py\" \"wait-on http://127.0.0.1:5000 && electron .\""
+  },
+  "keywords": [
+    "obsidian",
+    "publisher",
+    "electron"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "electron": "^30.5.1",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.obsidianpublisher.tools",
+    "productName": "Obsidian Publisher",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "res/icon.ico"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{% extends "shell.html" %}
+
+{# 系统设置工作区模板 #}
+{% block workspace_title %}系统设置{% endblock %}
+{% block workspace_subtitle %}配置仓库路径、全局参数与系统偏好。{% endblock %}
+{% block workspace %}
+<section id="main-content" class="workspace-content" data-page-adapter="settings">
+  <div class="loading-state" data-page-loading>
+    <div class="loading-spinner"></div>
+    <div class="loading-text">正在加载设置数据...</div>
+  </div>
+  <div class="error-state hidden" data-page-error>
+    <div class="error-icon">⚠</div>
+    <div class="error-title">设置加载失败</div>
+    <div class="error-message" data-error-message></div>
+    <button class="btn btn-primary" data-retry-btn type="button">重试</button>
+  </div>
+  <div class="page-content" data-page-content></div>
+</section>
+{% endblock %}

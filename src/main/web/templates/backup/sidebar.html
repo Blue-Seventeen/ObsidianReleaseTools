@@ -1,0 +1,35 @@
+{# 共享侧边栏组件 #}
+<aside class="nav-rail glass-subtle">
+  <a class="nav-rail-brand" href="/overview" aria-label="返回全局概览">
+    <span class="nav-rail-brand-mark">OP</span>
+  </a>
+
+  <nav class="nav-rail-list" aria-label="主导航">
+    {% for item in primary_nav_items %}
+    <a
+      class="nav-rail-item {% if item.is_active %}is-active{% endif %}"
+      href="{{ item.href }}"
+      title="{{ item.title }}"
+      aria-label="{{ item.title }}"
+    >
+      <span class="nav-rail-icon">{{ item.icon | safe }}</span>
+      <span class="nav-rail-tooltip">{{ item.title }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="nav-rail-footer">
+    {% for item in utility_nav_items %}
+    <a
+      class="nav-rail-item nav-rail-item--utility {% if item.is_active %}is-active{% endif %}"
+      href="{{ item.href }}"
+      title="{{ item.title }}"
+      aria-label="{{ item.title }}"
+    >
+      <span class="nav-rail-icon">{{ item.icon | safe }}</span>
+      <span class="nav-rail-tooltip">{{ item.title }}</span>
+      <span class="nav-rail-ping" id="nav-message-ping"></span>
+    </a>
+    {% endfor %}
+  </div>
+</aside>

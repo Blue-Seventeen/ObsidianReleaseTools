@@ -22,7 +22,19 @@ from src.main.common.errors import (
     NotFoundError,
     PlatformError,
     PluginLoadError,
+    UnexpectedError,
     ValidationError,
+    coerce_error,
+    error_details,
+)
+from src.main.common.logging import (
+    LogContext,
+    LogEvent,
+    bind_log_context,
+    build_log_event,
+    get_logger,
+    log_event,
+    normalize_log_level,
 )
 from src.main.common.models import (
     AccountRecord,
@@ -33,8 +45,9 @@ from src.main.common.models import (
     PluginMessageRecord,
     PluginRecord,
     PublishTaskRecord,
+    serialize_value,
 )
-from src.main.common.result import fail_result, ok_result, paged_result
+from src.main.common.result import fail_result, from_error, ok_result, paged_result
 
 __all__ = [
     "APP_NAME",
@@ -55,6 +68,9 @@ __all__ = [
     "PluginLoadError",
     "NotFoundError",
     "ConflictError",
+    "UnexpectedError",
+    "coerce_error",
+    "error_details",
     "PluginRecord",
     "AccountRecord",
     "ArticleRecord",
@@ -63,7 +79,16 @@ __all__ = [
     "MessageDisplay",
     "MessageAction",
     "PluginMessageRecord",
+    "serialize_value",
+    "LogContext",
+    "LogEvent",
+    "get_logger",
+    "bind_log_context",
+    "build_log_event",
+    "log_event",
+    "normalize_log_level",
     "ok_result",
     "fail_result",
     "paged_result",
+    "from_error",
 ]

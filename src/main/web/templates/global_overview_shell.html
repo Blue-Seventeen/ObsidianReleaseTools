@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block page_title %}Obsidian Publisher - 全局概览{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    {% block tailwind_config %}
+    <script src="{{ url_for('static', filename='js/global_overview_shell.js') }}"></script>
+    {% endblock %}
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global_overview_modules.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+
+<body class="text-gray-300 font-sans antialiased overflow-x-hidden">
+    {% include 'global_overview_sidebar.html' %}
+
+    {% block workspace %}
+    {% include 'global_overview_workspace.html' %}
+    {% endblock %}
+
+    <script src="{{ url_for('static', filename='js/global_overview_sidebar.js') }}"></script>
+    {% block page_scripts %}
+    <script src="{{ url_for('static', filename='js/global_overview_workspace.js') }}"></script>
+    {% endblock %}
+
+    <!-- Electron title bar (only loads in Electron environment) -->
+    <script src="{{ url_for('static', filename='js/electron_titlebar.js') }}"></script>
+</body>
+
+</html>

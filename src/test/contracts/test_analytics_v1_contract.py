@@ -127,16 +127,13 @@ class TestAnalyticsV1Contract:
 
             # Validate summary cards
             for card in period_data["summaryCards"]:
-                assert "key" in card
+                assert "id" in card
                 assert "label" in card
                 assert "value" in card
-                # trend info is either nested or at top level
-                if "trend" in card:
-                    assert "direction" in card["trend"]
-                    assert "value" in card["trend"]
-                else:
-                    assert "trend_direction" in card or "trendDirection" in card
-                    assert "trend_value" in card or "trendValue" in card
+                # trend info is nested
+                assert "trend" in card
+                assert "direction" in card["trend"]
+                assert "value" in card["trend"]
 
     def test_dashboard_heatmap(self, active_context):
         """Test dashboard heatmap data structure."""

@@ -1,0 +1,20 @@
+{% extends "global_overview_shell.html" %}
+
+{% block page_title %}Obsidian Publisher - 配额管理{% endblock %}
+
+{% block tailwind_config %}
+<script src="{{ url_for('static', filename='js/quota_management_shell.js') }}"></script>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/quota_management_workspace.css') }}">
+{% endblock %}
+
+{% block workspace %}
+{% include 'quota_management_workspace.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/quota_management_renderer.js') }}"></script>
+<script src="{{ url_for('static', filename='js/quota_management_workspace.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全局概览 - Obsidian Release Tools</title>
+    <script src="/static/shared/utils.js"></script>
+    <script src="/static/shared/page-adapter.js"></script>
+    <script src="/static/shared/shell-ui.js"></script>
+    <script src="/static/shared/app-helpers.js"></script>
+    <script src="/static/pages/renderers.js"></script>
+    <script src="/static/app.js"></script>
+</head>
+<body class="app-shell bg-dark-900 text-gray-100" data-page="overview">
+    <script id="page-state" type="application/json">{"page":"overview"}</script>
+
+    <!-- 背景效果 -->
+    <div class="fixed inset-0 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient"></div>
+        <div class="absolute inset-0 bg-grid"></div>
+        <div class="absolute inset-0 bg-noise"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-a"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-b"></div>
+    </div>
+
+    <!-- 页面内容容器 -->
+    <main class="ml-64 pt-8 px-8 pb-0 max-w-[1600px] min-h-screen flex flex-col transition-all duration-300" id="overview-page-root">
+        <!-- Loading state -->
+        <div class="flex-1 min-h-0 flex items-center justify-center" id="overview-loading">
+            <div class="w-16 h-16 border-4 border-accent-cyan border-t-transparent rounded-full animate-spin"></div>
+            <p class="mt-4 text-gray-500">正在加载概览数据...</p>
+        </div>
+
+        <!-- Error state -->
+        <div class="hidden flex-1 flex flex-col items-center justify-center" id="overview-error">
+            <div class="text-accent-red text-6xl mb-4">⚠</div>
+            <h2 class="text-xl font-semibold text-white mb-2">概览加载失败</h2>
+            <p class="text-gray-500 mb-6" id="overview-error-message">请检查网络连接或稍后重试</p>
+            <button onclick="location.reload()" class="px-6 py-2 rounded-lg bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30 transition-all">
+                重新加载
+            </button>
+        </div>
+
+        <!-- Main content will be rendered here -->
+        <div id="overview-content" class="flex-1 min-h-0 hidden"></div>
+    </main>
+
+    <!-- Overview page script -->
+    <script src="/static/pages/overview/index.js"></script>
+</body>
+</html>

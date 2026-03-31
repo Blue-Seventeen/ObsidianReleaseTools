@@ -1,0 +1,152 @@
+    <main class="ml-64 p-8 max-w-[1600px] transition-all duration-300">
+
+        <header id="messagePageHeader" class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-1">消息中心</h1>
+                <p class="text-gray-500 text-sm">消息数据加载中...</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="openCreateMessageModal()" class="glass-panel hover:bg-accent-purple/20 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    创建测试消息
+                </button>
+            </div>
+        </header>
+
+        <div id="messageOverviewCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8"></div>
+
+        <div id="messageFilterBar" class="flex items-center gap-3 mb-6 overflow-x-auto pb-2"></div>
+
+        <div class="glass-panel rounded-2xl overflow-hidden glow-border">
+            <div id="messageListPanelHeader" class="p-4 border-b border-dark-600 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-white">消息列表</h3>
+                <div class="flex items-center gap-2 text-sm text-gray-500">
+                    <span>自动刷新</span>
+                    <div class="w-2 h-2 rounded-full bg-accent-green animate-pulse"></div>
+                </div>
+            </div>
+
+            <div class="divide-y divide-dark-600/50 max-h-[600px] overflow-y-auto" id="messageList">
+                <div class="p-8 text-center text-gray-500">消息数据加载中...</div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="messageDrawer" class="fixed inset-y-0 right-0 w-[520px] bg-dark-800 border-l border-dark-600 transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6" id="messageDrawerContent">
+            <div class="text-sm text-gray-500">请选择一条消息查看详情。</div>
+        </div>
+    </div>
+
+    <!-- 创建测试消息模态框 -->
+    <div id="createMessageModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="bg-dark-800 rounded-2xl w-[640px] max-h-[90vh] overflow-y-auto border border-dark-600">
+            <div class="p-6 border-b border-dark-600 flex justify-between items-center">
+                <h3 class="text-xl font-bold text-white">创建测试消息</h3>
+                <button onclick="closeCreateMessageModal()" class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="createMessageForm" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-2">消息标题 *</label>
+                    <input type="text" name="title" required class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none" placeholder="输入消息标题">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-400 mb-2">消息内容 *</label>
+                    <textarea name="message" required rows="3" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none resize-none" placeholder="输入消息内容"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">消息级别</label>
+                        <select name="level" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white focus:border-accent-purple focus:outline-none">
+                            <option value="info">信息</option>
+                            <option value="success">成功</option>
+                            <option value="warning">警告</option>
+                            <option value="error">错误</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">消息类别</label>
+                        <select name="category" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white focus:border-accent-purple focus:outline-none">
+                            <option value="log">系统日志</option>
+                            <option value="auth">授权相关</option>
+                            <option value="publish">发布流程</option>
+                            <option value="quota">配额管理</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 二维码区域 -->
+                <div class="border border-dark-600 rounded-lg p-4">
+                    <label class="flex items-center gap-3 cursor-pointer mb-3">
+                        <input type="checkbox" name="include_qr" id="includeQrCheckbox" class="w-4 h-4 rounded border-dark-600 bg-dark-700 text-accent-purple focus:ring-accent-purple">
+                        <span class="text-gray-300 font-medium">包含二维码</span>
+                    </label>
+                    <div id="qrConfigSection" class="hidden space-y-3 pl-7">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">二维码标题</label>
+                            <input type="text" name="qr_title" value="扫码验证" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">上传二维码图片</label>
+                            <input type="file" name="qr_image" id="qrImageInput" accept="image/*" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:bg-accent-purple/20 file:text-accent-purple hover:file:bg-accent-purple/30">
+                        </div>
+                        <div id="qrImagePreview" class="hidden">
+                            <img id="qrPreviewImg" class="w-32 h-32 rounded border border-dark-600" alt="预览">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 任务流程追踪 -->
+                <div class="border border-dark-600 rounded-lg p-4">
+                    <label class="flex items-center gap-3 cursor-pointer mb-3">
+                        <input type="checkbox" name="include_flow" id="includeFlowCheckbox" class="w-4 h-4 rounded border-dark-600 bg-dark-700 text-accent-purple focus:ring-accent-purple">
+                        <span class="text-gray-300 font-medium">包含任务流程追踪</span>
+                    </label>
+                    <div id="flowConfigSection" class="hidden space-y-3 pl-7">
+                        <div id="flowStepsContainer" class="space-y-3">
+                            <!-- 流程步骤将动态添加 -->
+                        </div>
+                        <button type="button" onclick="addFlowStep()" class="w-full py-2 rounded-lg border border-dashed border-dark-500 text-gray-400 hover:text-white hover:border-gray-400 transition-all text-sm">
+                            + 添加流程步骤
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 错误详情 -->
+                <div class="border border-dark-600 rounded-lg p-4">
+                    <label class="flex items-center gap-3 cursor-pointer mb-3">
+                        <input type="checkbox" name="include_error" id="includeErrorCheckbox" class="w-4 h-4 rounded border-dark-600 bg-dark-700 text-accent-purple focus:ring-accent-purple">
+                        <span class="text-gray-300 font-medium">包含错误详情</span>
+                    </label>
+                    <div id="errorConfigSection" class="hidden space-y-3 pl-7">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">错误标题</label>
+                            <input type="text" name="error_title" placeholder="错误详情" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">错误副标题</label>
+                            <input type="text" name="error_subtitle" placeholder="发生错误" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">错误详情行（每行一条）</label>
+                            <textarea name="error_lines" rows="3" placeholder="Error: Connection timeout&#10;Code: ERR-5001&#10;Time: 2024-01-15 14:30:00" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-accent-purple focus:outline-none resize-none font-mono text-sm"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 pt-4">
+                    <button type="submit" class="flex-1 py-2.5 rounded-lg bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30 transition-all font-medium">
+                        创建消息
+                    </button>
+                    <button type="button" onclick="closeCreateMessageModal()" class="px-6 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all">
+                        取消
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 opacity-0 pointer-events-none transition-opacity duration-300" onclick="closeDrawer()"></div>

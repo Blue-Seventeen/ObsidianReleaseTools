@@ -1,0 +1,252 @@
+{
+  "description": "系统设置页当前值型配置模板。",
+  "fields": [
+    {
+      "default": 1,
+      "description": "settings.json 的 `schema_version` 默认值。",
+      "init_only": false,
+      "path": "schema_version",
+      "required": true,
+      "type": "integer"
+    },
+    {
+      "default": ".publish.json",
+      "description": "settings.json 的 `general.directory_config_filename` 默认值。",
+      "init_only": false,
+      "path": "general.directory_config_filename",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": true,
+      "description": "是否启用文章内嵌标识。",
+      "init_only": false,
+      "path": "general.article_marker_enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": "Hack3rxReleaseTools",
+      "description": "文章内嵌标识名。",
+      "init_only": false,
+      "path": "general.article_marker_name",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `general.launch_on_startup` 默认值。",
+      "init_only": false,
+      "path": "general.launch_on_startup",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": "zh-CN",
+      "description": "settings.json 的 `general.language` 默认值。",
+      "init_only": false,
+      "path": "general.language",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "./res/db/privacy.db",
+      "description": "settings.json 的 `storage.secrets_path` 默认值。",
+      "init_only": false,
+      "path": "storage.secrets_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `security.access_password.enabled` 默认值。",
+      "init_only": false,
+      "path": "security.access_password.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": true,
+      "description": "settings.json 的 `security.auto_lock.enabled` 默认值。",
+      "init_only": false,
+      "path": "security.auto_lock.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": 30,
+      "description": "settings.json 的 `security.auto_lock.timeout_minutes` 默认值。",
+      "init_only": false,
+      "path": "security.auto_lock.timeout_minutes",
+      "required": true,
+      "type": "integer"
+    },
+    {
+      "default": true,
+      "description": "settings.json 的 `editor.auto_save_enabled` 默认值。",
+      "init_only": false,
+      "path": "editor.auto_save_enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": 5,
+      "description": "settings.json 的 `editor.auto_save_interval_minutes` 默认值。",
+      "init_only": false,
+      "path": "editor.auto_save_interval_minutes",
+      "required": true,
+      "type": "integer"
+    },
+    {
+      "default": "dark",
+      "description": "settings.json 的 `appearance.theme_mode` 默认值。",
+      "init_only": false,
+      "path": "appearance.theme_mode",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "#3B82F6",
+      "description": "settings.json 的 `appearance.accent_color` 默认值。",
+      "init_only": false,
+      "path": "appearance.accent_color",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": 100,
+      "description": "settings.json 的 `appearance.interface_scale_percent` 默认值。",
+      "init_only": false,
+      "path": "appearance.interface_scale_percent",
+      "required": true,
+      "type": "integer"
+    },
+    {
+      "default": true,
+      "description": "settings.json 的 `appearance.animation_enabled` 默认值。",
+      "init_only": false,
+      "path": "appearance.animation_enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": true,
+      "description": "settings.json 的 `notifications.desktop.enabled` 默认值。",
+      "init_only": false,
+      "path": "notifications.desktop.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `notifications.email.enabled` 默认值。",
+      "init_only": false,
+      "path": "notifications.email.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": "",
+      "description": "settings.json 的 `notifications.email.address` 默认值。",
+      "init_only": false,
+      "path": "notifications.email.address",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": [
+        "daily_summary",
+        "publish_failed",
+        "quota_warning"
+      ],
+      "description": "settings.json 的 `notifications.email.scenes` 默认值。",
+      "init_only": false,
+      "path": "notifications.email.scenes",
+      "required": true,
+      "type": "array"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `notifications.webhook.enabled` 默认值。",
+      "init_only": false,
+      "path": "notifications.webhook.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `advanced.developer_mode.enabled` 默认值。",
+      "init_only": false,
+      "path": "advanced.developer_mode.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": "INFO",
+      "description": "settings.json 的 `advanced.developer_mode.log_level` 默认值。",
+      "init_only": false,
+      "path": "advanced.developer_mode.log_level",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "description": "settings.json 的 `advanced.developer_mode.driver_path` 默认值。",
+      "init_only": false,
+      "path": "advanced.developer_mode.driver_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `advanced.developer_mode.headless_enabled` 默认值。",
+      "init_only": false,
+      "path": "advanced.developer_mode.headless_enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": false,
+      "description": "settings.json 的 `advanced.network_proxy.enabled` 默认值。",
+      "init_only": false,
+      "path": "advanced.network_proxy.enabled",
+      "required": true,
+      "type": "boolean"
+    },
+    {
+      "default": "http",
+      "description": "settings.json 的 `advanced.network_proxy.protocol` 默认值。",
+      "init_only": false,
+      "path": "advanced.network_proxy.protocol",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "description": "settings.json 的 `advanced.network_proxy.host` 默认值。",
+      "init_only": false,
+      "path": "advanced.network_proxy.host",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": 0,
+      "description": "网络代理端口。",
+      "init_only": false,
+      "path": "advanced.network_proxy.port",
+      "required": true,
+      "type": "integer"
+    },
+    {
+      "default": true,
+      "description": "settings.json 的 `advanced.performance_monitor.enabled` 默认值。",
+      "init_only": false,
+      "path": "advanced.performance_monitor.enabled",
+      "required": true,
+      "type": "boolean"
+    }
+  ],
+  "init_policy": "bootstrap_if_missing",
+  "target_file": "settings.json",
+  "template_version": 1
+}

@@ -4,389 +4,661 @@ from datetime import datetime, timezone
 from typing import Any
 
 from flask import Flask
+from werkzeug.exceptions import BadRequest
 
-from src.main.web.routes.utils import api_success, get_services
-
-ACTIVE_TASK_STATUSES = {"pending", "running", "waiting_challenge"}
-RUNNING_TASK_STATUSES = {"running", "waiting_challenge"}
-PLATFORM_LABELS = {
-    "mp.weixin.qq.com": "微信公众号",
-    "weixin": "微信公众号",
-    "weixinmp": "微信公众号",
-    "zhihu.com": "知乎",
-    "zhuanlan.zhihu.com": "知乎",
-    "csdn.net": "CSDN",
-    "juejin.cn": "稀土掘金",
-    "juejin": "稀土掘金",
-    "xiaohongshu.com": "小红书",
-    "xhs": "小红书",
-    "bilibili.com": "哔哩哔哩",
-    "bilibili": "哔哩哔哩",
-}
-PLATFORM_ACCENTS = {
-    "微信公众号": "green",
-    "知乎": "blue",
-    "CSDN": "orange",
-    "稀土掘金": "cyan",
-    "小红书": "pink",
-    "哔哩哔哩": "violet",
-}
-
-
-def _field(payload: Any, key: str, default: Any = None) -> Any:
-    if isinstance(payload, dict):
-        return payload.get(key, default)
-    return getattr(payload, key, default)
-
-
-def _parse_iso(value: Any) -> datetime | None:
-    normalized = str(value or "").strip()
-    if not normalized:
-        return None
-    try:
-        return datetime.fromisoformat(normalized.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def _platform_label(platform: Any) -> str:
-    normalized = str(platform or "").strip().lower()
-    if not normalized:
-        return "未命名平台"
-    if normalized in PLATFORM_LABELS:
-        return PLATFORM_LABELS[normalized]
-
-    host = normalized.replace("_", ".").replace("-", ".")
-    if host in PLATFORM_LABELS:
-        return PLATFORM_LABELS[host]
-
-    parts = [part for part in host.split(".") if part]
-    if len(parts) >= 2:
-        key = ".".join(parts[-2:])
-        if key in PLATFORM_LABELS:
-            return PLATFORM_LABELS[key]
-
-    return normalized.replace(".", " ").replace("_", " ").strip().title()
-
-
-def _build_health(stats: dict[str, Any]) -> dict[str, str]:
-    if stats.get("plugin_failures", 0) or stats.get("tasks_failed", 0) or stats.get("messages_critical", 0):
-        return {
-            "status": "risk",
-            "label": "需要人工介入",
-            "detail": "存在失败任务、插件异常或高优先级消息，建议先处理风险再继续推进。",
-        }
-    if stats.get("tasks_in_queue", 0) or stats.get("messages_pending", 0):
-        return {
-            "status": "attention",
-            "label": "系统运行中",
-            "detail": "主链路可用，但仍有任务或消息在流转，建议优先观察队列与 challenge。",
-        }
-    return {
-        "status": "healthy",
-        "label": "系统运行正常",
-        "detail": "当前没有明显阻塞项，可以继续推进账号、内容和发布链路。",
-    }
-
-
-def _build_platform_summary(
-    plugins: list[dict[str, Any]],
-    accounts: list[dict[str, Any]],
-    tasks: list[dict[str, Any]],
-    messages: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    plugins_by_id = {str(plugin.get("plugin_id") or ""): plugin for plugin in plugins}
-    groups: dict[str, dict[str, Any]] = {}
-
-    def ensure_group(platform_value: Any, plugin_id: str | None = None) -> dict[str, Any]:
-        platform_key = str(platform_value or plugin_id or "unknown").strip() or "unknown"
-        group = groups.get(platform_key)
-        if group is None:
-            label = _platform_label(platform_key)
-            group = {
-                "platform_key": platform_key,
-                "platform_label": label,
-                "accent": PLATFORM_ACCENTS.get(label, "violet"),
-                "plugin_ids": set(),
-                "plugin_count": 0,
-                "loaded_count": 0,
-                "disabled_count": 0,
-                "account_count": 0,
-                "active_account_count": 0,
-                "task_queue_count": 0,
-                "running_task_count": 0,
-                "challenge_task_count": 0,
-                "success_task_count": 0,
-                "failed_task_count": 0,
-                "pending_message_count": 0,
-                "critical_message_count": 0,
-            }
-            groups[platform_key] = group
-        return group
-
-    for plugin in plugins:
-        plugin_id = str(plugin.get("plugin_id") or "").strip()
-        platform_value = plugin.get("platform") or plugin_id
-        group = ensure_group(platform_value, plugin_id)
-        if plugin_id not in group["plugin_ids"]:
-            group["plugin_ids"].add(plugin_id)
-            group["plugin_count"] += 1
-        status = str(plugin.get("status") or "").strip().lower()
-        if status == "loaded":
-            group["loaded_count"] += 1
-        if status == "disabled":
-            group["disabled_count"] += 1
-
-    for account in accounts:
-        plugin_id = str(account.get("plugin_id") or "").strip()
-        plugin = plugins_by_id.get(plugin_id, {})
-        group = ensure_group(plugin.get("platform") or plugin_id, plugin_id)
-        group["account_count"] += 1
-        if account.get("active"):
-            group["active_account_count"] += 1
-
-    for task in tasks:
-        plugin_id = str(task.get("plugin_id") or "").strip()
-        plugin = plugins_by_id.get(plugin_id, {})
-        group = ensure_group(plugin.get("platform") or plugin_id, plugin_id)
-        status = str(task.get("status") or "").strip().lower()
-        if status in ACTIVE_TASK_STATUSES:
-            group["task_queue_count"] += 1
-        if status in RUNNING_TASK_STATUSES:
-            group["running_task_count"] += 1
-        if status == "waiting_challenge":
-            group["challenge_task_count"] += 1
-        if status == "success":
-            group["success_task_count"] += 1
-        if status == "failed":
-            group["failed_task_count"] += 1
-
-    for message in messages:
-        plugin_id = str(message.get("plugin_id") or "").strip()
-        plugin = plugins_by_id.get(plugin_id, {})
-        group = ensure_group(plugin.get("platform") or plugin_id, plugin_id)
-        if str(message.get("status") or "").strip().lower() == "pending":
-            group["pending_message_count"] += 1
-        if str(message.get("level") or "").strip().lower() in {"error", "critical"}:
-            group["critical_message_count"] += 1
-
-    cards: list[dict[str, Any]] = []
-    for group in groups.values():
-        account_count = int(group["account_count"])
-        active_accounts = int(group["active_account_count"])
-        pending_messages = int(group["pending_message_count"])
-        queue_tasks = int(group["task_queue_count"])
-        running_tasks = int(group["running_task_count"])
-        success_tasks = int(group["success_task_count"])
-        challenge_tasks = int(group["challenge_task_count"])
-        failed_tasks = int(group["failed_task_count"])
-        disabled_count = int(group["disabled_count"])
-
-        if failed_tasks or pending_messages or disabled_count:
-            status = "warning"
-            status_label = "需关注"
-        elif queue_tasks:
-            status = "busy"
-            status_label = "处理中"
-        elif account_count == 0:
-            status = "idle"
-            status_label = "待配置"
-        else:
-            status = "online"
-            status_label = "在线"
-
-        if pending_messages:
-            stat_label = "待处理消息"
-            stat_value = f"{pending_messages} 条"
-            stat_meta = "包含 challenge / 警告回推"
-        elif queue_tasks:
-            stat_label = "队列任务"
-            stat_value = f"{queue_tasks} 个"
-            stat_meta = f"运行中 {running_tasks} / challenge {challenge_tasks}"
-        elif success_tasks:
-            stat_label = "成功发布"
-            stat_value = f"{success_tasks} 次"
-            stat_meta = f"{account_count} 个账号已接入"
-        else:
-            stat_label = "接入账号"
-            stat_value = f"{account_count} 个"
-            stat_meta = "等待任务进入队列" if account_count else "尚未配置账号"
-
-        cards.append(
-            {
-                "platform": group["platform_key"],
-                "platform_label": group["platform_label"],
-                "accent": group["accent"],
-                "plugin_count": group["plugin_count"],
-                "account_count": account_count,
-                "active_account_count": active_accounts,
-                "status": status,
-                "status_label": status_label,
-                "stat_label": stat_label,
-                "stat_value": stat_value,
-                "stat_meta": stat_meta,
-                "progress_percent": 0 if account_count == 0 else round(active_accounts / account_count * 100),
-                "progress_label": f"账号激活度 {active_accounts}/{account_count}" if account_count else "尚未配置账号",
-                "route": "/messages" if pending_messages else "/publish" if queue_tasks else "/accounts",
-            }
-        )
-
-    return sorted(
-        cards,
-        key=lambda item: (
-            {"warning": 0, "busy": 1, "online": 2, "idle": 3}.get(item["status"], 9),
-            -int(item["account_count"]),
-            item["platform_label"],
-        ),
-    )
-
-
-def _build_activity_feed(
-    tasks: list[dict[str, Any]],
-    messages: list[dict[str, Any]],
-    failures: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-
-    for task in tasks[:8]:
-        status = str(task.get("status") or "").strip().lower()
-        if status == "success":
-            tone = "success"
-            title = f"发布任务 {task.get('task_id') or '-'} 已完成"
-        elif status == "failed":
-            tone = "danger"
-            title = f"发布任务 {task.get('task_id') or '-'} 执行失败"
-        elif status == "waiting_challenge":
-            tone = "warning"
-            title = f"任务 {task.get('task_id') or '-'} 等待人工继续"
-        elif status == "running":
-            tone = "info"
-            title = f"任务 {task.get('task_id') or '-'} 正在运行"
-        else:
-            tone = "info"
-            title = f"任务 {task.get('task_id') or '-'} 已进入队列"
-
-        items.append(
-            {
-                "kind": tone,
-                "title": title,
-                "detail": " / ".join(
-                    [
-                        str(task.get("plugin_id") or "unknown-plugin"),
-                        str(task.get("account_id") or "unknown-account"),
-                    ]
-                ),
-                "timestamp": task.get("updated_at") or task.get("created_at"),
-                "route": f"/publish/{task.get('task_id')}",
-            }
-        )
-
-    for message in messages[:8]:
-        level = str(message.get("level") or "").strip().lower()
-        tone = "danger" if level in {"error", "critical"} else "warning" if level == "warning" else "info"
-        items.append(
-            {
-                "kind": tone,
-                "title": str(message.get("title") or message.get("message_id") or "收到插件消息"),
-                "detail": str(message.get("message") or message.get("plugin_id") or "插件回推消息"),
-                "timestamp": message.get("created_at"),
-                "route": f"/messages/{message.get('message_id')}",
-            }
-        )
-
-    for failure in failures[:3]:
-        items.append(
-            {
-                "kind": "danger",
-                "title": f"插件加载失败：{failure.get('error_code') or 'plugin_load_error'}",
-                "detail": str(failure.get("message") or failure.get("source_path") or "请检查插件目录或缓存副本"),
-                "timestamp": failure.get("created_at"),
-                "route": "/plugins",
-            }
-        )
-
-    fallback = datetime.min.replace(tzinfo=timezone.utc)
-    items.sort(key=lambda item: _parse_iso(item.get("timestamp")) or fallback, reverse=True)
-    return items[:6]
-
-
-def _build_overview_payload():
-    services = get_services()
-    plugins_snapshot = services.plugin_manager.snapshot()
-    accounts = services.accounts.list_all_accounts()
-    articles = list(services.articles.list_articles())
-    tasks_payload = services.publish.list_tasks()
-    messages_payload = services.publish.list_plugin_messages()
-
-    plugins = plugins_snapshot.get("plugins", [])
-    tasks = tasks_payload.get("tasks", [])
-    messages = messages_payload.get("messages", [])
-    failures = plugins_snapshot.get("failures", [])
-
-    running_tasks = [task for task in tasks if task.get("status") in RUNNING_TASK_STATUSES]
-    pending_tasks = [task for task in tasks if task.get("status") == "pending"]
-    active_tasks = [task for task in tasks if task.get("status") in ACTIVE_TASK_STATUSES]
-    success_tasks = [task for task in tasks if task.get("status") == "success"]
-    failed_tasks = [task for task in tasks if task.get("status") == "failed"]
-    pending_messages = [message for message in messages if message.get("status") == "pending"]
-    critical_messages = [
-        message
-        for message in messages
-        if str(message.get("level") or "").strip().lower() in {"error", "critical"}
-    ]
-    published_articles = [article for article in articles if list(_field(article, "published_platforms") or [])]
-    connected_platforms = {
-        str(plugin.get("platform") or "").strip()
-        for plugin in plugins
-        if str(plugin.get("status") or "").strip().lower() == "loaded"
-    }
-    completed_task_count = len(success_tasks) + len(failed_tasks)
-    publish_success_rate = (
-        round(len(success_tasks) / completed_task_count * 100, 1)
-        if completed_task_count
-        else None
-    )
-
-    stats = {
-        "plugins_loaded": len(plugins),
-        "plugin_failures": len(failures),
-        "accounts_total": len(accounts),
-        "accounts_active": sum(1 for account in accounts if account.get("active")),
-        "articles_total": len(articles),
-        "articles_published": len(published_articles),
-        "tasks_total": len(tasks),
-        "tasks_pending": len(pending_tasks),
-        "tasks_running": len(running_tasks),
-        "tasks_in_queue": len(active_tasks),
-        "tasks_success": len(success_tasks),
-        "tasks_failed": len(failed_tasks),
-        "messages_pending": len(pending_messages),
-        "messages_critical": len(critical_messages),
-        "platforms_connected": len(connected_platforms),
-        "publish_success_rate": publish_success_rate,
-    }
-
-    return {
-        "stats": stats,
-        "health": _build_health(stats),
-        "platform_summary": _build_platform_summary(plugins, accounts, tasks, pending_messages),
-        "activity_feed": _build_activity_feed(tasks, pending_messages, failures),
-        "recent_failures": failures[:5],
-        "recent_tasks": tasks[:5],
-        "recent_messages": pending_messages[:5],
-    }
+from src.main.analytics import AnalyticsService, PeriodType, RankingMetricType
+from src.main.web.routes.utils import api_success, api_error, get_services
 
 
 def register_analytics_routes(app: Flask) -> None:
+    """Register analytics API routes.
+
+    Args:
+        app: Flask application instance
+    """
+
+    @app.get("/api/analytics/dashboard")
+    def api_analytics_dashboard():
+        """Get complete analytics dashboard data.
+
+        Returns data structure matching analytics V1 contract.
+
+        Query Parameters:
+            period: Optional period filter ("day", "week", "month", "year", "all")
+
+        Returns:
+            Dashboard data with page metadata, periods, rankings, and heatmap
+        """
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_dashboard_data()
+
+            if result.get("ok"):
+                dashboard = result.get("result")
+                # Transform to contract format
+                return api_success(_transform_dashboard_to_contract(dashboard))
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "dashboard_error"))
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get dashboard data: {str(e)}", code="dashboard_error")
+
+    @app.get("/api/mock/data-analysis")
+    def api_mock_data_analysis():
+        """Mock endpoint for analytics page - returns V1 contract data.
+
+        This endpoint provides backward compatibility with the mock contract
+        while using real data aggregation.
+
+        Returns:
+            Full analytics page data matching V1 contract
+        """
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_dashboard_data()
+
+            if result.get("ok"):
+                dashboard = result.get("result")
+                return _build_contract_response(dashboard)
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "analytics_error"))
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get analytics data: {str(e)}", code="analytics_error")
+
+    @app.get("/api/analytics/period/<period>")
+    def api_analytics_period(period: str):
+        """Get analytics data for a specific period.
+
+        Args:
+            period: Period type ("day", "week", "month", "year", "all")
+
+        Returns:
+            Period analytics with summary cards and trend data
+        """
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_period_analytics(period)
+
+            if result.get("ok"):
+                analytics = result.get("result")
+                return api_success(_transform_period_analytics(analytics))
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "period_error"))
+
+        except ValueError:
+            raise BadRequest(f"Invalid period: {period}")
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get period analytics: {str(e)}", code="period_error")
+
+    @app.get("/api/analytics/platform-performance")
+    def api_platform_performance():
+        """Get platform performance comparison data.
+
+        Query Parameters:
+            period: Period type ("day", "week", "month", "year", "all"), default "week"
+
+        Returns:
+            Platform performance rows with metrics and trends
+        """
+        try:
+            from flask import request
+
+            period = request.args.get("period", "week")
+
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_platform_performance(period)
+
+            if result.get("ok"):
+                return api_success({
+                    "period": period,
+                    "platforms": [
+                        {
+                            "platform": row.platform,
+                            "publishCount": row.publish_count,
+                            "readCount": row.read_count,
+                            "engagementRate": row.engagement_rate,
+                            "fanGrowth": row.fan_growth,
+                            "trend": {
+                                "direction": row.trend_direction,
+                                "value": row.trend_value,
+                            },
+                        }
+                        for row in result.get("result", [])
+                    ],
+                })
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "performance_error"))
+
+        except ValueError:
+            raise BadRequest(f"Invalid period: {period}")
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get platform performance: {str(e)}", code="performance_error")
+
+    @app.get("/api/analytics/top-content")
+    def api_top_content():
+        """Get top content rankings.
+
+        Query Parameters:
+            metric: Ranking metric ("read", "like", "share"), default "read"
+
+        Returns:
+            Top content rankings by metric
+        """
+        try:
+            from flask import request
+
+            metric = request.args.get("metric", "read")
+
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_top_content(metric)
+
+            if result.get("ok"):
+                top_content = result.get("result")
+                return api_success({
+                    "defaultMetric": top_content.default_metric.value,
+                    "itemsByMetric": {
+                        metric_key.value: [
+                            {
+                                "title": item.title,
+                                "platform": item.platform,
+                                "primaryStat": {
+                                    "label": item.primary_stat.label,
+                                    "value": item.primary_stat.value,
+                                    "icon": item.primary_stat.icon,
+                                },
+                                "secondaryStat": {
+                                    "label": item.secondary_stat.label,
+                                    "value": item.secondary_stat.value,
+                                    "icon": item.secondary_stat.icon,
+                                },
+                                "progress": item.progress,
+                            }
+                            for item in items
+                        ]
+                        for metric_key, items in top_content.items_by_metric.items()
+                    },
+                })
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "top_content_error"))
+
+        except ValueError:
+            raise BadRequest(f"Invalid metric: {metric}")
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get top content: {str(e)}", code="top_content_error")
+
+    @app.get("/api/analytics/tags")
+    def api_tags():
+        """Get tag analysis data.
+
+        Returns:
+            Tag cloud and performance analysis
+        """
+        try:
+            from flask import request
+
+            top_n = int(request.args.get("top_n", 30))
+
+            services = get_services()
+            analytics_service = services.analytics
+
+            # Get dashboard data which includes tags
+            result = analytics_service.get_dashboard_data()
+
+            if result.get("ok"):
+                dashboard = result.get("result")
+                tags = dashboard.tags
+                return api_success({
+                    "cloud": [{"label": item.label} for item in tags.cloud[:top_n]],
+                    "performance": [
+                        {
+                            "label": item.label,
+                            "valueLabel": item.value_label,
+                            "percentage": item.percentage,
+                        }
+                        for item in tags.performance
+                    ],
+                })
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "tags_error"))
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get tag analysis: {str(e)}", code="tags_error")
+
+    @app.get("/api/analytics/heatmap")
+    def api_heatmap():
+        """Get publishing activity heatmap data.
+
+        Returns:
+            Heatmap data with months and day-of-week patterns
+        """
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_dashboard_data()
+
+            if result.get("ok"):
+                dashboard = result.get("result")
+                heatmap = dashboard.heatmap
+                return api_success({
+                    "subtitle": heatmap.subtitle,
+                    "months": heatmap.months,
+                    "rows": [
+                        {
+                            "label": row.label,
+                            "values": row.values,
+                        }
+                        for row in heatmap.rows
+                    ],
+                })
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "heatmap_error"))
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get heatmap data: {str(e)}", code="heatmap_error")
+
     @app.get("/api/overview")
     def api_overview():
-        return api_success(_build_overview_payload())
+        """Get overview page summary cards.
 
-    @app.get("/api/analytics/summary")
-    def api_analytics_summary():
-        return api_success(
-            {
-                "status": "placeholder",
-                "summary": _build_overview_payload()["stats"],
+        Returns:
+            Overview data with summary cards for main dashboard
+        """
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            result = analytics_service.get_overview_cards()
+
+            if result.get("ok"):
+                return api_success(result.get("result"))
+            else:
+                error = result.get("error", {})
+                return api_error(result.get("message", "Unknown error"), code=error.get("code", "overview_error"))
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get overview cards: {str(e)}", code="overview_error")
+
+
+# =============================================================================
+# Contract Transformation Helpers
+# =============================================================================
+
+def _transform_dashboard_to_contract(dashboard) -> dict:
+    """Transform DashboardData to contract format.
+
+    Args:
+        dashboard: DashboardData object or serialized dict
+
+    Returns:
+        Contract format dict
+    """
+    # Handle both dataclass objects and serialized dicts
+    if isinstance(dashboard, dict):
+        # Already serialized, use as-is with structure adjustments
+        page = dashboard.get("page", {})
+        meta = dashboard.get("meta", {})
+        periods = dashboard.get("periods", {})
+        heatmap = dashboard.get("heatmap", {})
+        top_content = dashboard.get("top_content", {})
+        tags = dashboard.get("tags", {})
+    else:
+        # Dataclass object
+        page = dashboard.page
+        meta = dashboard.meta
+        periods = dashboard.periods
+        heatmap = dashboard.heatmap
+        top_content = dashboard.top_content
+        tags = dashboard.tags
+
+    return {
+        "page": _transform_page(page),
+        "config": _build_config_meta(meta),
+        "dashboard": {
+            "periods": _transform_periods(periods, dashboard.get("platform_performance") if isinstance(dashboard, dict) else {}),
+            "heatmap": _transform_heatmap(heatmap),
+            "topContent": _transform_top_content(top_content),
+            "tags": _transform_tags(tags),
+        },
+        "meta": {
+            "frozenAt": "P4-L3",
+            "schemaVersion": "1.0.0",
+        },
+    }
+
+
+def _transform_page(page) -> dict:
+    """Transform page metadata."""
+    if isinstance(page, dict):
+        return {
+            "title": page.get("title", "数据分析"),
+            "subtitle": page.get("subtitle", ""),
+            "updatedAt": page.get("updated_at", ""),
+        }
+    return {
+        "title": page.title,
+        "subtitle": page.subtitle,
+        "updatedAt": page.updated_at,
+    }
+
+
+def _build_config_meta(meta) -> dict:
+    """Build config metadata from AnalyticsMeta."""
+    if isinstance(meta, dict):
+        # Transform enum keys in platforms and metrics if present
+        platforms = meta.get("platforms", {})
+        metrics = meta.get("metrics", {})
+        ranking_metrics = meta.get("ranking_metrics", meta.get("rankingMetrics", {}))
+        periods = meta.get("periods", {})
+
+        return {
+            "defaultPeriod": meta.get("default_period", meta.get("defaultPeriod", "day")),
+            "defaultMetric": meta.get("default_metric", meta.get("defaultMetric", "read")),
+            "periods": periods,
+            "metrics": metrics,
+            "rankingMetrics": ranking_metrics,
+            "platforms": platforms,
+        }
+    return {
+        "defaultPeriod": meta.default_period.value if hasattr(meta.default_period, "value") else meta.default_period,
+        "defaultMetric": meta.default_metric.value if hasattr(meta.default_metric, "value") else meta.default_metric,
+        "periods": meta.periods,
+        "metrics": meta.metrics,
+        "rankingMetrics": meta.ranking_metrics,
+        "platforms": meta.platforms,
+    }
+
+
+def _transform_periods(periods, platform_performance) -> dict:
+    """Transform periods data to contract format."""
+    result = {}
+    for period_key, period_analytics in periods.items():
+        # Handle both enum keys and string keys
+        key_value = period_key.value if hasattr(period_key, "value") else str(period_key)
+
+        # Handle string enum representations like "PeriodType.TODAY" or just "TODAY"
+        if isinstance(key_value, str):
+            if "." in key_value:
+                # Extract value from "PeriodType.DAY" -> "DAY" then map to "day"
+                enum_name = key_value.split(".")[-1]
+                # Map enum names to their string values
+                enum_to_value = {
+                    "TODAY": "day",
+                    "TODAY": "day",
+                    "WEEK": "week",
+                    "MONTH": "month",
+                    "YEAR": "year",
+                    "ALL": "all",
+                }
+                key_value = enum_to_value.get(enum_name, key_value.lower())
+            elif key_value in ("TODAY", "WEEK", "MONTH", "YEAR", "ALL"):
+                key_value = key_value.lower()
+            elif key_value in ("PeriodType.TODAY", "PeriodType.WEEK", "PeriodType.MONTH", "PeriodType.YEAR", "PeriodType.ALL"):
+                key_value = key_value.split(".")[-1].lower()
+
+        if isinstance(period_analytics, dict):
+            raw_summary_cards = period_analytics.get("summary_cards", period_analytics.get("summaryCards", []))
+            trend = period_analytics.get("trend", {})
+            # Transform snake_case field names to nested trend structure
+            summary_cards = [
+                {
+                    "id": card.get("key", card.get("id", "")),
+                    "label": card.get("label", ""),
+                    "value": card.get("value", ""),
+                    "trend": {
+                        "direction": card.get("trend_direction", card.get("trend", {}).get("direction", "neutral")),
+                        "value": card.get("trend_value", card.get("trend", {}).get("value", "0%")),
+                    },
+                    "detail": card.get("detail", ""),
+                }
+                for card in raw_summary_cards
+            ]
+        else:
+            summary_cards = [
+                {
+                    "id": card.key,
+                    "label": card.label,
+                    "value": card.value,
+                    "trend": {
+                        "direction": card.trend_direction,
+                        "value": card.trend_value,
+                    },
+                    "detail": card.detail,
+                }
+                for card in period_analytics.summary_cards
+            ]
+            trend = {
+                "subtitle": period_analytics.trend.subtitle,
+                "labels": period_analytics.trend.labels,
+                "series": period_analytics.trend.series,
             }
-        )
+
+        result[key_value] = {
+            "summaryCards": summary_cards,
+            "trend": trend,
+            "platformPerformance": [],  # Will be filled from platform_performance if available
+        }
+    return result
+
+
+def _transform_period_analytics(analytics) -> dict:
+    """Transform PeriodAnalytics to dict format."""
+    if isinstance(analytics, dict):
+        period = analytics.get("period", analytics.get("period_value", ""))
+        summary_cards = analytics.get("summary_cards", analytics.get("summaryCards", []))
+        trend = analytics.get("trend", {})
+        return {
+            "period": period.value if hasattr(period, "value") else period,
+            "summaryCards": summary_cards,
+            "trend": trend,
+        }
+    return {
+        "period": analytics.period.value if hasattr(analytics.period, "value") else analytics.period,
+        "summaryCards": [
+            {
+                "id": card.key,
+                "label": card.label,
+                "value": card.value,
+                "trend": {
+                    "direction": card.trend_direction,
+                    "value": card.trend_value,
+                },
+                "detail": card.detail,
+            }
+            for card in analytics.summary_cards
+        ],
+        "trend": {
+            "subtitle": analytics.trend.subtitle,
+            "labels": analytics.trend.labels,
+            "series": analytics.trend.series,
+        },
+    }
+
+
+def _transform_heatmap(heatmap) -> dict:
+    """Transform HeatmapData to contract format."""
+    if isinstance(heatmap, dict):
+        return {
+            "subtitle": heatmap.get("subtitle", ""),
+            "months": heatmap.get("months", []),
+            "rows": [
+                {
+                    "label": row.get("label", ""),
+                    "values": row.get("values", []),
+                }
+                for row in heatmap.get("rows", [])
+            ],
+        }
+    return {
+        "subtitle": heatmap.subtitle,
+        "months": heatmap.months,
+        "rows": [
+            {
+                "label": row.label,
+                "values": row.values,
+            }
+            for row in heatmap.rows
+        ],
+    }
+
+
+def _transform_top_content(top_content) -> dict:
+    """Transform TopContent to contract format."""
+    if isinstance(top_content, dict):
+        default_metric = top_content.get("default_metric", top_content.get("defaultMetric", "read"))
+        raw_items = top_content.get("items_by_metric", top_content.get("itemsByMetric", {}))
+
+        # Transform enum keys to simple string keys
+        items_by_metric = {}
+        for key, items in raw_items.items():
+            # Handle enum string keys like "RankingMetricType.READ" or enum values
+            if isinstance(key, str):
+                if "." in key:
+                    # Extract value from "RankingMetricType.READ" -> "READ" -> "read"
+                    enum_name = key.split(".")[-1]
+                    simple_key = enum_name.lower()
+                elif key in ("LIKE", "READ", "SHARE"):
+                    simple_key = key.lower()
+                elif key in ("RankingMetricType.LIKE", "RankingMetricType.READ", "RankingMetricType.SHARE"):
+                    simple_key = key.split(".")[-1].lower()
+                else:
+                    simple_key = key
+            else:
+                simple_key = key.value if hasattr(key, "value") else str(key)
+
+            # Transform each item's stats if needed
+            transformed_items = []
+            for item in items:
+                if isinstance(item, dict):
+                    transformed_items.append({
+                        "title": item.get("title", ""),
+                        "platform": item.get("platform", ""),
+                        "primaryStat": {
+                            "label": item.get("primary_stat", item.get("primaryStat", {})).get("label", ""),
+                            "value": item.get("primary_stat", item.get("primaryStat", {})).get("value", ""),
+                            "icon": item.get("primary_stat", item.get("primaryStat", {})).get("icon", "eye"),
+                        },
+                        "secondaryStat": {
+                            "label": item.get("secondary_stat", item.get("secondaryStat", {})).get("label", ""),
+                            "value": item.get("secondary_stat", item.get("secondaryStat", {})).get("value", ""),
+                            "icon": item.get("secondary_stat", item.get("secondaryStat", {})).get("icon", "eye"),
+                        },
+                        "progress": item.get("progress", 0),
+                    })
+                else:
+                    # Assume it's already in correct format
+                    transformed_items.append(item)
+
+            items_by_metric[simple_key] = transformed_items
+
+        # Transform default_metric if it's an enum string
+        if isinstance(default_metric, str):
+            if "." in default_metric:
+                default_metric = default_metric.split(".")[-1].lower()
+            elif default_metric in ("LIKE", "READ", "SHARE"):
+                default_metric = default_metric.lower()
+            elif default_metric.startswith("RankingMetricType."):
+                default_metric = default_metric.split(".")[-1].lower()
+
+        return {
+            "defaultMetric": default_metric,
+            "itemsByMetric": items_by_metric,
+        }
+
+    return {
+        "defaultMetric": top_content.default_metric.value if hasattr(top_content.default_metric, "value") else top_content.default_metric,
+        "itemsByMetric": {
+            metric_key.value if hasattr(metric_key, "value") else metric_key: [
+                {
+                    "title": item.title,
+                    "platform": item.platform,
+                    "primaryStat": {
+                        "icon": item.primary_stat.icon,
+                        "value": item.primary_stat.value,
+                    },
+                    "secondaryStat": {
+                        "icon": item.secondary_stat.icon,
+                        "value": item.secondary_stat.value,
+                    },
+                    "progress": item.progress,
+                }
+                for item in items
+            ]
+            for metric_key, items in top_content.items_by_metric.items()
+        },
+    }
+
+
+def _transform_tags(tags) -> dict:
+    """Transform TagAnalysis to contract format."""
+    if isinstance(tags, dict):
+        return {
+            "cloud": [{"label": item.get("label", "")} for item in tags.get("cloud", [])],
+            "performance": [
+                {
+                    "label": item.get("label", ""),
+                    "valueLabel": item.get("value_label", item.get("valueLabel", "")),
+                    "percentage": item.get("percentage", 0),
+                }
+                for item in tags.get("performance", [])
+            ],
+        }
+    return {
+        "cloud": [{"label": item.label} for item in tags.cloud],
+        "performance": [
+            {
+                "label": item.label,
+                "valueLabel": item.value_label,
+                "percentage": item.percentage,
+            }
+            for item in tags.performance
+        ],
+    }
+
+
+def _build_contract_response(dashboard) -> tuple:
+    """Build full contract response for /api/mock/data-analysis endpoint.
+
+    Note: Returns data directly (not wrapped in api_success) to match
+    frontend expectations for mock endpoints. Frontend expects:
+        state.data = await response.json()
+        state.data.meta, state.data.dashboard, etc.
+    """
+    from flask import jsonify
+
+    data = _transform_dashboard_to_contract(dashboard)
+    return jsonify(data), 200

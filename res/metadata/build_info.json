@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "build": {
+    "version": "0.1.0",
+    "channel": "beta",
+    "display_version": "v0.1.0-Beta",
+    "build_date": "2026-03-29T00:00:00+08:00",
+    "git_commit": "615c4d3"
+  },
+  "runtime": {
+    "python": "3.9.0",
+    "electron": "",
+    "node": "",
+    "chromium": "",
+    "chrome": ""
+  },
+  "links": {
+    "docs": "https://docs.example.com",
+    "feedback": "https://github.com/example/repo/issues",
+    "github": "https://github.com/example/repo"
+  },
+  "legal": {
+    "copyright": "Copyright (c) 2026 Obsidian Release Tools",
+    "license_name": "MIT"
+  }
+}

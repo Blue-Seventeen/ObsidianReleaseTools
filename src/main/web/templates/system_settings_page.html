@@ -1,0 +1,19 @@
+{% extends "global_overview_shell.html" %}
+
+{% block page_title %}Obsidian Publisher - 系统设置{% endblock %}
+
+{% block tailwind_config %}
+<script src="{{ url_for('static', filename='js/system_settings_shell.js') }}"></script>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/system_settings_workspace.css') }}">
+{% endblock %}
+
+{% block workspace %}
+{% include 'system_settings_workspace.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/system_settings_workspace.js') }}"></script>
+{% endblock %}

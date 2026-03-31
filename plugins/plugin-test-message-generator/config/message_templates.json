@@ -1,0 +1,167 @@
+{
+  "templates": [
+    {
+      "id": "login_success",
+      "name": "登录成功",
+      "level": "success",
+      "category": "auth",
+      "code": "LOGIN_SUCCESS",
+      "title": "登录成功",
+      "message": "已成功登录到平台",
+      "detail": "用户 {username} 于 {time} 完成登录",
+      "variables": ["username", "time"]
+    },
+    {
+      "id": "login_failed",
+      "name": "登录失败",
+      "level": "error",
+      "category": "auth",
+      "code": "LOGIN_FAILED",
+      "title": "登录失败",
+      "message": "用户名或密码错误",
+      "detail": "连续失败 {count} 次，账号将被锁定",
+      "variables": ["count"]
+    },
+    {
+      "id": "token_expired",
+      "name": "令牌过期",
+      "level": "warning",
+      "category": "auth",
+      "code": "TOKEN_EXPIRED",
+      "title": "访问令牌已过期",
+      "message": "令牌将在 {minutes} 分钟后过期",
+      "detail": "请及时刷新令牌以避免服务中断",
+      "variables": ["minutes"]
+    },
+    {
+      "id": "publish_success",
+      "name": "发布成功",
+      "level": "success",
+      "category": "publish",
+      "code": "PUBLISH_SUCCESS",
+      "title": "文章发布成功",
+      "message": "文章「{title}」已成功发布",
+      "detail": "发布时间: {time}，文章ID: {article_id}",
+      "variables": ["title", "time", "article_id"]
+    },
+    {
+      "id": "publish_failed",
+      "name": "发布失败",
+      "level": "error",
+      "category": "publish",
+      "code": "PUBLISH_FAILED",
+      "title": "发布失败",
+      "message": "文章发布过程中发生错误: {reason}",
+      "detail": "请检查网络连接后重试，错误码: {error_code}",
+      "variables": ["reason", "error_code"],
+      "action": {
+        "label": "重试",
+        "callback_name": "retry_publish",
+        "callback_payload": {}
+      }
+    },
+    {
+      "id": "draft_saved",
+      "name": "草稿已保存",
+      "level": "info",
+      "category": "publish",
+      "code": "DRAFT_SAVED",
+      "title": "草稿已保存",
+      "message": "草稿「{title}」已保存到云端",
+      "detail": "草稿ID: {draft_id}",
+      "variables": ["title", "draft_id"]
+    },
+    {
+      "id": "upload_success",
+      "name": "上传成功",
+      "level": "success",
+      "category": "publish",
+      "code": "ASSET_UPLOADED",
+      "title": "素材上传成功",
+      "message": "图片 {filename} 已上传到素材库",
+      "detail": "素材ID: {media_id}，大小: {size}",
+      "variables": ["filename", "media_id", "size"]
+    },
+    {
+      "id": "upload_failed",
+      "name": "上传失败",
+      "level": "error",
+      "category": "publish",
+      "code": "ASSET_UPLOAD_FAILED",
+      "title": "素材上传失败",
+      "message": "图片上传失败: {reason}",
+      "detail": "文件: {filename}，大小: {size}",
+      "variables": ["reason", "filename", "size"],
+      "action": {
+        "label": "重试上传",
+        "callback_name": "retry_upload",
+        "callback_payload": {}
+      }
+    },
+    {
+      "id": "quota_warning",
+      "name": "配额警告",
+      "level": "warning",
+      "category": "log",
+      "code": "QUOTA_WARNING",
+      "title": "API 配额即将用尽",
+      "message": "接口 {api_name} 今日剩余调用次数: {remaining}",
+      "detail": "总配额: {total}，已用: {used}",
+      "variables": ["api_name", "remaining", "total", "used"]
+    },
+    {
+      "id": "system_error",
+      "name": "系统错误",
+      "level": "error",
+      "category": "log",
+      "code": "SYSTEM_ERROR",
+      "title": "系统内部错误",
+      "message": "发生未预期的错误: {error_message}",
+      "detail": "错误码: {error_code}，时间: {time}",
+      "variables": ["error_message", "error_code", "time"],
+      "action": {
+        "label": "查看详情",
+        "callback_name": "view_error_detail",
+        "callback_payload": {}
+      }
+    },
+    {
+      "id": "qrcode_required",
+      "name": "扫码确认",
+      "level": "warning",
+      "category": "auth",
+      "code": "QRCODE_CONFIRM_REQUIRED",
+      "title": "需要扫码确认",
+      "message": "请扫描二维码完成身份验证",
+      "detail": "二维码将在 {expire_minutes} 分钟后过期",
+      "variables": ["expire_minutes"],
+      "action": {
+        "label": "刷新二维码",
+        "callback_name": "refresh_qrcode",
+        "callback_payload": {}
+      }
+    },
+    {
+      "id": "sync_complete",
+      "name": "同步完成",
+      "level": "success",
+      "category": "log",
+      "code": "SYNC_COMPLETE",
+      "title": "数据同步完成",
+      "message": "已成功同步 {count} 条记录",
+      "detail": "同步类型: {sync_type}，耗时: {duration}",
+      "variables": ["count", "sync_type", "duration"]
+    }
+  ],
+  "categories": [
+    {"value": "log", "label": "日志"},
+    {"value": "auth", "label": "授权"},
+    {"value": "publish", "label": "发布"}
+  ],
+  "levels": [
+    {"value": "info", "label": "信息", "color": "#3b82f6"},
+    {"value": "success", "label": "成功", "color": "#22c55e"},
+    {"value": "warning", "label": "警告", "color": "#f59e0b"},
+    {"value": "error", "label": "错误", "color": "#ef4444"}
+  ]
+}

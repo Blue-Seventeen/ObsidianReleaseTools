@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据分析 - Obsidian Release Tools</title>
+    <script src="/static/shared/utils.js"></script>
+    <script src="/static/shared/page-adapter.js"></script>
+    <script src="/static/shared/shell-ui.js"></script>
+    <script src="/static/shared/app-helpers.js"></script>
+    <script src="/static/pages/renderers.js"></script>
+    <script src="/static/app.js"></script>
+</head>
+<body class="app-shell bg-dark-900 text-gray-100" data-page="analytics">
+    <script id="page-state" type="application/json">{"page":"analytics"}</script>
+
+    <!-- 背景效果 -->
+    <div class="fixed inset-0 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient"></div>
+        <div class="absolute inset-0 bg-grid"></div>
+        <div class="absolute inset-0 bg-noise"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-a"></div>
+        <div class="absolute inset-0 bg-glow bg-glow-b"></div>
+    </div>
+
+    <!-- 页面内容容器 -->
+    <main class="ml-64 p-8 max-w-[1600px] min-h-screen relative z-10" id="analytics-page-root">
+        <!-- Loading state -->
+        <div class="flex flex-col items-center justify-center min-h-[60vh]" id="analytics-loading">
+            <div class="w-16 h-16 border-4 border-accent-purple border-t-transparent rounded-full animate-spin"></div>
+            <p class="mt-4 text-gray-500">正在加载分析数据...</p>
+        </div>
+
+        <!-- Error state -->
+        <div class="hidden flex flex-col items-center justify-center min-h-[60vh]" id="analytics-error">
+            <div class="text-accent-red text-6xl mb-4">⚠</div>
+            <h2 class="text-xl font-semibold text-white mb-2">数据加载失败</h2>
+            <p class="text-gray-500 mb-6" id="analytics-error-message">请检查网络连接或稍后重试</p>
+            <button onclick="location.reload()" class="px-6 py-2 rounded-lg bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30 transition-all">
+                重新加载
+            </button>
+        </div>
+
+        <!-- Main content will be rendered here -->
+        <div id="analytics-content" class="hidden"></div>
+    </main>
+
+    <!-- Analytics page script -->
+    <script src="/static/pages/analytics/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "id": "plugin-test-message-generator",
+  "name": "Test Message Generator",
+  "version": "0.1.0",
+  "platform": "test.local",
+  "entry": "src/plugin.py",
+  "capabilities": [
+    "message_queue",
+    "test_mode"
+  ],
+  "description": "A test plugin for validating the platform message notification system"
+}

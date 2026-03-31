@@ -1,0 +1,34 @@
+{
+  "default_open_directory": "",
+  "fixed_virtual_folders": [
+    {
+      "key": "drafts",
+      "label": "草稿箱",
+      "query_rule": "status in ('draft', 'unpublished')"
+    },
+    {
+      "key": "published",
+      "label": "已发布",
+      "query_rule": "status = 'published'"
+    }
+  ],
+  "folder_category_options": [
+    {
+      "code": "frontend",
+      "label": "前端开发"
+    },
+    {
+      "code": "backend",
+      "label": "后端架构"
+    },
+    {
+      "code": "automation",
+      "label": "自动化工作流"
+    }
+  ],
+  "preview": {
+    "max_preview_lines": 80,
+    "open_on_eye_click": true
+  },
+  "schema_version": 1
+}

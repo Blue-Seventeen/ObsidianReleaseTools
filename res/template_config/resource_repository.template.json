@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "__own_description": "资源仓库配置模板。包含仓库路径、虚拟文件夹、分类选项、预览设置等配置。",
+  "__own_html_pos": "资源仓库=>当前仓库/附件资源/同步设置/预览设置",
+  "__own_version": "1.0.0",
+
+  "repository": {
+    "default_open_directory": "{系统根路径}/res/cache/drafts/",
+    "__own_description": "用户上次打开的目录路径，用于在下次打开时恢复到上次浏览的位置。",
+    "__own_value_type": "string",
+    "__own_value_example01": "C:\\Users\\user\\Documents\\Obsidian\\Blog",
+    "__own_value_example02": "~/Documents/Obsidian/Blog",
+    "__own_value_example03": "/home/user/Obsidian/Blog",
+    "__own_html_pos": "资源仓库=>当前仓库=>默认目录",
+
+    "repository_directory": "{系统根路径}/res/cache/drafts/",
+    "__own_description": "默认打开的仓库目录路径，支持绝对路径和相对路径。",
+    "__own_value_type": "string",
+    "__own_value_example01": "C:\\Users\\user\\Documents\\Obsidian\\Blog\\前端开发",
+    "__own_value_example02": "~/Documents/Obsidian/Blog/notes",
+    "__own_html_pos": "资源仓库=>当前仓库=>上次打开路径",
+
+    "asset_directory": "{系统根路径}/res/cache/drafts/attachedResources",
+    "__own_description": "附件资源存储目录路径，用于存放图片、附件等资源文件。",
+    "__own_value_type": "string",
+    "__own_value_example01": "C:\\Users\\user\\Documents\\Obsidian\\Assets",
+    "__own_value_example02": "~/Documents/Obsidian/Assets",
+    "__own_html_pos": "资源仓库=>附件资源=>目录路径",
+
+    "auto_sync_enabled": false,
+    "__own_description": "是否启用自动同步功能，开启后会通过 watchdog 实时监控文件变化并同步。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>同步设置=>自动同步开关",
+
+    "passive_sync_interval_seconds": 15,
+    "__own_description": "被动同步的时间间隔（秒）。当未开启自动同步时，系统会按此间隔定期检查文件更新。",
+    "__own_value_type": "integer",
+    "__own_value_range": {"min": 1, "max": 600},
+    "__own_html_pos": "资源仓库=>同步设置=>被动同步间隔"
+  },
+
+  "virtual_folders": {
+    "__own_description": "固定虚拟文件夹配置，用于快速访问特定状态的文章。",
+    "__own_html_pos": "资源仓库=>文件夹列表=>固定虚拟文件夹",
+
+    "items": [
+      {
+        "key": "drafts",
+        "name": "草稿箱",
+        "icon": "draft",
+        "query_rule": "status in ('draft', 'unpublished')",
+        "count": 0,
+        "badge": "平台",
+        "__own_description": "草稿箱虚拟文件夹，显示所有未发布的文章。",
+        "__own_html_pos": "资源仓库=>文件夹列表=>草稿箱"
+      },
+      {
+        "key": "published",
+        "name": "已发布",
+        "icon": "check",
+        "query_rule": "status = 'published'",
+        "count": 0,
+        "__own_description": "已发布虚拟文件夹，显示所有已发布的文章。",
+        "__own_html_pos": "资源仓库=>文件夹列表=>已发布"
+      },
+      {
+        "key": "deleted",
+        "name": "已删除",
+        "icon": "trash",
+        "query_rule": "status = 'deleted'",
+        "count": 0,
+        "__own_description": "已删除虚拟文件夹，显示所有已删除的文章。",
+        "__own_html_pos": "资源仓库=>文件夹列表=>已删除"
+      }
+    ]
+  },
+
+  "folder_categories": {
+    "__own_description": "文件夹分类选项，用于给文件夹打标签分类。",
+    "__own_html_pos": "资源仓库=>文件夹管理=>分类选项",
+
+    "options": [
+      {
+        "code": "frontend",
+        "label": "前端开发",
+        "__own_description": "前端开发相关文件夹的标签。",
+        "__own_html_pos": "资源仓库=>文件夹管理=>分类选项=>前端开发"
+      },
+      {
+        "code": "backend",
+        "label": "后端架构",
+        "__own_description": "后端架构相关文件夹的标签。",
+        "__own_html_pos": "资源仓库=>文件夹管理=>分类选项=>后端架构"
+      },
+      {
+        "code": "automation",
+        "label": "自动化工作流",
+        "__own_description": "自动化工作流相关文件夹的标签。",
+        "__own_html_pos": "资源仓库=>文件夹管理=>分类选项=>自动化工作流"
+      },
+      {
+        "code": "notes",
+        "label": "学习笔记",
+        "__own_description": "学习笔记相关文件夹的标签。",
+        "__own_html_pos": "资源仓库=>文件夹管理=>分类选项=>学习笔记"
+      },
+      {
+        "code": "life",
+        "label": "生活随笔",
+        "__own_description": "生活随笔相关文件夹的标签。",
+        "__own_html_pos": "资源仓库=>文件夹管理=>分类选项=>生活随笔"
+      }
+    ]
+  },
+
+  "preview": {
+    "__own_description": "文章预览相关配置。",
+    "__own_html_pos": "资源仓库=>预览设置",
+
+    "open_on_eye_click": true,
+    "__own_description": "点击文件列表中的眼睛图标时是否打开预览面板。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>预览设置=>点击眼睛图标预览",
+
+    "max_preview_lines": 80,
+    "__own_description": "预览面板中显示的最大行数，超过此行数的内容会被截断。",
+    "__own_value_type": "integer",
+    "__own_value_range": {"min": 20, "max": 200},
+    "__own_html_pos": "资源仓库=>预览设置=>最大预览行数",
+
+    "show_word_count": true,
+    "__own_description": "是否在预览面板中显示文章字数统计。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>预览设置=>显示字数统计",
+
+    "show_reading_time": true,
+    "__own_description": "是否在预览面板中显示预估阅读时间。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>预览设置=>显示阅读时间",
+
+    "code_syntax_highlight": true,
+    "__own_description": "是否在预览中启用代码语法高亮。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>预览设置=>代码语法高亮"
+  },
+
+  "file_list": {
+    "__own_description": "文件列表显示相关配置。",
+    "__own_html_pos": "资源仓库=>文件列表设置",
+
+    "default_sort_by": "updated_at",
+    "__own_description": "文件列表默认排序字段。",
+    "__own_value_type": "string",
+    "__own_value_enum": ["created_at", "updated_at", "name", "word_count"],
+    "__own_html_pos": "资源仓库=>文件列表设置=>默认排序",
+
+    "default_sort_order": "desc",
+    "__own_description": "文件列表默认排序方向。",
+    "__own_value_type": "string",
+    "__own_value_enum": ["asc", "desc"],
+    "__own_html_pos": "资源仓库=>文件列表设置=>排序方向",
+
+    "show_hidden_files": false,
+    "__own_description": "是否显示隐藏文件（以.开头的文件）。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>文件列表设置=>显示隐藏文件"
+  },
+
+  "tag_management": {
+    "__own_description": "标签管理相关配置。",
+    "__own_html_pos": "资源仓库=>标签管理",
+
+    "enable_auto_tagging": false,
+    "__own_description": "是否启用自动标签功能，根据文章内容自动推荐标签。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "资源仓库=>标签管理=>自动标签",
+
+    "max_suggested_tags": 5,
+    "__own_description": "自动标签功能最大推荐的标签数量。",
+    "__own_value_type": "integer",
+    "__own_value_range": {"min": 3, "max": 10},
+    "__own_html_pos": "资源仓库=>标签管理=>最大推荐数量"
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "__own_description": "系统设置页当前值型配置模板。包含通用设置、外观主题、通知管理、安全隐私、开发者选项等模块的配置项。",
+  "__own_html_pos": "系统设置=>通用设置/外观主题/通知管理/安全隐私/开发者选项",
+  "__own_version": "1.0.0",
+
+  "__system_path_placeholders": {
+    "{被配置目录}": "用户当前正在配置的目录。在创建目录级配置文件时，此占位符会被替换为实际的目录路径。",
+    "__own_value_type": "placeholder",
+    "__own_html_pos": "全局=>系统路径占位符=>被配置目录",
+
+    "{系统根路径}": "应用程序的根目录，即 res 目录的位置。",
+    "__own_value_type": "placeholder",
+    "__own_html_pos": "全局=>系统路径占位符=>系统根路径",
+
+    "{仓库根路径}": "用户存放文章，视频等文件的顶级目录。即 Obsidian 中的 valut 根目录",
+    "__own_value_type": "placeholder",
+    "__own_html_pos": "全局=>系统路径占位符=>仓库根路径"
+  },
+
+  "general": {
+    "article_marker_enabled": true,
+    "__own_description": "是否启用文章内嵌标识功能。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "系统设置=>通用设置=>文章内嵌标识=>开关",
+
+    "article_marker_name": "Hack3rxReleaseTools",
+    "__own_description": "文章内嵌标识的名称。",
+    "__own_value_type": "string",
+    "__own_html_pos": "系统设置=>通用设置=>文章内嵌标识=>标识名",
+
+    "directory_config_filename": ".hack3rxReleaseToolsFolder.config",
+    "__own_description": "目录级配置文件的名称。",
+    "__own_value_type": "string",
+    "__own_html_pos": "系统设置=>通用设置=>目录级配置文件名称",
+
+    "directory_config_file_hide": true,
+    "__own_description": "是否隐藏目录级配置文件。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "系统设置=>通用设置=>目录级配置文件隐藏",
+
+    "language": "zh-CN",
+    "__own_description": "系统界面显示语言。",
+    "__own_value_type": "string",
+    "__own_html_pos": "系统设置=>通用设置=>界面语言",
+
+    "launch_on_startup": false,
+    "__own_description": "是否在操作系统启动时自动运行本应用。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "系统设置=>通用设置=>开机自启"
+  },
+
+  "storage": {
+    "secrets_path": "{系统根路径}/res/db/privacy.db",
+    "__own_description_secrets_path": "隐私数据存储路径。",
+    "__own_value_type_secrets_path": "string",
+    "__own_html_pos_secrets_path": "系统设置=>通用设置=>隐私数据存储位置",
+
+    "system_runtime_db_path": "{仓库根路径}/.Hack3rxReleaseTools/",
+    "__own_description_system_runtime_db_path": "运行数据存储位置。",
+    "__own_value_type_system_runtime_db_path": "string",
+    "__own_html_pos_system_runtime_db_path": "系统设置=>通用设置=>运行数据存储位置",
+
+    "system_runtime_db_hide": true,
+    "__own_description_system_runtime_db_hide": "是否隐藏运行数据存储文件。",
+    "__own_value_type_system_runtime_db_hide": "boolean",
+    "__own_html_pos_system_runtime_db_hide": "None"
+  },
+
+  "editor": {
+    "auto_save_enabled": true,
+    "__own_description": "是否启用编辑器自动保存草稿功能。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "系统设置=>通用设置=>自动保存草稿=>开关",
+
+    "auto_save_interval_minutes": 5,
+    "__own_description": "自动保存的时间间隔（分钟）。",
+    "__own_value_type": "integer",
+    "__own_html_pos": "系统设置=>通用设置=>自动保存草稿=>间隔"
+  },
+
+  "appearance": {
+    "theme_mode": "dark",
+    "__own_description": "界面主题模式。",
+    "__own_value_type": "string",
+    "__own_html_pos": "系统设置=>外观主题=>主题模式",
+
+    "accent_color": "#3B82F6",
+    "__own_description": "界面强调色。",
+    "__own_value_type": "string",
+    "__own_html_pos": "系统设置=>外观主题=>强调色",
+
+    "interface_scale_percent": 100,
+    "__own_description": "界面缩放比例。",
+    "__own_value_type": "integer",
+    "__own_html_pos": "系统设置=>外观主题=>界面缩放",
+
+    "animation_enabled": true,
+    "__own_description": "是否启用界面动画效果。",
+    "__own_value_type": "boolean",
+    "__own_html_pos": "系统设置=>外观主题=>动画效果"
+  },
+
+  "notifications": {
+    "desktop": {
+      "enabled": true
+    },
+    "email": {
+      "enabled": false,
+      "address": "",
+      "scenes": ["daily_summary", "publish_failed", "quota_warning"]
+    },
+    "quiet_hours": {
+      "enabled": false,
+      "start": "22:00",
+      "end": "08:00"
+    },
+    "webhook": {
+      "enabled": false
+    }
+  },
+
+  "security": {
+    "access_password": {
+      "enabled": false
+    },
+    "auto_lock": {
+      "enabled": true,
+      "timeout_minutes": 30
+    }
+  },
+
+  "advanced": {
+    "developer_mode": {
+      "enabled": false,
+      "log_level": "INFO",
+      "driver_path": "{系统根路径}/lib/GoogleChromePortable@142.0.7444.135/GoogleChromePortable.exe",
+      "headless_enabled": false
+    },
+    "network_proxy": {
+      "enabled": false,
+      "protocol": "http",
+      "host": "",
+      "port": 0
+    },
+    "performance_monitor": {
+      "enabled": true
+    }
+  }
+}

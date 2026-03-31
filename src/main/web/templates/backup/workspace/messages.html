@@ -1,0 +1,20 @@
+{% extends "shell.html" %}
+
+{# 消息中心工作区模板 #}
+{% block workspace_title %}消息中心{% endblock %}
+{% block workspace_subtitle %}查看系统通知、插件消息与任务反馈。{% endblock %}
+{% block workspace %}
+<section id="main-content" class="workspace-content" data-page-adapter="messages">
+  <div class="loading-state" data-page-loading>
+    <div class="loading-spinner"></div>
+    <div class="loading-text">正在加载消息数据...</div>
+  </div>
+  <div class="error-state hidden" data-page-error>
+    <div class="error-icon">⚠</div>
+    <div class="error-title">消息加载失败</div>
+    <div class="error-message" data-error-message></div>
+    <button class="btn btn-primary" data-retry-btn type="button">重试</button>
+  </div>
+  <div class="page-content" data-page-content></div>
+</section>
+{% endblock %}

@@ -2,27 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
-from src.main.common.errors import PlatformError
+from src.main.common.errors import PlatformError, coerce_error
+from src.main.common.models import serialize_value
 
 
 def _serialize(value: Any) -> Any:
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if isinstance(value, Path):
-        return str(value)
-    if isinstance(value, list):
-        return [_serialize(item) for item in value]
-    if isinstance(value, tuple):
-        return [_serialize(item) for item in value]
-    if isinstance(value, dict):
-        return {str(key): _serialize(item) for key, item in value.items()}
-    if hasattr(value, "to_dict") and callable(value.to_dict):
-        return _serialize(value.to_dict())
-    return value
+    return serialize_value(value)
 
 
 def ok_result(message: str = "ok", result: Any = None, **extra: Any) -> dict[str, Any]:
@@ -73,13 +60,14 @@ def paged_result(items: list[Any], total: int, next_cursor: str | None = None, *
     )
 
 
-def from_error(error: PlatformError, *, result: Any = None, **extra: Any) -> dict[str, Any]:
+def from_error(error: PlatformError | Exception, *, result: Any = None, **extra: Any) -> dict[str, Any]:
     """Convert a platform error into the shared failure response shape."""
 
+    platform_error = coerce_error(error)
     return fail_result(
-        error.message,
-        code=error.code,
-        details=error.details,
+        platform_error.message,
+        code=platform_error.code,
+        details=platform_error.details,
         result=result,
         **extra,
     )

@@ -1,0 +1,20 @@
+{% extends "shell.html" %}
+
+{# 账号管理工作区模板 #}
+{% block workspace_title %}账号管理{% endblock %}
+{% block workspace_subtitle %}统一管理各平台账号连接状态、认证信息与使用配额。{% endblock %}
+{% block workspace %}
+<section id="main-content" class="workspace-content" data-page-adapter="accounts">
+  <div class="loading-state" data-page-loading>
+    <div class="loading-spinner"></div>
+    <div class="loading-text">正在加载账号数据...</div>
+  </div>
+  <div class="error-state hidden" data-page-error>
+    <div class="error-icon">⚠</div>
+    <div class="error-title">账号加载失败</div>
+    <div class="error-message" data-error-message></div>
+    <button class="btn btn-primary" data-retry-btn type="button">重试</button>
+  </div>
+  <div class="page-content" data-page-content></div>
+</section>
+{% endblock %}

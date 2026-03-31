@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -18,9 +18,13 @@ def serialize_value(value: Any) -> Any:
         return value.value
     if isinstance(value, Path):
         return str(value)
+    if is_dataclass(value):
+        return serialize_value(asdict(value))
     if isinstance(value, list):
         return [serialize_value(item) for item in value]
     if isinstance(value, tuple):
+        return [serialize_value(item) for item in value]
+    if isinstance(value, set):
         return [serialize_value(item) for item in value]
     if isinstance(value, dict):
         return {str(key): serialize_value(item) for key, item in value.items()}

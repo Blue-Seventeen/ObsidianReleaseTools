@@ -1,0 +1,248 @@
+{
+  "__comment": "V1 snapshot for account management page. Frozen at P4-L3.",
+  "page": {
+    "title": "账号管理",
+    "subtitle": "管理发布平台账号和配额设置",
+    "addAccountLabel": "添加账号",
+    "testConnectionLabel": "测试连接",
+    "primaryActionLabel": "添加账号",
+    "loadingText": "正在加载账号管理数据...",
+    "searchPlaceholder": "搜索账号名称、平台或标识...",
+    "selectAllLabel": "全选当前页",
+    "batchDeleteLabel": "删除选中",
+    "batchEnableLabel": "启用选中",
+    "emptyText": "当前筛选条件下没有找到账号",
+    "documentTitle": "Obsidian Publisher - 账号管理"
+  },
+  "headerSummary": {
+    "items": [
+      {
+        "statusKey": "attention",
+        "suffix": "个需关注",
+        "tone": "red",
+        "pulse": true
+      },
+      {
+        "statusKey": "online",
+        "suffix": "个在线",
+        "tone": "green",
+        "pulse": false
+      },
+      {
+        "statusKey": "total",
+        "suffix": "个总账号",
+        "tone": "gray",
+        "pulse": false
+      }
+    ]
+  },
+  "platformCatalog": {
+    "items": [
+      {
+        "id": "wechat-mp",
+        "name": "微信公众号",
+        "shortName": "微信",
+        "symbol": "微",
+        "avatarClass": "bg-accent-green/20 text-accent-green",
+        "dotClass": "bg-accent-green",
+        "tone": "green"
+      }
+    ]
+  },
+  "filters": {
+    "platformAllLabel": "全部平台",
+    "statusAllLabel": "全部状态",
+    "statusOptions": [
+      { "value": "all", "label": "全部状态" },
+      { "value": "online", "label": "在线" },
+      { "value": "offline", "label": "离线" },
+      { "value": "error", "label": "异常" }
+    ]
+  },
+  "table": {
+    "columns": [
+      { "key": "selection", "label": "", "width": "w-12" },
+      { "key": "account", "label": "账号信息", "width": "" },
+      { "key": "platform", "label": "平台", "width": "" },
+      { "key": "status", "label": "状态", "width": "" },
+      { "key": "priority", "label": "优先级", "width": "" },
+      { "key": "tags", "label": "标签", "width": "" },
+      { "key": "monthly", "label": "本月发布", "width": "" },
+      { "key": "quota", "label": "配额", "width": "" },
+      { "key": "lastSync", "label": "上次同步", "width": "" },
+      { "key": "actions", "label": "操作", "width": "w-40" }
+    ],
+    "accounts": [
+      {
+        "id": "acct-001",
+        "name": "示例账号",
+        "handle": "@example",
+        "avatarClass": "bg-accent-purple text-white",
+        "avatarText": "示",
+        "platformId": "wechat-mp",
+        "statusCode": "online",
+        "statusLabel": "在线",
+        "statusTone": "green",
+        "statusPulse": true,
+        "priorityCode": "high",
+        "priorityLabel": "高",
+        "priorityClass": "text-accent-red bg-accent-red/10",
+        "tags": [
+          { "label": "主号", "className": "bg-accent-purple/20 text-accent-purple" },
+          { "label": "验证通过", "className": "bg-accent-green/20 text-accent-green" }
+        ],
+        "monthlyPublished": {
+          "text": "45",
+          "percent": 75,
+          "barClass": "bg-accent-purple"
+        },
+        "quota": {
+          "typeLabel": "包月",
+          "typeTone": "purple",
+          "valueText": "120/150",
+          "percent": 80,
+          "barClass": "bg-accent-cyan"
+        },
+        "lastSyncText": "10分钟前",
+        "lastSyncClass": "text-accent-cyan",
+        "secondaryAction": {
+          "type": "sync",
+          "label": "同步",
+          "icon": "sync",
+          "toneClass": "text-accent-cyan"
+        },
+        "menuActions": [
+          { "type": "detail", "label": "查看详情" },
+          { "type": "test", "label": "测试连接" },
+          { "type": "delete", "label": "删除账号", "tone": "danger" }
+        ],
+        "drawer": {
+          "statusTone": "green",
+          "statusText": "运行正常",
+          "stats": [
+            { "label": "累计发布", "value": "1,234", "hint": "篇文章" },
+            { "label": "成功率", "value": "98.5%", "hint": "最近30天" }
+          ]
+        }
+      }
+    ]
+  },
+  "pagination": {
+    "prevLabel": "上一页",
+    "nextLabel": "下一页"
+  },
+  "addModal": {
+    "title": "添加新账号",
+    "subtitle": "配置平台账号信息和发布设置",
+    "platformSearchPlaceholder": "搜索平台名称...",
+    "accountNameLabel": "账号名称",
+    "accountNamePlaceholder": "例如：我的公众号",
+    "accountHandleLabel": "账号标识",
+    "accountHandlePlaceholder": "例如：gh_123456789",
+    "authorNameLabel": "作者名称",
+    "authorNamePlaceholder": "例如：张三",
+    "tagsLabel": "标签",
+    "tagInputPlaceholder": "输入标签后按回车添加",
+    "selectedAccountsLabel": "已选择",
+    "tabs": [
+      { "id": "quota", "label": "配额设置" },
+      { "id": "login", "label": "登录方式" },
+      { "id": "advanced", "label": "高级设置" }
+    ],
+    "quotaTab": {
+      "groupLabel": "配额分组",
+      "groupOptions": [
+        { "value": "default", "label": "默认分组", "noticeText": "默认分组无限制", "noticeTone": "muted" }
+      ],
+      "limitLabel": "发布限制",
+      "limitHelperText": "设置为 0 表示不限制",
+      "limitFields": [
+        { "id": "daily", "label": "每日", "defaultValue": 10 },
+        { "id": "weekly", "label": "每周", "defaultValue": 50 },
+        { "id": "monthly", "label": "每月", "defaultValue": 150 }
+      ],
+      "priorityLabel": "优先级",
+      "priorityOptions": [
+        { "value": "high", "label": "高" },
+        { "value": "normal", "label": "中" },
+        { "value": "low", "label": "低" }
+      ],
+      "expiryToggleLabel": "到期设置",
+      "expiryHelperText": "到期后账号将自动停用",
+      "expiryOptions": [
+        { "value": 7, "label": "7天" },
+        { "value": 30, "label": "30天" },
+        { "value": 90, "label": "90天" },
+        { "value": "custom", "label": "自定义" }
+      ],
+      "templateLabel": "配额模板",
+      "templatePreviewLabel": "预览",
+      "templateOptions": [
+        { "value": "default", "label": "默认模板" }
+      ]
+    },
+    "loginTab": {
+      "description": "选择至少一种登录方式进行配置",
+      "testButtonLabel": "测试连接",
+      "methods": [
+        {
+          "id": "password",
+          "label": "密码登录",
+          "description": "使用账号密码进行登录",
+          "enabledByDefault": true,
+          "fields": [
+            { "id": "passwordAccount", "label": "账号", "type": "text", "placeholder": "请输入账号" },
+            { "id": "passwordSecret", "label": "密码", "type": "password", "placeholder": "请输入密码" }
+          ]
+        },
+        {
+          "id": "apiKey",
+          "label": "API密钥",
+          "description": "使用API密钥进行认证",
+          "enabledByDefault": false,
+          "badgeLabel": "推荐",
+          "fields": [
+            { "id": "apiKey", "label": "API Key", "type": "text", "placeholder": "请输入API Key" },
+            { "id": "apiSecret", "label": "API Secret", "type": "password", "placeholder": "请输入API Secret" }
+          ]
+        }
+      ]
+    },
+    "advancedTab": {
+      "jsonLabel": "高级配置 (JSON)",
+      "jsonDescription": "可以直接编辑JSON格式的配置，适用于复杂配置需求",
+      "jsonPlaceholder": "{\n  \"custom_field\": \"value\"\n}",
+      "helperLinks": ["查看文档", "格式化JSON", "验证JSON"]
+    },
+    "footer": {
+      "enableAfterCreateLabel": "添加后立即启用",
+      "cancelLabel": "取消",
+      "submitLabel": "添加账号"
+    },
+    "defaultTags": ["新账号"]
+  },
+  "securityNotice": {
+    "title": "账号安全提示",
+    "items": [
+      "定期更换密码和授权令牌",
+      "避免在公共网络环境下操作",
+      "发现异常登录请立即冻结账号"
+    ],
+    "actionLabel": "安全检查"
+  },
+  "reauthModal": {
+    "title": "重新授权",
+    "description": "该账号的授权已过期，需要重新进行平台授权",
+    "cancelLabel": "稍后提醒",
+    "confirmLabel": "立即授权"
+  },
+  "messages": {
+    "createSuccess": "账号添加成功",
+    "testSuccess": "连接测试成功",
+    "deleteConfirm": "确定要删除此账号吗？此操作不可恢复。"
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

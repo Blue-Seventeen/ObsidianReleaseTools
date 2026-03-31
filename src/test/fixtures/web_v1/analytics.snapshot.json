@@ -1,0 +1,227 @@
+{
+  "__comment": "V1 snapshot for data analysis page. Frozen at P4-L3.",
+  "page": {
+    "title": "数据分析",
+    "subtitle": "查看发布效果和平台表现趋势",
+    "updatedAt": "2024-01-15 14:30:00"
+  },
+  "config": {
+    "defaultPeriod": "day",
+    "defaultMetric": "read",
+    "periods": {
+      "day": { "label": "今日" },
+      "week": { "label": "本周" },
+      "month": { "label": "本月" },
+      "quarter": { "label": "本季度" },
+      "year": { "label": "本年度" }
+    },
+    "metrics": {
+      "read": { "label": "阅读量" },
+      "like": { "label": "点赞数" },
+      "share": { "label": "分享数" },
+      "comment": { "label": "评论数" },
+      "collect": { "label": "收藏数" },
+      "revenue": { "label": "收益" },
+      "publish": { "label": "发布数" }
+    },
+    "rankingMetrics": {
+      "read": { "label": "阅读量" },
+      "like": { "label": "点赞数" },
+      "share": { "label": "分享数" }
+    },
+    "platforms": {
+      "wechat": {
+        "name": "微信公众号",
+        "badgeText": "微",
+        "accent": "green"
+      },
+      "zhihu": {
+        "name": "知乎专栏",
+        "badgeText": "知",
+        "accent": "blue"
+      },
+      "csdn": {
+        "name": "CSDN",
+        "badgeText": "C",
+        "accent": "red"
+      },
+      "juejin": {
+        "name": "掘金",
+        "badgeText": "掘",
+        "accent": "blueLight"
+      },
+      "xhs": {
+        "name": "小红书",
+        "badgeText": "红",
+        "accent": "pink"
+      }
+    }
+  },
+  "dashboard": {
+    "periods": {
+      "day": {
+        "summaryCards": [
+          {
+            "id": "total_read",
+            "label": "总阅读量",
+            "value": "12,458",
+            "trend": {
+              "direction": "up",
+              "value": "+15.3%"
+            },
+            "detail": "较昨日增长 1,658 次阅读"
+          },
+          {
+            "id": "total_like",
+            "label": "总点赞数",
+            "value": "856",
+            "trend": {
+              "direction": "up",
+              "value": "+8.2%"
+            },
+            "detail": "较昨日增长 65 个点赞"
+          },
+          {
+            "id": "total_share",
+            "label": "总分享数",
+            "value": "342",
+            "trend": {
+              "direction": "neutral",
+              "value": "0%"
+            },
+            "detail": "与昨日持平"
+          },
+          {
+            "id": "avg_engagement",
+            "label": "平均互动率",
+            "value": "6.8%",
+            "trend": {
+              "direction": "down",
+              "value": "-2.1%"
+            },
+            "detail": "较昨日下降 0.15 个百分点"
+          }
+        ],
+        "trend": {
+          "subtitle": "阅读量趋势 · 今日",
+          "labels": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "24:00"],
+          "series": {
+            "read": {
+              "wechat": [120, 85, 450, 890, 1234, 1567, 980],
+              "zhihu": [89, 45, 234, 567, 890, 1234, 678],
+              "csdn": [234, 123, 456, 789, 1023, 1456, 890],
+              "juejin": [67, 34, 189, 345, 567, 890, 456],
+              "xhs": [45, 23, 123, 234, 456, 678, 345]
+            },
+            "like": {
+              "wechat": [12, 8, 45, 89, 123, 156, 98],
+              "zhihu": [8, 4, 23, 56, 89, 123, 67]
+            }
+          }
+        },
+        "platformPerformance": [
+          {
+            "platform": "wechat",
+            "publishCount": "8",
+            "readCount": "5,324",
+            "engagementRate": "8.5%",
+            "fanGrowth": "+126",
+            "trend": {
+              "direction": "up",
+              "value": "+12.3%"
+            }
+          },
+          {
+            "platform": "zhihu",
+            "publishCount": "5",
+            "readCount": "3,798",
+            "engagementRate": "7.2%",
+            "fanGrowth": "+89",
+            "trend": {
+              "direction": "up",
+              "value": "+8.7%"
+            }
+          }
+        ]
+      }
+    },
+    "heatmap": {
+      "subtitle": "发布热力图 · 2024年",
+      "months": ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+      "rows": [
+        {
+          "label": "微信公众号",
+          "values": [12, 15, 18, 14, 20, 23, 19, 16, 21, 18, 22, 17, 14, 19, 23, 21, 18, 16, 20, 22, 19, 17, 15, 20, 18, 22, 16, 19, 21, 17, 23, 20, 18, 15, 19, 22, 16, 21, 18, 20, 17, 19, 23, 15, 18, 21, 16]
+        },
+        {
+          "label": "知乎专栏",
+          "values": [8, 12, 10, 14, 11, 16, 13, 9, 15, 12, 14, 10, 11, 13, 16, 14, 12, 9, 11, 15, 13, 10, 8, 12, 11, 15, 9, 13, 14, 10, 16, 12, 11, 8, 13, 15, 9, 14, 12, 11, 10, 13, 16, 8, 11, 14, 9]
+        }
+      ]
+    },
+    "topContent": {
+      "defaultMetric": "read",
+      "itemsByMetric": {
+        "read": [
+          {
+            "title": "Python 入门完整指南：从零基础到实战应用",
+            "primaryStat": {
+              "icon": "eye",
+              "value": "3,456"
+            },
+            "secondaryStat": {
+              "icon": "heart",
+              "value": "234"
+            },
+            "progress": 100
+          },
+          {
+            "title": "Vue3 Composition API 详解与最佳实践",
+            "primaryStat": {
+              "icon": "eye",
+              "value": "2,789"
+            },
+            "secondaryStat": {
+              "icon": "heart",
+              "value": "189"
+            },
+            "progress": 81
+          }
+        ]
+      }
+    },
+    "tags": {
+      "cloud": [
+        { "label": "Python" },
+        { "label": "JavaScript" },
+        { "label": "Vue" },
+        { "label": "React" },
+        { "label": "前端开发" },
+        { "label": "后端开发" },
+        { "label": "算法" },
+        { "label": "数据库" }
+      ],
+      "performance": [
+        {
+          "label": "Python",
+          "valueLabel": "12.5K",
+          "percentage": 85
+        },
+        {
+          "label": "JavaScript",
+          "valueLabel": "9.8K",
+          "percentage": 72
+        },
+        {
+          "label": "Vue",
+          "valueLabel": "7.2K",
+          "percentage": 58
+        }
+      ]
+    }
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "file_list": {
+    "default_sort_by": "updated_at",
+    "default_sort_order": "desc",
+    "show_hidden_files": false
+  },
+  "folder_categories": {
+    "options": [
+      {
+        "code": "frontend",
+        "label": "前端开发"
+      },
+      {
+        "code": "backend",
+        "label": "后端架构"
+      },
+      {
+        "code": "automation",
+        "label": "自动化工作流"
+      },
+      {
+        "code": "notes",
+        "label": "学习笔记"
+      },
+      {
+        "code": "life",
+        "label": "生活随笔"
+      }
+    ]
+  },
+  "preview": {
+    "code_syntax_highlight": true,
+    "max_preview_lines": 80,
+    "open_on_eye_click": true,
+    "show_reading_time": true,
+    "show_word_count": true
+  },
+  "repository": {
+    "asset_directory": "G:\\ObsidianReleaseTools\\ObsidinaTestFolder",
+    "auto_sync_enabled": false,
+    "default_open_directory": "G:\\ObsidianReleaseTools\\ObsidinaTestFolder",
+    "passive_sync_interval_seconds": 15,
+    "repository_directory": "G:\\ObsidianReleaseTools\\ObsidinaTestFolder"
+  },
+  "schema_version": 1,
+  "tag_management": {
+    "enable_auto_tagging": false,
+    "max_suggested_tags": 5
+  },
+  "virtual_folders": {
+    "items": [
+      {
+        "badge": "平台",
+        "count": 0,
+        "icon": "draft",
+        "key": "drafts",
+        "name": "草稿箱",
+        "query_rule": "status in ('draft', 'unpublished')"
+      },
+      {
+        "count": 0,
+        "icon": "check",
+        "key": "published",
+        "name": "已发布",
+        "query_rule": "status = 'published'"
+      },
+      {
+        "count": 0,
+        "icon": "trash",
+        "key": "deleted",
+        "name": "已删除",
+        "query_rule": "status = 'deleted'"
+      }
+    ]
+  }
+}

@@ -1,0 +1,145 @@
+<!-- 左侧导航栏 -->
+{% set current_page = page_key|default('overview') %}
+<aside id="sidebar"
+    class="fixed left-0 top-0 h-full bg-dark-800 border-r border-dark-600 flex flex-col pt-6 pb-0 z-50 transition-all duration-300 w-64">
+    <!-- Logo 区域 -->
+    <div class="px-4 mb-8">
+        <div id="toggleSidebar"
+            class="flex items-center gap-3 overflow-hidden cursor-pointer hover:opacity-80 transition-opacity">
+            <div
+                class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-accent-purple/20 flex-shrink-0">
+                Op
+            </div>
+            <span
+                class="sidebar-text text-white font-semibold whitespace-nowrap transition-opacity duration-300">Obsidian
+                Publisher</span>
+        </div>
+    </div>
+
+    <!-- 主导航 -->
+    <nav class="flex-1 flex flex-col gap-1 px-3 overflow-y-scroll min-h-0 nav-scroll">
+        <a
+            href="{{ url_for('overview') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'overview' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">全局概览</span>
+        </a>
+
+        <a
+            href="{{ url_for('analytics') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'analytics' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">数据分析</span>
+        </a>
+
+        <a
+            href="{{ url_for('quotas') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'quotas' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">配额管理</span>
+        </a>
+
+        <a
+            href="{{ url_for('accounts') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'accounts' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">账号管理</span>
+        </a>
+
+        <a
+            href="{{ url_for('resources') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'resources' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">资源仓库</span>
+        </a>
+
+        <a
+            href="{{ url_for('tasks') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'tasks' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">任务队列</span>
+        </a>
+
+        <a
+            href="{{ url_for('plugins') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'plugins' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">插件管理</span>
+        </a>
+
+        <a
+            href="{{ url_for('settings') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group {% if current_page == 'settings' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                </path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">系统设置</span>
+        </a>
+
+        <!-- 底部工具栏 -->
+    </nav>
+
+    <!-- 底部工具栏 - 移出 nav，使用 mt-auto 推到底部 -->
+    <div class="mt-auto px-3 pb-0">
+        <!-- 分隔线 -->
+        <div class="mb-2 border-t border-dark-600 sidebar-divider"></div>
+
+        <!-- 底部工具 -->
+        <button
+            class="nav-item w-full rounded-xl hover:bg-dark-700 text-gray-400 hover:text-gray-200 flex items-center gap-3 px-3 py-3 transition-all group">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">主题切换</span>
+        </button>
+        <a
+            href="{{ url_for('messages') }}"
+            class="nav-item w-full rounded-xl flex items-center gap-3 px-3 py-3 transition-all group relative {% if current_page == 'messages' %}bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30{% else %}hover:bg-dark-700 text-gray-400 hover:text-gray-200{% endif %}">
+            <span
+                class="absolute left-2 top-2 w-2 h-2 bg-accent-pink rounded-full status-dot animate-pulse sidebar-badge hidden"
+                data-sidebar-message-dot></span>
+            <svg class="w-5 h-5 flex-shrink-0 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+                </path>
+            </svg>
+            <span class="sidebar-text whitespace-nowrap transition-opacity duration-300">消息提示</span>
+            <span
+                class="sidebar-text sidebar-badge ml-auto bg-accent-pink text-white text-xs px-2 py-0.5 rounded-full hidden"
+                data-sidebar-message-count></span>
+        </a>
+    </div>
+</aside>

@@ -1,5 +1,55 @@
 # plugin-mp.weixin.qq.com
 
+## 0x00: 当前接入结论与目录说明
+
+当前这个插件目录已经满足宿主平台的最小接入要求，因为它具备：
+
+- `manifest.json`
+- `README.md`
+- `src/plugin.py`
+
+并且 `manifest.json` 中的 `entry` 已经指向：
+
+- `src/plugin.py`
+
+这意味着：
+
+- 宿主平台加载本插件时，唯一认可的入口是 `src/plugin.py`
+- 根目录 `app.py` 只作为“插件独立调试入口”保留
+- 宿主平台不会通过根目录 `app.py` 加载本插件
+
+### 0x0001: 当前目录结构说明
+
+当前插件目录中，下面这些属于“正式插件结构”：
+
+- `manifest.json`
+- `README.md`
+- `requirements.txt`
+- `src/`
+- `config/`
+- `res/`
+- `doc/`
+- `test/`
+- `lib/`
+- `app.py`
+
+下面这些只属于“开发辅助目录”，不应被视为正式插件结构的一部分：
+
+- `.vscode/`
+- `.pytest_cache/`
+- `__pycache__/`
+
+### 0x0002: 宿主平台与插件的对接边界
+
+宿主平台只应通过标准插件接口与本插件交互，不应直接依赖插件内部某个模块实现。
+
+推荐先阅读：
+
+- [README.md](G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/README.md)
+- [doc/platform_implementation/contracts.md](G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/doc/platform_implementation/contracts.md)
+- [doc/项目开发流程/阶段 P0 — 平台侧与插件侧交互规则.md](G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/doc/项目开发流程/阶段%20P0%20—%20平台侧与插件侧交互规则.md)
+- [doc/项目开发流程/阶段 P0 — 插件目录与平台对接规范.md](G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/doc/项目开发流程/阶段%20P0%20—%20插件目录与平台对接规范.md)
+
 ## 0x01: 插件简介
 
 面向 `mp.weixin.qq.com` 的微信公众号平台管理插件，通过自动化技术，对接微信公众号 OpenAPI，实现完整甚至增强的微信公众号平台功能。

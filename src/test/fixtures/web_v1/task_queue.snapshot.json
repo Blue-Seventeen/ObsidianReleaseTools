@@ -1,0 +1,117 @@
+{
+  "__comment": "V1 snapshot for task queue page. Frozen at P4-L3.",
+  "page": {
+    "title": "任务队列",
+    "subtitle": "实时监控和管理发布任务队列",
+    "documentTitle": "Obsidian Publisher - 任务队列",
+    "loadingText": "正在加载任务队列数据...",
+    "emptyText": "当前筛选条件下没有任务"
+  },
+  "queueOverview": {
+    "status": {
+      "isPaused": false,
+      "text": "队列运行中",
+      "accent": "cyan",
+      "parallelLabel": "并发",
+      "activeWorkers": 2,
+      "maxWorkers": 4
+    },
+    "summaryCards": [
+    {
+      "id": "running",
+      "label": "运行中",
+      "value": "2",
+      "badge": "实时",
+      "icon": "clock",
+      "accent": "cyan",
+      "pulse": true,
+      "helperText": "正在执行的任务",
+      "helperBadges": [
+        { "label": "2", "accent": "purple" },
+        { "label": "高", "accent": "red" }
+      ]
+    },
+    {
+      "id": "pending",
+      "label": "等待中",
+      "value": "5",
+      "badge": "正常",
+      "icon": "queue",
+      "accent": "yellow",
+      "pulse": false,
+      "helperText": "排队等待的任务"
+    }
+    ]
+  },
+  "tasks": {
+    "running": [
+      {
+        "id": "task-001",
+        "title": "发布「Python入门指南」到知乎专栏",
+        "taskType": { "value": "publish", "label": "发布任务" },
+        "platform": {
+          "id": "zhihu",
+          "name": "知乎专栏",
+          "accent": "blue"
+        },
+        "priority": "high",
+        "priorityLabel": "高优先级",
+        "progress": 75,
+        "elapsed": "00:02:30",
+        "currentStep": "正在上传封面图...",
+        "statusAccent": "cyan"
+      }
+    ],
+    "pending": [
+      {
+        "id": "task-002",
+        "title": "同步「生活随笔」到微信公众号",
+        "taskType": { "value": "sync", "label": "同步任务" },
+        "platform": {
+          "id": "wechat",
+          "name": "微信公众号",
+          "accent": "green"
+        },
+        "priority": "normal",
+        "priorityLabel": "普通优先级",
+        "queuePosition": 1,
+        "estimatedTime": "~5分钟"
+      }
+    ]
+  },
+  "platformLoads": [
+    {
+      "name": "微信公众号",
+      "accent": "green",
+      "usagePercent": 45,
+      "statusText": "45%"
+    }
+  ],
+  "recentCompleted": [
+    {
+      "id": "task-completed-001",
+      "title": "发布「技术文章」到 CSDN",
+      "result": "success",
+      "resultText": "发布成功",
+      "platform": {
+        "id": "csdn",
+        "name": "CSDN",
+        "accent": "red"
+      },
+      "timeText": "2分钟前",
+      "relativeTime": "刚刚"
+    }
+  ],
+  "filters": {
+    "defaultValue": "all",
+    "items": [
+      { "value": "all", "label": "全部任务" },
+      { "value": "publish", "label": "发布任务" },
+      { "value": "sync", "label": "同步任务" }
+    ]
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

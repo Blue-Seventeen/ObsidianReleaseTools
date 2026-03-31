@@ -82,19 +82,56 @@ def register_article_routes(app: Flask) -> None:
                             }
                         ],
                         "fileIds": ["file-001", "file-002"]
+                    },
+                    {
+                        "path": "__drafts__",
+                        "name": "草稿箱",
+                        "settingsKey": "__drafts__",
+                        "childFolders": [],
+                        "fileIds": []
+                    },
+                    {
+                        "path": "__published__",
+                        "name": "已发布",
+                        "settingsKey": "__published__",
+                        "childFolders": [],
+                        "fileIds": ["file-001"]
+                    },
+                    {
+                        "path": "__deleted__",
+                        "name": "已删除",
+                        "settingsKey": "__deleted__",
+                        "childFolders": [],
+                        "fileIds": []
                     }
                 ]
             },
             "pinnedFolders": {
                 "items": [
                     {
-                        "path": "技术文章",
-                        "name": "技术文章",
-                        "count": 12,
+                        "path": "__drafts__",
+                        "name": "草稿箱",
+                        "count": 8,
                         "tone": "accent",
-                        "icon": "folder",
-                        "badge": "常用",
-                        "settingsKey": "技术文章"
+                        "icon": "draft",
+                        "badge": "平台",
+                        "settingsKey": "__drafts__"
+                    },
+                    {
+                        "path": "__published__",
+                        "name": "已发布",
+                        "count": 312,
+                        "tone": "success",
+                        "icon": "published",
+                        "settingsKey": "__published__"
+                    },
+                    {
+                        "path": "__deleted__",
+                        "name": "已删除",
+                        "count": 5,
+                        "tone": "red",
+                        "icon": "trash",
+                        "settingsKey": "__deleted__"
                     }
                 ]
             },
@@ -201,6 +238,27 @@ def register_article_routes(app: Flask) -> None:
             "foldersPanel": {
                 "settings": {
                     "__root__": {
+                        "cover": "",
+                        "prefix": "",
+                        "suffix": "",
+                        "categoryIds": [],
+                        "applyToSubfolders": False
+                    },
+                    "__drafts__": {
+                        "cover": "",
+                        "prefix": "",
+                        "suffix": "",
+                        "categoryIds": [],
+                        "applyToSubfolders": False
+                    },
+                    "__published__": {
+                        "cover": "",
+                        "prefix": "",
+                        "suffix": "",
+                        "categoryIds": [],
+                        "applyToSubfolders": False
+                    },
+                    "__deleted__": {
                         "cover": "",
                         "prefix": "",
                         "suffix": "",
@@ -415,3 +473,40 @@ def register_article_routes(app: Flask) -> None:
             "article": article,
             "message": "Metadata written successfully",
         })
+
+    # ========== Resource Repository Configuration ==========
+
+    @app.get("/api/resource-repository/config")
+    def get_resource_repository_config():
+        """Get resource repository configuration."""
+        services = get_services()
+        try:
+            config = services.config.get_resource_repository_config()
+            return api_success(config)
+        except Exception as exc:
+            return api_error(str(exc), status_code=500, code="config_read_failed")
+
+    @app.post("/api/resource-repository/config")
+    def update_resource_repository_config():
+        """Update resource repository configuration.
+
+        Request Body:
+            repository: Repository configuration section
+                - default_open_directory: Default directory to open
+                - last_open_directory: Last opened directory path
+                - asset_directory: Asset resources directory path
+
+        Returns:
+            Updated configuration
+        """
+        services = get_services()
+        payload = get_json_payload()
+
+        try:
+            updated = services.config.update_resource_repository_config(payload)
+            return api_success({
+                "config": updated,
+                "message": "配置已保存"
+            })
+        except Exception as exc:
+            return api_error(str(exc), status_code=400, code="config_update_failed")

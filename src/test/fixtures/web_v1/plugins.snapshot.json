@@ -1,0 +1,151 @@
+{
+  "__comment": "V1 snapshot for plugin management page. Frozen at P4-L3.",
+  "page": {
+    "title": "插件管理",
+    "subtitle": "安装、配置和管理发布插件",
+    "installLocalLabel": "安装本地插件",
+    "checkUpdateLabel": "检查更新",
+    "emptyText": "未找到匹配的插件",
+    "loadMoreLabel": "加载更多"
+  },
+  "summary": {
+    "runningCount": 5,
+    "pendingUpdateCount": 2,
+    "issueCount": 0
+  },
+  "installedSection": {
+    "title": "已安装插件",
+    "issueLabelTemplate": "{count} 个问题",
+    "cards": [
+      {
+        "id": "plugin-wechat-mp",
+        "configRef": "plugin-wechat-mp",
+        "name": "微信公众号",
+        "summary": "发布文章到微信公众号平台",
+        "icon": "wechat",
+        "iconTone": "green",
+        "statusLabel": "运行中",
+        "statusTone": "green",
+        "statusDotTone": "green",
+        "statusPulse": true,
+        "toggleActive": true,
+        "topMetaLabel": "v2.1.0",
+        "topMetaTone": "purple"
+      }
+    ]
+  },
+  "marketplaceSection": {
+    "title": "插件市场",
+    "searchPlaceholder": "搜索插件名称、标签...",
+    "sortOptions": [
+      { "value": "comprehensive", "label": "综合排序" },
+      { "value": "updated", "label": "最近更新" },
+      { "value": "downloads", "label": "下载量" },
+      { "value": "rating", "label": "评分" }
+    ],
+    "categories": [
+      { "value": "all", "label": "全部" },
+      { "value": "publisher", "label": "发布平台" },
+      { "value": "utility", "label": "实用工具" }
+    ],
+    "initialVisibleCount": 6,
+    "cards": [
+      {
+        "id": "plugin-zhihu-column",
+        "name": "知乎专栏",
+        "description": "发布文章到知乎专栏平台，支持 Markdown 格式",
+        "icon": "zhihu",
+        "iconTone": "blue",
+        "badges": [
+          { "label": "推荐", "tone": "purple", "style": "outlined" }
+        ],
+        "installed": false,
+        "stats": {
+          "downloadsText": "2.5K",
+          "ratingText": "4.8",
+          "versionText": "v1.3.0"
+        },
+        "category": "publisher",
+        "updatedAt": "2024-01-15T10:30:00Z",
+        "stats": {
+          "rating": 4.8,
+          "downloads": 2500
+        }
+      }
+    ]
+  },
+  "pluginConfigs": {
+    "plugin-wechat-mp": {
+      "title": "微信公众号插件",
+      "version": "v2.1.0",
+      "icon": "wechat",
+      "iconTone": "green",
+      "fields": [
+        {
+          "label": "AppID",
+          "value": "wx-app-id-123",
+          "type": "text",
+          "readonly": true,
+          "hint": "从微信公众平台获取"
+        },
+        {
+          "label": "AppSecret",
+          "value": "",
+          "type": "password",
+          "readonly": false,
+          "hint": "请妥善保管，不要泄露"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "autoFormat",
+          "label": "自动格式化",
+          "description": "发布时自动格式化 Markdown 内容",
+          "active": true
+        }
+      ],
+      "advancedConfig": {
+        "apiEndpoint": "https://api.weixin.qq.com/custom",
+        "timeout": 30
+      },
+      "saveActionLabel": "保存配置",
+      "dangerActionLabel": "卸载插件"
+    }
+  },
+  "uploadModal": {
+    "title": "上传本地插件",
+    "dropzoneTitle": "拖拽插件文件到此处",
+    "dropzoneHint": "支持 .zip 格式",
+    "accept": ".zip",
+    "maxSizeMb": 10,
+    "gitInstallLabel": "或从 Git 仓库安装",
+    "gitPlaceholder": "https://github.com/user/repo",
+    "cloneLabel": "克隆",
+    "cancelLabel": "取消"
+  },
+  "developerCallout": {
+    "title": "开发你的插件",
+    "description": "创建自定义插件扩展发布功能",
+    "docLabel": "查看文档",
+    "createLabel": "创建插件"
+  },
+  "messages": {
+    "loadFailed": "插件管理数据加载失败，请稍后重试。",
+    "refreshDone": "插件列表已刷新",
+    "toggleOn": "插件已启用",
+    "toggleOff": "插件已停用",
+    "installDone": "插件安装成功",
+    "uninstallConfirmTemplate": "确定要卸载「{name}」插件吗？",
+    "uninstallDoneTemplate": "插件「{name}」已卸载",
+    "saveConfigDone": "配置已保存",
+    "cloneStarted": "开始从 Git 仓库克隆插件...",
+    "documentationHint": "插件开发文档即将上线",
+    "createHint": "插件创建向导即将开放",
+    "uploadSelected": "已选择文件："
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0",
+    "apiEndpoint": "/api/mock/plugins/page-data"
+  }
+}

@@ -222,3 +222,11 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Electron / Node.js
+node_modules/
+dist/
+*.log
+.npm
+.electron-vue/
+out/

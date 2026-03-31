@@ -1,0 +1,383 @@
+{
+  "__comment": "V1 snapshot for quota management page. Frozen at P4-L3.",
+  "page": {
+    "title": "配额管理",
+    "subtitle": "管理发布配额、订阅和预警策略",
+    "primaryActionLabel": "创建分组",
+    "emptyText": "当前筛选条件下没有配额分组",
+    "exportLabel": "导出报表",
+    "searchPlaceholder": "搜索分组名称或描述"
+  },
+  "overviewCards": [
+    {
+      "id": "group_total",
+      "label": "分组总数",
+      "value": "6",
+      "icon": "folder",
+      "tone": "purple",
+      "sideValue": "12",
+      "sideLabel": "关联账号",
+      "details": [
+        {
+          "label": "时长卡",
+          "value": "4 组",
+          "tone": "cyan"
+        },
+        {
+          "label": "余额卡",
+          "value": "2 组",
+          "tone": "green"
+        }
+      ]
+    },
+    {
+      "id": "quota_remaining",
+      "label": "剩余额度",
+      "value": "856",
+      "icon": "clock",
+      "tone": "cyan",
+      "suffix": "篇"
+    },
+    {
+      "id": "expiring_soon",
+      "label": "即将过期",
+      "value": "2",
+      "icon": "warning",
+      "tone": "yellow",
+      "suffix": "个分组"
+    },
+    {
+      "id": "monthly_usage",
+      "label": "本月使用",
+      "value": "1244",
+      "icon": "trend",
+      "tone": "green",
+      "suffix": "篇"
+    }
+  ],
+  "headerSummary": {
+    "items": [
+      {
+        "tone": "cyan",
+        "label": "4 个时长卡分组",
+        "pulse": true
+      },
+      {
+        "tone": "green",
+        "label": "2 个余额卡分组",
+        "pulse": true
+      },
+      {
+        "tone": "yellow",
+        "label": "2 个预警",
+        "pulse": true
+      }
+    ]
+  },
+  "filters": {
+    "typeOptions": [
+      { "value": "all", "label": "全部类型" },
+      { "value": "time", "label": "时长卡" },
+      { "value": "balance", "label": "余额卡" }
+    ],
+    "statusOptions": [
+      { "value": "all", "label": "全部状态" },
+      { "value": "active", "label": "生效中" },
+      { "value": "expiring", "label": "即将过期" },
+      { "value": "expired", "label": "已过期" },
+      { "value": "suspended", "label": "已停用" }
+    ]
+  },
+  "quotaGroups": [
+    {
+      "id": "quota-001",
+      "name": "公众号日常发布组",
+      "description": "用于微信公众号日常文章发布的配额分组",
+      "quotaType": "time",
+      "quotaTypeLabel": "时长卡",
+      "status": "active",
+      "statusLabel": "生效中",
+      "statusTone": "green",
+      "totalLimit": "500",
+      "remainingValue": "328",
+      "remainingHint": "328/500 篇",
+      "remainingPercent": 65.6,
+      "expiryDate": "2024-02-15",
+      "expiryLabel": "31天后过期",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "name": "技术分享号",
+          "platform": "微信公众号",
+          "avatar": "技",
+          "tone": "green"
+        }
+      ],
+      "extraAccountCount": 2,
+      "totalAccounts": 3,
+      "warningLevel": "normal",
+      "warningLevelTone": "green"
+    },
+    {
+      "id": "quota-002",
+      "name": "知乎专栏专用配额",
+      "description": "知乎专栏高质量内容发布配额",
+      "quotaType": "balance",
+      "quotaTypeLabel": "余额卡",
+      "status": "expiring",
+      "statusLabel": "即将过期",
+      "statusTone": "yellow",
+      "totalLimit": "100",
+      "remainingValue": "15",
+      "remainingHint": "15/100 篇",
+      "remainingPercent": 15,
+      "expiryDate": "2024-01-20",
+      "expiryLabel": "5天后过期",
+      "accounts": [],
+      "extraAccountCount": 0,
+      "totalAccounts": 1,
+      "warningLevel": "warning",
+      "warningLevelTone": "yellow"
+    }
+  ],
+  "pagination": {
+    "prevLabel": "上一页",
+    "nextLabel": "下一页"
+  },
+  "subscriptions": {
+    "title": "可用订阅",
+    "subtitle": "选择订阅套餐以创建新的配额分组",
+    "items": [
+      {
+        "id": "sub-001",
+        "name": "月度基础版",
+        "type": "time",
+        "typeLabel": "时长卡",
+        "description": "适合个人用户的基础套餐",
+        "tone": "cyan",
+        "price": "¥29/月",
+        "features": [
+          "每月500篇发布额度",
+          "关联3个账号",
+          "7天有效期"
+        ]
+      },
+      {
+        "id": "sub-002",
+        "name": "季度专业版",
+        "type": "time",
+        "typeLabel": "时长卡",
+        "description": "适合专业创作者的高级套餐",
+        "tone": "purple",
+        "price": "¥79/季",
+        "features": [
+          "每月2000篇发布额度",
+          "关联10个账号",
+          "90天有效期"
+        ]
+      }
+    ]
+  },
+  "strategyConfig": {
+    "allocation": {
+      "title": "智能分配策略",
+      "iconTone": "purple",
+      "enabled": true,
+      "items": [
+        {
+          "title": "自动分配额度",
+          "description": "根据账号使用情况自动调整配额分配",
+          "enabled": true
+        },
+        {
+          "title": "平台优先级分配",
+          "description": "优先为高价值平台分配更多额度",
+          "enabled": true,
+          "mappings": [
+            {
+              "label": "微信公众号",
+              "value": "40%",
+              "percent": 40,
+              "tone": "green"
+            },
+            {
+              "label": "知乎专栏",
+              "value": "30%",
+              "percent": 30,
+              "tone": "blue"
+            }
+          ]
+        }
+      ]
+    },
+    "warnings": {
+      "title": "预警规则配置",
+      "iconTone": "yellow",
+      "resetLabel": "重置为默认值",
+      "saveLabel": "保存策略配置",
+      "groups": [
+        {
+          "tone": "cyan",
+          "title": "时长卡预警",
+          "rules": [
+            {
+              "label": "剩余额度低于",
+              "selected": "20%",
+              "options": ["10%", "20%", "30%"]
+            },
+            {
+              "label": "即将过期提醒",
+              "selected": "7天前",
+              "options": ["3天前", "7天前", "15天前"]
+            }
+          ]
+        },
+        {
+          "tone": "green",
+          "title": "余额卡预警",
+          "rules": [
+            {
+              "label": "余额低于",
+              "selected": "50篇",
+              "options": ["30篇", "50篇", "100篇"]
+            }
+          ]
+        }
+      ],
+      "notifyChannels": [
+        {
+          "icon": "bell",
+          "label": "系统通知",
+          "enabled": true
+        },
+        {
+          "icon": "mail",
+          "label": "邮件提醒",
+          "enabled": false
+        }
+      ]
+    }
+  },
+  "createModal": {
+    "title": "创建配额分组",
+    "subtitle": "填写分组信息并选择订阅套餐",
+    "groupNameLabel": "分组名称",
+    "groupNamePlaceholder": "例如：公众号日常发布组",
+    "groupDescLabel": "分组描述",
+    "groupDescPlaceholder": "简要描述该分组的用途",
+    "subscriptionLabel": "选择订阅",
+    "accountLabel": "关联账号",
+    "accountSearchPlaceholder": "搜索账号名称或平台",
+    "selectedAccountsLabel": "已选择",
+    "quotaLimitLabel": "配额限制",
+    "quotaLimitEnabledLabel": "启用限制",
+    "quotaLimitHint": "设置为 0 表示该维度不限制发布数量",
+    "validityLabel": "有效期",
+    "expiryNoticeTitle": "有效期说明：",
+    "expiryNoticeBody": "选择预设天数后，配额将在指定天数后过期。选择自定义日期可精确设置过期时间。",
+    "cancelLabel": "取消",
+    "submitLabel": "创建分组",
+    "subscriptionOptions": [
+      {
+        "id": "sub-opt-001",
+        "name": "月度基础版",
+        "type": "time",
+        "typeLabel": "时长卡",
+        "description": "每月500篇 · 3账号",
+        "tone": "cyan"
+      },
+      {
+        "id": "sub-opt-002",
+        "name": "余额充值版",
+        "type": "balance",
+        "typeLabel": "余额卡",
+        "description": "1000篇 · 长期有效",
+        "tone": "green"
+      }
+    ],
+    "accountOptions": [
+      {
+        "id": "acc-001",
+        "name": "技术分享号",
+        "platform": "微信公众号",
+        "avatar": "技",
+        "tone": "green"
+      },
+      {
+        "id": "acc-002",
+        "name": "知识专栏",
+        "platform": "知乎专栏",
+        "avatar": "知",
+        "tone": "blue"
+      }
+    ],
+    "defaultQuotaLimit": {
+      "enabled": true,
+      "daily": 10,
+      "weekly": 50,
+      "monthly": 200
+    },
+    "validityOptions": [
+      {
+        "value": 7,
+        "label": "7天",
+        "description": "短期试用"
+      },
+      {
+        "value": 30,
+        "label": "30天",
+        "description": "标准月卡"
+      },
+      {
+        "value": 90,
+        "label": "90天",
+        "description": "季度优惠"
+      },
+      {
+        "value": "custom",
+        "label": "自定义",
+        "description": "精确设置"
+      }
+    ]
+  },
+  "renewModal": {
+    "cancelLabel": "取消",
+    "confirmLabel": "确认续期",
+    "time": {
+      "title": "时长卡续期",
+      "description": "选择续期时长以延长配额有效期",
+      "options": [
+        {
+          "id": "renew-time-7",
+          "label": "延长7天",
+          "price": "¥7"
+        },
+        {
+          "id": "renew-time-30",
+          "label": "延长30天",
+          "price": "¥29"
+        }
+      ]
+    },
+    "balance": {
+      "title": "余额卡充值",
+      "description": "选择充值套餐以增加配额余额",
+      "options": [
+        {
+          "id": "renew-bal-100",
+          "label": "充值100篇",
+          "price": "¥10"
+        },
+        {
+          "id": "renew-bal-500",
+          "label": "充值500篇",
+          "price": "¥45"
+        }
+      ]
+    }
+  },
+  "meta": {
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "__comment": "V1 snapshot for global overview page. Frozen at P4-L3.",
+  "page": {
+    "title": "全局概览",
+    "description": "系统运行状态与核心指标一览",
+    "systemStatus": {
+      "label": "系统正常运行",
+      "tone": "success",
+      "version": "v1.0.0"
+    }
+  },
+  "metrics": [
+    {
+      "id": "published",
+      "label": "已发布文章",
+      "value": "128",
+      "suffix": "篇",
+      "tag": "本月",
+      "icon": "document",
+      "accent": "purple",
+      "trend": {
+        "type": "up",
+        "label": "较上月 +18%"
+      }
+    },
+    {
+      "id": "platforms",
+      "label": "已接入平台",
+      "value": "5",
+      "suffix": "个",
+      "tag": "在线",
+      "icon": "share",
+      "accent": "cyan",
+      "trend": {
+        "type": "online",
+        "label": "全部在线"
+      }
+    },
+    {
+      "id": "tasks",
+      "label": "待处理任务",
+      "value": "3",
+      "suffix": "个",
+      "tag": "需要关注",
+      "icon": "clock",
+      "accent": "orange",
+      "trend": {
+        "type": "queue",
+        "label": "2个即将超时"
+      }
+    },
+    {
+      "id": "successRate",
+      "label": "发布成功率",
+      "value": "94.5",
+      "suffix": "%",
+      "tag": "近7天",
+      "icon": "success",
+      "accent": "green",
+      "trend": {
+        "type": "success",
+        "label": "高于平均"
+      }
+    }
+  ],
+  "platformSection": {
+    "title": "平台状态",
+    "actionText": "查看全部",
+    "items": [
+      {
+        "id": "wechat",
+        "name": "微信公众号",
+        "icon": "wechat",
+        "accountSummary": "2个账号 · 1个在线",
+        "statusLabel": "正常",
+        "statusTone": "success",
+        "accent": "green",
+        "onlineAccounts": 1,
+        "totalAccounts": 2,
+        "progress": 50,
+        "hoverText": "账号状态良好，可正常发布"
+      },
+      {
+        "id": "zhihu",
+        "name": "知乎专栏",
+        "icon": "zhihu",
+        "accountSummary": "1个账号 · 1个在线",
+        "statusLabel": "正常",
+        "statusTone": "success",
+        "accent": "blue",
+        "onlineAccounts": 1,
+        "totalAccounts": 1,
+        "progress": 100,
+        "hoverText": null
+      },
+      {
+        "id": "csdn",
+        "name": "CSDN",
+        "icon": "csdn",
+        "accountSummary": "1个账号 · 1个在线",
+        "statusLabel": "正常",
+        "statusTone": "success",
+        "accent": "red",
+        "onlineAccounts": 1,
+        "totalAccounts": 1,
+        "progress": 100
+      },
+      {
+        "id": "juejin",
+        "name": "掘金",
+        "icon": "juejin",
+        "accountSummary": "1个账号 · 0个在线",
+        "statusLabel": "离线",
+        "statusTone": "muted",
+        "accent": "blueLight",
+        "onlineAccounts": 0,
+        "totalAccounts": 1,
+        "progress": 0,
+        "hoverText": "授权已过期，请重新登录"
+      },
+      {
+        "id": "xhs",
+        "name": "小红书",
+        "icon": "xiaohongshu",
+        "accountSummary": "1个账号 · 1个在线",
+        "statusLabel": "正常",
+        "statusTone": "success",
+        "accent": "emerald",
+        "onlineAccounts": 1,
+        "totalAccounts": 1,
+        "progress": 100
+      }
+    ]
+  },
+  "activitySection": {
+    "title": "最近动态",
+    "actionText": "查看消息",
+    "items": [
+      {
+        "type": "success",
+        "message": "「Python 入门指南」已成功发布到知乎专栏",
+        "timeAgo": "5分钟前",
+        "messageId": null
+      },
+      {
+        "type": "info",
+        "message": "系统定时任务开始执行",
+        "timeAgo": "15分钟前",
+        "messageId": null
+      },
+      {
+        "type": "warning",
+        "message": "微信公众号授权即将在3天后过期",
+        "timeAgo": "1小时前",
+        "messageId": "msg-003"
+      },
+      {
+        "type": "danger",
+        "message": "掘金平台发布失败：认证信息无效",
+        "timeAgo": "2小时前",
+        "messageId": "msg-004"
+      },
+      {
+        "type": "primary",
+        "message": "新增2条评论通知",
+        "timeAgo": "3小时前",
+        "messageId": "msg-005"
+      }
+    ],
+    "systemUptime": {
+      "label": "系统运行时间",
+      "value": "15天 8小时 32分钟"
+    }
+  },
+  "sidebar": {
+    "unreadMessageCount": 3
+  },
+  "meta": {
+    "refreshIntervalMs": 30000,
+    "frozenAt": "P4-L3",
+    "schemaVersion": "1.0.0"
+  }
+}

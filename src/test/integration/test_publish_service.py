@@ -1,4 +1,6 @@
 from src.main.publish.service import PublishService
+from src.main.publish.repository import PublishRepository
+from src.main.plugin_manager.message_bridge import PluginMessageStore
 
 
 class MockPublishPlugin:
@@ -98,7 +100,12 @@ class MockPublishPlugin:
 
 def test_publish_service_creates_successful_publish_task() -> None:
     plugin = MockPublishPlugin()
-    service = PublishService({"plugin-demo": plugin})
+    # Use in-memory repository for test isolation
+    service = PublishService(
+        {"plugin-demo": plugin},
+        repository=PublishRepository(),
+        message_store=PluginMessageStore(),
+    )
 
     result = service.create_publish_task(
         {
@@ -129,7 +136,12 @@ def test_publish_service_creates_successful_publish_task() -> None:
 
 def test_publish_service_handles_challenge_and_continue_flow() -> None:
     plugin = MockPublishPlugin(require_challenge=True)
-    service = PublishService({"plugin-demo": plugin})
+    # Use in-memory repository for test isolation
+    service = PublishService(
+        {"plugin-demo": plugin},
+        repository=PublishRepository(),
+        message_store=PluginMessageStore(),
+    )
 
     created = service.create_publish_task(
         {

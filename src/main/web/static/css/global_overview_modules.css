@@ -1,0 +1,70 @@
+body {
+    background: linear-gradient(135deg, #0a0a0f 0%, #12121a 50%, #0f0f1a 100%);
+    min-height: 100vh;
+}
+
+.glass-panel {
+    background: rgba(26, 26, 37, 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(139, 92, 246, 0.1);
+}
+
+.glow-border {
+    position: relative;
+}
+
+.glow-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(6, 182, 212, 0.3));
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.glow-border:hover::before {
+    opacity: 1;
+}
+
+.status-dot {
+    box-shadow: 0 0 8px currentColor;
+}
+
+.platform-icon {
+    filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.3));
+}
+
+/* 隐藏滚动条但保留滚动功能 */
+.nav-scroll::-webkit-scrollbar {
+    width: 4px;
+    background: transparent;
+}
+
+.nav-scroll::-webkit-scrollbar-thumb {
+    background: rgba(139, 92, 246, 0.3);
+    border-radius: 2px;
+}
+
+.nav-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 92, 246, 0.3) transparent;
+    overflow-y: auto;
+}
+
+.recent-activity-panel {
+    height: 500px;
+    max-height: 500px;
+    min-height: 500px;
+    overflow: hidden;
+}
+
+.recent-activity-list {
+    min-height: 0;
+    overscroll-behavior: contain;
+}

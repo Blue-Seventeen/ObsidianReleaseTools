@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -12,13 +13,32 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.fixture()
 def app(tmp_path: Path):
-    return create_app(
-        root_path=tmp_path,
-        service_config_overrides={
-            "plugin_scan_path": str(REPO_ROOT / "plugins"),
-        },
-        testing=True,
-    )
+    """Create a test app with temporary paths.
+
+    This fixture patches the repo context selector to avoid the
+    "No valid active repository context available" error during
+    service initialization. The publish service repository is
+    created with a temporary runtime.db path.
+    """
+    # Create a temporary runtime db path
+    runtime_db_path = tmp_path / "runtime" / "runtime.db"
+    runtime_db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Patch the repo context selector to return a valid path
+    # We need to patch at both import locations (db_repository and message_store)
+    with patch("src.main.publish.db_repository.get_selector") as mock_db_selector, \
+         patch("src.main.publish.message_store.get_selector") as mock_msg_selector:
+
+        mock_db_selector.return_value.get_runtime_db_path.return_value = str(runtime_db_path)
+        mock_msg_selector.return_value.get_runtime_db_path.return_value = str(runtime_db_path)
+
+        yield create_app(
+            root_path=tmp_path,
+            service_config_overrides={
+                "plugin_scan_path": str(REPO_ROOT / "plugins"),
+            },
+            testing=True,
+        )
 
 
 def test_console_shell_and_plugin_routes(app) -> None:
@@ -135,12 +155,108 @@ def test_message_routes_and_publish_routes_with_stubbed_publish_service(app) -> 
     ack_messages_response = client.post("/api/messages/ack", json={"message_ids": ["msg-1"], "status": "resolved"})
 
     assert list_tasks_response.status_code == 200
-    assert list_tasks_response.get_json()["data"]["tasks"][0]["task_id"] == "publish-1"
+    # New contract format returns tasks grouped by status
+    tasks_data = list_tasks_response.get_json()["data"]["tasks"]
+    # Check pending tasks (stub returns status=pending)
+    pending_tasks = tasks_data.get("pending", [])
+    assert len(pending_tasks) > 0
+    assert pending_tasks[0]["taskId"] == "publish-1"
     assert create_task_response.status_code == 201
     assert create_task_response.get_json()["data"]["task"]["task_id"] == "publish-1"
     assert get_task_response.status_code == 200
     assert get_task_response.get_json()["data"]["task"]["status"] == "success"
     assert list_messages_response.status_code == 200
-    assert list_messages_response.get_json()["data"]["messages"][0]["message_id"] == "msg-1"
+    # New contract format returns messages with 'id' field
+    messages = list_messages_response.get_json()["data"]["messages"]
+    assert len(messages) > 0
+    assert messages[0]["id"] == "msg-1"
     assert poll_messages_response.status_code == 200
     assert ack_messages_response.status_code == 200
+
+
+def test_quota_routes_reserved_and_return_501(app) -> None:
+    """Test that quota routes are registered and return 501 Not Implemented."""
+    client = app.test_client()
+
+    # Test all reserved quota endpoints
+    endpoints = [
+        ("GET", "/api/quotas"),
+        ("GET", "/api/quotas/test-quota-id"),
+        ("POST", "/api/quotas"),
+        ("PUT", "/api/quotas/test-quota-id"),
+        ("DELETE", "/api/quotas/test-quota-id"),
+        ("GET", "/api/quotas/usage"),
+    ]
+
+    for method, endpoint in endpoints:
+        if method == "GET":
+            response = client.get(endpoint)
+        elif method == "POST":
+            response = client.post(endpoint, json={})
+        elif method == "PUT":
+            response = client.put(endpoint, json={})
+        elif method == "DELETE":
+            response = client.delete(endpoint)
+
+        assert response.status_code == 501, f"{method} {endpoint} should return 501"
+
+        data = response.get_json()
+        assert data["ok"] is False
+        assert data["error"]["code"] == "not_implemented"
+        assert "not yet implemented" in data["error"]["message"]
+
+
+def test_health_check_route(app) -> None:
+    """Test the health check endpoint."""
+    client = app.test_client()
+
+    response = client.get("/health")
+    assert response.status_code == 200
+
+    data = response.get_json()
+    assert data["service"] == "ObsidianReleaseTools"
+    assert data["status"] == "ok"
+
+
+def test_all_console_page_routes_return_200(app) -> None:
+    """Test that all console page routes are registered and return 200."""
+    client = app.test_client()
+
+    page_routes = [
+        "/",
+        "/overview",
+        "/plugins",
+        "/accounts",
+        "/articles",
+        "/publish",
+        "/messages",
+        "/analytics",
+        "/settings",
+    ]
+
+    for route in page_routes:
+        response = client.get(route)
+        assert response.status_code == 200, f"Route {route} should return 200"
+        text_data = response.get_data(as_text=True)
+        assert "console" in text_data.lower() or "跨平台" in text_data
+
+
+def test_api_response_format_consistency(app) -> None:
+    """Test that all API responses follow the unified format."""
+    client = app.test_client()
+
+    # Test error response format
+    error_response = client.get("/api/quotas")
+    error_data = error_response.get_json()
+    assert "ok" in error_data
+    assert error_data["ok"] is False
+    assert "error" in error_data
+    assert "message" in error_data["error"]
+    assert "code" in error_data["error"]
+
+    # Test success response format with plugins
+    success_response = client.get("/api/plugins")
+    success_data = success_response.get_json()
+    assert "ok" in success_data
+    assert success_data["ok"] is True
+    assert "data" in success_data

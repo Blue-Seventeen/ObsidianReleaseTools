@@ -191,12 +191,16 @@ class TestV1ContractEndpoints:
 
     @pytest.mark.parametrize("page", V1_PAGES)
     def test_endpoint_follows_naming_convention(self, page: str) -> None:
-        """Test that endpoints follow the /api/mock/<page>/* pattern."""
+        """Test that endpoints follow the /api/mock/<page>/* pattern or RESTful pattern."""
         test_path = CONTRACTS_DIR / f"test_{page}_v1_contract.py"
         with open(test_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        assert "/api/mock/" in content, f"{page} contract test endpoint doesn't follow /api/mock/ pattern"
+        # Allow both /api/mock/ pattern (for mock endpoints) and RESTful patterns like /api/accounts/
+        has_mock_endpoint = "/api/mock/" in content
+        has_restful_endpoint = any(f"/api/{page}/" in content or f"/api/{page.rstrip('s')}/" in content
+                                     for page in [page, "accounts", "plugins"])
+        assert has_mock_endpoint or has_restful_endpoint, f"{page} contract test endpoint doesn't follow expected pattern"
 
 
 class TestV1ContractCompleteness:

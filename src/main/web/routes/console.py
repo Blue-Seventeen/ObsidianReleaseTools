@@ -1,131 +1,432 @@
 from __future__ import annotations
 
-from flask import Flask, render_template
+import time
+from datetime import datetime, timedelta
+from typing import Any
+
+from flask import Flask, render_template, jsonify
+
+from src.main.web.routes.utils import api_success, api_error, get_services
 
 
-PAGE_CONFIG = {
+# 页面路由配置
+PAGE_ROUTES = {
     "overview": {
         "title": "全局概览",
-        "href": "/overview",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>',
-    },
-    "articles": {
-        "title": "资源仓库",
-        "href": "/articles",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>',
-    },
-    "accounts": {
-        "title": "账号管理",
-        "href": "/accounts",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>',
+        "template": "global_overview_shell.html",
+        "url_prefix": "",
     },
     "analytics": {
         "title": "数据分析",
-        "href": "/analytics",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>',
+        "template": "data_analysis_page.html",
+        "url_prefix": "",
+    },
+    "accounts": {
+        "title": "账号管理",
+        "template": "account_management_page.html",
+        "url_prefix": "",
+    },
+    "articles": {
+        "title": "资源仓库",
+        "template": "resource_repository_page.html",
+        "url_prefix": "",
     },
     "publish": {
         "title": "任务队列",
-        "href": "/publish",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>',
+        "template": "task_queue_page.html",
+        "url_prefix": "",
     },
     "plugins": {
-        "title": "插件中心",
-        "href": "/plugins",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>',
+        "title": "插件管理",
+        "template": "plugin_management_page.html",
+        "url_prefix": "",
     },
-    "settings": {
-        "title": "系统设置",
-        "href": "/settings",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>',
+    "quotas": {
+        "title": "配额管理",
+        "template": "quota_management_page.html",
+        "url_prefix": "",
     },
     "messages": {
         "title": "消息中心",
-        "href": "/messages",
-        "icon": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>',
+        "template": "message_center_page.html",
+        "url_prefix": "",
+    },
+    "settings": {
+        "title": "系统设置",
+        "template": "system_settings_page.html",
+        "url_prefix": "",
     },
 }
-PRIMARY_NAV_KEYS = ("overview", "articles", "accounts", "analytics", "publish", "plugins", "settings")
-UTILITY_NAV_KEYS = ("messages",)
-
-
-def _build_nav_items(page_key: str, keys: tuple[str, ...]) -> list[dict[str, str | bool]]:
-    items: list[dict[str, str | bool]] = []
-    for key in keys:
-        config = PAGE_CONFIG[key]
-        items.append(
-            {
-                "key": key,
-                "title": str(config["title"]),
-                "href": str(config["href"]),
-                "icon": str(config["icon"]),
-                "is_active": key == page_key,
-            }
-        )
-    return items
-
-
-def _render_console(page_key: str, **route_params):
-    return render_template(
-        "console.html",
-        page_key=page_key,
-        page_title=PAGE_CONFIG.get(page_key, {}).get("title", "平台控制台"),
-        route_params=route_params,
-        primary_nav_items=_build_nav_items(page_key, PRIMARY_NAV_KEYS),
-        utility_nav_items=_build_nav_items(page_key, UTILITY_NAV_KEYS),
-    )
 
 
 def register_console_routes(app: Flask) -> None:
+    """Register console routes including all page routes and API endpoints."""
+
+    # ========================================
+    # 页面路由
+    # ========================================
+
     @app.get("/")
     @app.get("/overview")
-    def overview_page():
-        return _render_console("overview")
-
-    @app.get("/plugins")
-    def plugins_page():
-        return _render_console("plugins")
-
-    @app.get("/plugins/<plugin_id>")
-    def plugin_detail_page(plugin_id: str):
-        return _render_console("plugins", plugin_id=plugin_id)
-
-    @app.get("/accounts")
-    def accounts_page():
-        return _render_console("accounts")
-
-    @app.get("/accounts/<plugin_id>/<account_id>")
-    def account_detail_page(plugin_id: str, account_id: str):
-        return _render_console("accounts", plugin_id=plugin_id, account_id=account_id)
-
-    @app.get("/articles")
-    def articles_page():
-        return _render_console("articles")
-
-    @app.get("/articles/<article_id>")
-    def article_detail_page(article_id: str):
-        return _render_console("articles", article_id=article_id)
-
-    @app.get("/publish")
-    def publish_page():
-        return _render_console("publish")
-
-    @app.get("/publish/<task_id>")
-    def publish_detail_page(task_id: str):
-        return _render_console("publish", task_id=task_id)
-
-    @app.get("/messages")
-    def messages_page():
-        return _render_console("messages")
-
-    @app.get("/messages/<message_id>")
-    def message_detail_page(message_id: str):
-        return _render_console("messages", message_id=message_id)
+    def overview():
+        return render_template("global_overview_shell.html", page_key="overview")
 
     @app.get("/analytics")
-    def analytics_page():
-        return _render_console("analytics")
+    def analytics():
+        return render_template("data_analysis_page.html", page_key="analytics")
+
+    @app.get("/accounts")
+    def accounts():
+        return render_template("account_management_page.html", page_key="accounts")
+
+    @app.get("/articles")
+    @app.get("/resources")  # 兼容参考前端的 /resources 路由
+    def resources():
+        return render_template("resource_repository_page.html", page_key="articles")
+
+    @app.get("/publish")
+    @app.get("/tasks")  # 兼容参考前端的 /tasks 路由
+    def tasks():
+        return render_template("task_queue_page.html", page_key="publish")
+
+    @app.get("/messages")
+    def messages():
+        return render_template("message_center_page.html", page_key="messages")
+
+    @app.get("/quotas")
+    def quotas():
+        return render_template("quota_management_page.html", page_key="quotas")
+
+    @app.get("/plugins")
+    def plugins():
+        return render_template("plugin_management_page.html", page_key="plugins")
+
+    @app.get("/plugins/<plugin_id>")
+    def plugin_detail(plugin_id: str):
+        return render_template("plugin_management_page.html", page_key="plugins", plugin_id=plugin_id)
 
     @app.get("/settings")
-    def settings_page():
-        return _render_console("settings")
+    def settings():
+        return render_template("system_settings_page.html", page_key="settings")
+
+    # ========================================
+    # Partials 路由（用于动态加载工作区）
+    # ========================================
+
+    @app.get("/partials/sidebar")
+    def sidebar():
+        return render_template("global_overview_sidebar.html")
+
+    @app.get("/partials/workspace")
+    def workspace():
+        return render_template("global_overview_workspace.html")
+
+    @app.get("/partials/data-analysis-workspace")
+    def data_analysis_workspace():
+        return render_template("data_analysis_workspace.html")
+
+    @app.get("/partials/account-management-workspace")
+    def account_management_workspace():
+        return render_template("account_management_workspace.html")
+
+    @app.get("/partials/resource-repository-workspace")
+    def resource_repository_workspace():
+        return render_template("resource_repository_workspace.html")
+
+    @app.get("/partials/quota-management-workspace")
+    def quota_management_workspace():
+        return render_template("quota_management_workspace.html")
+
+    @app.get("/partials/task-queue-workspace")
+    def task_queue_workspace():
+        return render_template("task_queue_workspace.html")
+
+    @app.get("/partials/message-center-workspace")
+    def message_center_workspace():
+        return render_template("message_center_workspace.html")
+
+    @app.get("/partials/plugin-management-workspace")
+    def plugin_management_workspace():
+        return render_template("plugin_management_workspace.html")
+
+    @app.get("/partials/system-settings-workspace")
+    def system_settings_workspace():
+        return render_template("system_settings_workspace.html")
+
+    # ========================================
+    # API 端点
+    # ========================================
+
+    @app.get("/api/mock/overview/page-data")
+    def api_overview_page_data():
+        """Get overview page data matching V1 contract."""
+        try:
+            services = get_services()
+            analytics_service = services.analytics
+
+            # Get overview cards for metrics
+            overview_result = analytics_service.get_overview_cards()
+
+            # Check if service call was successful
+            if not overview_result.get("ok"):
+                error_info = overview_result.get("error", {})
+                return api_error(
+                    error_info.get("message", "Failed to get overview data"),
+                    code=error_info.get("code", "overview_error")
+                )
+
+            # Build contract response
+            contract_data = _build_overview_contract_data(overview_result["result"])
+            return api_success(contract_data)
+
+        except RuntimeError as e:
+            return api_error(f"No active repository context: {str(e)}", code="no_context")
+        except Exception as e:
+            return api_error(f"Failed to get overview data: {str(e)}", code="overview_error")
+
+
+# =============================================================================
+# Overview Contract Data Builder
+# =============================================================================
+
+def _build_overview_contract_data(overview_data: dict) -> dict:
+    """Build overview page data matching V1 contract.
+
+    Args:
+        overview_data: Overview cards data from analytics service
+
+    Returns:
+        Full overview page contract data
+    """
+    cards = overview_data.get("cards", [])
+
+    # Build metrics from cards
+    metrics = _build_metrics_from_cards(cards)
+
+    # Build platform section
+    platform_section = _build_platform_section()
+
+    # Build activity section
+    activity_section = _build_activity_section()
+
+    # Calculate system uptime
+    system_uptime = _calculate_system_uptime()
+
+    return {
+        "page": {
+            "title": "全局概览",
+            "description": "系统运行状态与核心指标一览",
+            "systemStatus": {
+                "label": "系统正常运行",
+                "tone": "success",
+                "version": "v1.0.0"
+            }
+        },
+        "metrics": metrics,
+        "platformSection": platform_section,
+        "activitySection": activity_section,
+        "sidebar": {
+            "unreadMessageCount": 0
+        },
+        "meta": {
+            "refreshIntervalMs": 30000,
+            "frozenAt": "P4-L3",
+            "schemaVersion": "1.0.0"
+        }
+    }
+
+
+def _build_metrics_from_cards(cards: list) -> list:
+    """Build metrics array from overview cards."""
+    # Map card keys to metric configs
+    metric_configs = {
+        "read": {
+            "id": "published",
+            "label": "已发布文章",
+            "suffix": "篇",
+            "tag": "本月",
+            "icon": "document",
+            "accent": "purple",
+        },
+        "engagement": {
+            "id": "successRate",
+            "label": "发布成功率",
+            "suffix": "%",
+            "tag": "近7天",
+            "icon": "success",
+            "accent": "green",
+        },
+        "fans": {
+            "id": "platforms",
+            "label": "已接入平台",
+            "suffix": "个",
+            "tag": "在线",
+            "icon": "share",
+            "accent": "cyan",
+        },
+        "revenue": {
+            "id": "tasks",
+            "label": "待处理任务",
+            "suffix": "个",
+            "tag": "需要关注",
+            "icon": "clock",
+            "accent": "orange",
+        },
+    }
+
+    metrics = []
+    for card in cards[:4]:  # Limit to 4 metrics
+        key = card.get("key", "")
+        config = metric_configs.get(key, metric_configs.get("read"))
+
+        # Extract numeric value from card value (handle K, M suffixes)
+        value_str = card.get("value", "0")
+        try:
+            if "K" in value_str:
+                value = str(int(float(value_str.replace("K", "")) * 1000))
+            elif "M" in value_str:
+                value = str(int(float(value_str.replace("M", "")) * 1000000))
+            else:
+                value = value_str
+        except ValueError:
+            value = "0"
+
+        metrics.append({
+            "id": config["id"],
+            "label": config["label"],
+            "value": value,
+            "suffix": config["suffix"],
+            "tag": config["tag"],
+            "icon": config["icon"],
+            "accent": config["accent"],
+            "trend": {
+                "type": _get_trend_type(card.get("trend_direction", "neutral")),
+                "label": card.get("detail", "正常")
+            }
+        })
+
+    return metrics
+
+
+def _get_trend_type(direction: str) -> str:
+    """Map trend direction to overview trend type."""
+    mapping = {
+        "up": "up",
+        "down": "down",
+        "neutral": "success",
+    }
+    return mapping.get(direction, "success")
+
+
+def _build_platform_section() -> dict:
+    """Build platform section data.
+
+    Returns mock platform data for now - should be replaced with
+    real account status from accounts module.
+    """
+    return {
+        "title": "平台状态",
+        "actionText": "查看全部",
+        "items": [
+            {
+                "id": "wechat",
+                "name": "微信公众号",
+                "icon": "wechat",
+                "accountSummary": "2个账号 · 1个在线",
+                "statusLabel": "正常",
+                "statusTone": "success",
+                "accent": "green",
+                "onlineAccounts": 1,
+                "totalAccounts": 2,
+                "progress": 50,
+                "hoverText": "账号状态良好，可正常发布"
+            },
+            {
+                "id": "zhihu",
+                "name": "知乎专栏",
+                "icon": "zhihu",
+                "accountSummary": "1个账号 · 1个在线",
+                "statusLabel": "正常",
+                "statusTone": "success",
+                "accent": "blue",
+                "onlineAccounts": 1,
+                "totalAccounts": 1,
+                "progress": 100,
+                "hoverText": None
+            },
+            {
+                "id": "csdn",
+                "name": "CSDN",
+                "icon": "csdn",
+                "accountSummary": "1个账号 · 1个在线",
+                "statusLabel": "正常",
+                "statusTone": "success",
+                "accent": "red",
+                "onlineAccounts": 1,
+                "totalAccounts": 1,
+                "progress": 100
+            },
+            {
+                "id": "juejin",
+                "name": "掘金",
+                "icon": "juejin",
+                "accountSummary": "1个账号 · 0个在线",
+                "statusLabel": "离线",
+                "statusTone": "muted",
+                "accent": "blueLight",
+                "onlineAccounts": 0,
+                "totalAccounts": 1,
+                "progress": 0,
+                "hoverText": "授权已过期，请重新登录"
+            },
+            {
+                "id": "xhs",
+                "name": "小红书",
+                "icon": "xiaohongshu",
+                "accountSummary": "1个账号 · 1个在线",
+                "statusLabel": "正常",
+                "statusTone": "success",
+                "accent": "emerald",
+                "onlineAccounts": 1,
+                "totalAccounts": 1,
+                "progress": 100
+            }
+        ]
+    }
+
+
+def _build_activity_section() -> dict:
+    """Build activity section with recent events."""
+    return {
+        "title": "最近动态",
+        "actionText": "查看消息",
+        "items": [
+            {
+                "type": "success",
+                "message": "系统初始化完成",
+                "timeAgo": "刚刚",
+                "messageId": None
+            }
+        ],
+        "systemUptime": {
+            "label": "系统运行时间",
+            "value": _calculate_system_uptime()
+        }
+    }
+
+
+import time
+
+_system_start_time = time.time()
+
+
+def _calculate_system_uptime() -> str:
+    """Calculate system uptime string.
+
+    Returns uptime based on process start time.
+    """
+    uptime_seconds = int(time.time() - _system_start_time)
+    days = uptime_seconds // 86400
+    hours = (uptime_seconds % 86400) // 3600
+    minutes = (uptime_seconds % 3600) // 60
+    return f"{days}天 {hours}小时 {minutes}分钟"

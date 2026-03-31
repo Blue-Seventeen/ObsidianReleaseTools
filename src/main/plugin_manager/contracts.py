@@ -116,6 +116,7 @@ class PluginSource(SerializableModel):
     source_path: Path
     root_path: Path
     manifest_path: Path
+    readme_path: Path
     extracted_path: Path | None = None
 
     @property
@@ -174,6 +175,9 @@ class PluginRegistration(SerializableModel):
                 "name": self.manifest.name,
                 "source_type": self.source.source_type,
                 "source_path": self.source.source_path,
+                "root_path": self.source.root_path,
+                "manifest_path": self.source.manifest_path,
+                "readme_path": self.source.readme_path,
                 "manifest_capabilities": list(self.manifest_capabilities),
             }
         )

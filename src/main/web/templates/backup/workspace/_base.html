@@ -1,0 +1,19 @@
+{# 工作区容器 - 各页面的内容将挂载到这里 #}
+<section id="main-content" class="workspace-content" data-page-adapter="{{ page_key }}">
+  {# 页面加载状态 #}
+  <div class="loading-state" data-page-loading>
+    <div class="loading-spinner"></div>
+    <div class="loading-text">正在加载页面数据...</div>
+  </div>
+
+  {# 页面错误状态 #}
+  <div class="error-state hidden" data-page-error>
+    <div class="error-icon">⚠</div>
+    <div class="error-title">页面加载失败</div>
+    <div class="error-message" data-error-message></div>
+    <button class="btn btn-primary" data-retry-btn type="button">重试</button>
+  </div>
+
+  {# 页面内容挂载点 #}
+  <div class="page-content" data-page-content></div>
+</section>

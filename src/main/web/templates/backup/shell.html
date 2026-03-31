@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block page_title %}{{ page_title }} - ObsidianReleaseTools{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head_extra %}{% endblock %}
+  </head>
+  <body class="app-shell" data-page="{{ page_key }}">
+    <script id="page-state" type="application/json">{{ route_params | tojson }}</script>
+
+    <div class="bg-gradient"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-noise"></div>
+    <div class="bg-glow bg-glow-a"></div>
+    <div class="bg-glow bg-glow-b"></div>
+
+    {% include "sidebar.html" %}
+
+    <main class="workspace">
+      <header class="workspace-header glass panel">
+        <div class="workspace-heading">
+          <div class="workspace-meta-row">
+            <span class="signal-pill">Obsidian Publisher</span>
+            <span class="signal-pill signal-pill-quiet">Frontend Refactor</span>
+          </div>
+          <div class="eyebrow">跨平台内容发布控制台</div>
+          <h1 id="page-title">{% block workspace_title %}{{ page_title }}{% endblock %}</h1>
+          <p id="page-subtitle" class="workspace-subtitle">{% block workspace_subtitle %}{% endblock %}</p>
+          <div id="workspace-kicker" class="workspace-kicker">{% block workspace_kicker %}{% endblock %}</div>
+        </div>
+        <div class="workspace-side">
+          <div class="workspace-side-card glass-subtle workspace-status-card">
+            <div class="eyebrow">系统状态</div>
+            <div class="workspace-status-grid">
+              <div class="workspace-status-chip">
+                <span class="workspace-status-label">运行任务</span>
+                <strong id="shell-running-count">0</strong>
+              </div>
+              <div class="workspace-status-chip">
+                <span class="workspace-status-label">待处理消息</span>
+                <strong id="shell-message-count">0</strong>
+              </div>
+            </div>
+            <div class="workspace-status-actions">
+              <button id="command-palette-btn" class="btn btn-secondary" type="button">命令中心</button>
+              <button id="quick-poll-btn" class="btn btn-secondary" type="button">刷新消息</button>
+            </div>
+            <div class="workspace-status-hint">
+              <span class="command-hint-key">Ctrl K</span>
+              <span class="command-hint-text">打开全局命令栏</span>
+            </div>
+          </div>
+          <div id="page-actions" class="workspace-actions"></div>
+        </div>
+      </header>
+
+      {% block workspace %}{% endblock %}
+    </main>
+
+    <aside class="context-panel glass panel">
+      <div class="context-header">
+        <div class="eyebrow">侧边洞察</div>
+        <h2 id="context-title">详情与操作</h2>
+      </div>
+      <div class="context-intro">
+        页面当前聚焦对象的摘要、快捷动作和补充说明会集中显示在这里。
+      </div>
+      <div id="context-content" class="context-content">
+        <p class="empty-text">选择对象后，这里会显示详情、快捷操作与回调入口。</p>
+      </div>
+    </aside>
+
+    <div id="toast-layer" class="toast-layer"></div>
+
+    <div id="modal-root" class="modal-root is-hidden" aria-hidden="true">
+      <div class="modal-backdrop" data-modal-close="true"></div>
+      <div class="glass modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow">弹层窗口</div>
+            <h3 id="modal-title">详情</h3>
+          </div>
+          <button id="modal-close-btn" class="btn btn-secondary" type="button">关闭</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="drawer-root" class="drawer-root is-hidden" aria-hidden="true">
+      <div class="drawer-backdrop" data-drawer-close="true"></div>
+      <aside class="glass drawer-card" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer-header">
+          <div>
+            <div class="eyebrow">侧边详情</div>
+            <h3 id="drawer-title">详情</h3>
+          </div>
+          <button id="drawer-close-btn" class="btn btn-secondary" type="button">关闭</button>
+        </div>
+        <div id="drawer-body" class="drawer-body"></div>
+      </aside>
+    </div>
+
+    <div id="command-root" class="command-root is-hidden" aria-hidden="true">
+      <div class="command-backdrop" data-command-close="true"></div>
+      <div class="glass command-card" role="dialog" aria-modal="true" aria-labelledby="command-title">
+        <div class="command-header">
+          <div>
+            <div class="eyebrow">全局命令栏</div>
+            <h3 id="command-title">命令中心</h3>
+          </div>
+          <button id="command-close-btn" class="btn btn-secondary" type="button">关闭</button>
+        </div>
+        <div class="command-body">
+          <input id="command-search" class="command-search" type="text" placeholder="输入关键字，例如：刷新插件、扫描仓库、打开消息">
+          <div id="command-list" class="command-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 共享脚本 -->
+    <script src="{{ url_for('static', filename='shared/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='shared/page-adapter.js') }}"></script>
+    <script src="{{ url_for('static', filename='shared/shell-ui.js') }}"></script>
+    <script src="{{ url_for('static', filename='shared/app-helpers.js') }}"></script>
+    <script src="{{ url_for('static', filename='pages/renderers.js') }}"></script>
+
+    <!-- 主应用入口 -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    {% block page_scripts %}{% endblock %}
+  </body>
+</html>

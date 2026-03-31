@@ -1,0 +1,101 @@
+<main class="ml-64 p-8 max-w-[1600px] transition-all duration-300">
+    <header class="flex flex-col gap-5 mb-8 xl:flex-row xl:justify-between xl:items-center">
+        <div>
+            <h1 id="taskQueuePageTitle" class="text-3xl font-bold text-white mb-1">任务队列</h1>
+            <p id="taskQueuePageSubtitle" class="text-gray-500 text-sm">正在加载任务队列数据...</p>
+        </div>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div id="queueStatusBadge" class="glass-panel rounded-lg px-4 py-2 flex items-center gap-3 min-w-[220px]">
+                <div class="w-2 h-2 bg-accent-cyan rounded-full status-dot animate-pulse"></div>
+                <span class="text-sm font-medium text-gray-300">加载中</span>
+                <span class="text-xs text-gray-600 font-mono">并发: --/--</span>
+            </div>
+            <button id="pauseBtn" class="bg-accent-yellow/20 hover:bg-accent-yellow/30 text-accent-yellow px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 border border-accent-yellow/30">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>暂停队列</span>
+            </button>
+            <button id="clearCompletedBtn" class="glass-panel hover:bg-dark-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+                <span>清理已完成</span>
+            </button>
+        </div>
+    </header>
+
+    <div id="queueSummaryCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <div class="lg:col-span-2 glass-panel rounded-2xl p-6 glow-border h-full flex flex-col">
+            <div class="flex flex-col gap-4 mb-6 md:flex-row md:justify-between md:items-center">
+                <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+                    <span class="w-2 h-2 bg-accent-cyan rounded-full animate-pulse"></span>
+                    实时队列
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button id="refreshQueueBtn" class="p-2 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="刷新">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                    <select id="taskFilterSelect" class="bg-dark-700 border border-dark-600 rounded-lg px-3 py-1.5 text-sm text-gray-300 focus:outline-none focus:border-accent-purple">
+                        <option value="all">全部任务</option>
+                    </select>
+                </div>
+            </div>
+            <div id="taskQueueList" class="space-y-3 flex-1 min-h-0 overflow-y-auto pr-2">
+                <div class="text-sm text-gray-500">正在加载任务列表...</div>
+            </div>
+        </div>
+
+        <div class="h-full flex flex-col gap-6 min-h-0">
+            <div class="glass-panel rounded-2xl p-6 glow-border">
+                <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-accent-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    平台负载
+                </h3>
+                <div id="platformLoadList" class="space-y-4">
+                    <div class="text-sm text-gray-500">正在加载平台负载...</div>
+                </div>
+                <button class="w-full mt-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm">
+                    查看全部负载
+                </button>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-6 glow-border flex flex-col flex-1 min-h-0">
+                <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    最近完成
+                </h3>
+                <div id="recentCompletedList" class="space-y-3 flex-1 min-h-0 overflow-y-auto pr-1">
+                    <div class="text-sm text-gray-500">正在加载最近完成记录...</div>
+                </div>
+                <button class="w-full mt-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm">
+                    查看全部历史
+                </button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div id="taskDrawer" class="fixed inset-y-0 right-0 w-[480px] bg-dark-800 border-l border-dark-600 transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+    <div class="p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-white">任务详情</h3>
+            <button id="closeDrawerBtn" class="text-gray-400 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div id="taskDrawerContent" class="text-sm text-gray-500">
+            选择一个任务以查看详细状态。
+        </div>
+    </div>
+</div>
