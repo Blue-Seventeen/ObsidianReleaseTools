@@ -60,6 +60,8 @@ def _map_plugin_message_to_frontend(message: dict[str, Any]) -> dict[str, Any]:
         filters.append("unread")
     if category:
         filters.append(category)
+    if plugin_id == "system":
+        filters.append("system")
 
     # Format time text
     time_text = _format_time_text(created_at)
@@ -176,7 +178,8 @@ def _build_custom_qr_section(blocks: dict[str, Any], message_id: str = "") -> di
     qr_resource_id = blocks.get("qr_resource_id")
     qr_image = blocks.get("qr_image_base64", "")
     qr_title = blocks.get("qr_title", "扫码验证")
-    expires_at = None
+    # Get expires_at from blocks first, then from resource store
+    expires_at = blocks.get("qr_expires_at")
 
     # Priority: resource store > embedded data
     if message_id:
@@ -190,7 +193,9 @@ def _build_custom_qr_section(blocks: dict[str, Any], message_id: str = "") -> di
                 if resource:
                     qr_image = resource.resource_data
                     qr_title = resource.metadata.get("title", qr_title)
-                    expires_at = resource.expires_at
+                    # Use resource expires_at if not already set from blocks
+                    if not expires_at:
+                        expires_at = resource.expires_at
             else:
                 # Fetch any QR resources for this message
                 qr_resources = resource_store.get_resources_by_type(message_id, "qr_code")
@@ -199,9 +204,27 @@ def _build_custom_qr_section(blocks: dict[str, Any], message_id: str = "") -> di
                     resource = qr_resources[-1]
                     qr_image = resource.resource_data
                     qr_title = resource.metadata.get("title", qr_title)
-                    expires_at = resource.expires_at
+                    # Use resource expires_at if not already set from blocks
+                    if not expires_at:
+                        expires_at = resource.expires_at
         except Exception:
             pass  # Fall back to blocks data
+
+    # Check if QR is expired
+    is_expired = False
+    if expires_at:
+        try:
+            from datetime import datetime, timezone
+            # Handle both formats: with timezone (e.g., "2026-03-31T08:00:00+00:00")
+            # and without timezone (e.g., "2026-03-31T08:00:00" - assume UTC)
+            normalized = expires_at.replace("Z", "+00:00")
+            expiry_time = datetime.fromisoformat(normalized)
+            # If no timezone info, assume UTC
+            if expiry_time.tzinfo is None:
+                expiry_time = expiry_time.replace(tzinfo=timezone.utc)
+            is_expired = datetime.now(timezone.utc) > expiry_time
+        except Exception:
+            pass
 
     section = {
         "title": qr_title,
@@ -210,6 +233,7 @@ def _build_custom_qr_section(blocks: dict[str, Any], message_id: str = "") -> di
         "refreshLabel": "刷新二维码",
         "provider": "custom",
         "customImageBase64": qr_image,
+        "isExpired": is_expired,
     }
 
     if expires_at:
@@ -463,9 +487,9 @@ def _build_error_section(message: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _calculate_qr_expiry() -> str:
-    """Calculate QR code expiration time (5 minutes from now)."""
-    from datetime import timedelta
-    expires = datetime.now() + timedelta(minutes=5)
+    """Calculate QR code expiration time (5 minutes from now, in UTC)."""
+    from datetime import timedelta, timezone
+    expires = datetime.now(timezone.utc) + timedelta(minutes=5)
     return expires.strftime("%Y-%m-%dT%H:%M:%S")
 
 
@@ -474,13 +498,19 @@ def _format_expire_text(expires_at: str | None) -> str:
     if not expires_at:
         return "二维码长期有效"
     try:
-        expires = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-        now = datetime.now(expires.tzinfo)
+        from datetime import timezone
+        normalized = expires_at.replace("Z", "+00:00")
+        expires = datetime.fromisoformat(normalized)
+        # If no timezone info, assume UTC
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        now = datetime.now(timezone.utc)
         delta = expires - now
-        if delta.seconds < 0:
+        total_seconds = int(delta.total_seconds())
+        if total_seconds <= 0:
             return "二维码已过期"
-        minutes = delta.seconds // 60
-        seconds = delta.seconds % 60
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
         return f"二维码将在 {minutes}:{seconds:02d} 后过期"
     except Exception:
         return "二维码将在 5:00 后过期"
@@ -757,6 +787,7 @@ def register_message_routes(app: Flask) -> None:
                 "markAllReadLabel": page_config.get("mark_all_read_label", "全部已读"),
                 "clearAllLabel": page_config.get("clear_all_label", "清空消息"),
                 "unreadSuffix": page_config.get("unread_suffix", "条未读"),
+                "unreadCount": unread_count,
                 "autoRefreshLabel": page_config.get("auto_refresh_label", "自动刷新"),
                 "emptyText": page_config.get("empty_text", "暂无消息")
             },
@@ -928,7 +959,7 @@ def register_message_routes(app: Flask) -> None:
         """Mark all messages as read.
 
         Returns:
-            Confirmation message
+            Confirmation message with count of marked messages
         """
         services = get_services()
         publish_service = services.publish
@@ -937,16 +968,33 @@ def register_message_routes(app: Flask) -> None:
         result = publish_service.list_plugin_messages()
         messages = result.get("messages", [])
 
-        # Acknowledge all pending messages
-        pending_ids = [m["message_id"] for m in messages if m.get("status") == "pending"]
-        if pending_ids:
-            publish_service.ack_plugin_messages({
-                "message_ids": pending_ids,
-                "status": "read"
-            })
+        # Group pending messages by plugin_id
+        pending_by_plugin: dict[str, list[str]] = {}
+        for m in messages:
+            if m.get("status") == "pending":
+                plugin_id = m.get("plugin_id", "")
+                if plugin_id not in pending_by_plugin:
+                    pending_by_plugin[plugin_id] = []
+                pending_by_plugin[plugin_id].append(m["message_id"])
+
+        # Acknowledge messages for each plugin separately
+        total_marked = 0
+        for plugin_id, message_ids in pending_by_plugin.items():
+            if message_ids:
+                try:
+                    publish_service.ack_plugin_messages({
+                        "plugin_id": plugin_id,
+                        "message_ids": message_ids,
+                        "status": "read"
+                    })
+                    total_marked += len(message_ids)
+                except Exception as e:
+                    import logging
+                    logging.getLogger(__name__).warning(f"Failed to mark messages as read for plugin {plugin_id}: {e}")
 
         return api_success({
-            "message": "全部消息已标记为已读"
+            "message": f"已将 {total_marked} 条消息标记为已读",
+            "marked_count": total_marked
         })
 
     @app.post("/api/messages/clear")
@@ -958,27 +1006,117 @@ def register_message_routes(app: Flask) -> None:
         },
     )
     def clear_all_messages():
-        """Clear all messages.
+        """Clear all messages - permanently delete from database.
 
         Returns:
-            Confirmation message
+            Confirmation message with deleted count
         """
         services = get_services()
         publish_service = services.publish
 
-        # Get all messages and acknowledge them
-        result = publish_service.list_plugin_messages()
-        messages = result.get("messages", [])
-
-        all_ids = [m["message_id"] for m in messages]
-        if all_ids:
-            publish_service.ack_plugin_messages({
-                "message_ids": all_ids,
-                "status": "cleared"
-            })
+        # Get message bridge and clear all messages
+        result = publish_service.message_bridge.clear_all_messages()
+        deleted_count = result.get("deleted_count", 0)
 
         return api_success({
-            "message": "所有消息已清空"
+            "message": f"已清空 {deleted_count} 条消息",
+            "deleted_count": deleted_count,
+        })
+
+    @app.post("/api/messages/clear-read")
+    @handle_route_errors(
+        default_error_code="clear_read_messages_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def clear_read_messages():
+        """Clear all read messages - delete from database.
+
+        Returns:
+            Confirmation message with deleted count
+        """
+        services = get_services()
+        publish_service = services.publish
+
+        # Get message bridge and clear read messages
+        result = publish_service.message_bridge.clear_read_messages()
+        deleted_count = result.get("deleted_count", 0)
+
+        return api_success({
+            "message": f"已删除 {deleted_count} 条已读消息",
+            "deleted_count": deleted_count,
+        })
+
+    @app.post("/api/messages/settings/refresh-interval")
+    @handle_route_errors(
+        default_error_code="save_refresh_interval_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def save_refresh_interval():
+        """Save auto-refresh interval setting to config file.
+
+        Request Body:
+            interval_seconds: Refresh interval in seconds (0 to disable)
+
+        Returns:
+            Confirmation message
+        """
+        from flask import request
+        import json
+
+        payload = request.get_json(silent=True) or {}
+        interval_seconds = payload.get("interval_seconds", 10)
+
+        # Validate
+        if not isinstance(interval_seconds, int) or interval_seconds < 0:
+            return api_error("interval_seconds must be a non-negative integer", code="invalid_interval")
+
+        # Load current config
+        config_path = None
+        try:
+            from src.main.config.loader import get_config_path
+            config_path = get_config_path("messages.json")
+        except Exception:
+            pass
+
+        if not config_path:
+            # Fallback to default path
+            from pathlib import Path
+            config_path = Path(__file__).resolve().parents[4] / "res" / "config" / "messages.json"
+
+        # Read existing config
+        config = {}
+        if config_path.exists():
+            try:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    config = json.load(f)
+            except Exception:
+                config = {}
+
+        # Update refresh settings
+        if "refresh" not in config:
+            config["refresh"] = {}
+
+        config["refresh"]["interval_seconds"] = interval_seconds
+        config["refresh"]["auto_refresh_enabled"] = interval_seconds > 0
+
+        # Save config
+        try:
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(config_path, "w", encoding="utf-8") as f:
+                json.dump(config, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            return api_error(f"保存配置失败: {str(e)}", code="save_failed", status_code=500)
+
+        interval_label = f"{interval_seconds / 60} 分钟" if interval_seconds >= 60 else f"{interval_seconds} 秒" if interval_seconds > 0 else "已关闭"
+        return api_success({
+            "message": f"自动刷新间隔已设置为 {interval_label}",
+            "interval_seconds": interval_seconds
         })
 
     @app.post("/api/messages/<message_id>/read")
@@ -1009,6 +1147,38 @@ def register_message_routes(app: Flask) -> None:
 
         return api_success({
             "message": f"消息已标记为已读"
+        })
+
+    @app.delete("/api/messages/<message_id>")
+    @handle_route_errors(
+        default_error_code="delete_message_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def delete_single_message(message_id: str):
+        """Delete a single message permanently.
+
+        Args:
+            message_id: The message ID to delete
+
+        Returns:
+            Confirmation message
+        """
+        services = get_services()
+        publish_service = services.publish
+
+        # Delete the message using message bridge
+        result = publish_service.message_bridge.delete_messages([message_id])
+        deleted_count = result.get("deleted_count", 0)
+
+        if deleted_count == 0:
+            return api_error(f"消息 {message_id} 不存在", code="message_not_found", status_code=404)
+
+        return api_success({
+            "message": "消息已删除",
+            "deleted_count": deleted_count
         })
 
     @app.post("/api/messages/<message_id>/retry")
@@ -1080,21 +1250,79 @@ def register_message_routes(app: Flask) -> None:
         plugin_id = message.get("plugin_id", "")
         blocks = message.get("blocks", {})
 
-        # Get the resource store
+        # Get the resource store using the same database path as the platform services
         from src.main.publish.message_store import PluginMessageResourceStore
-        resource_store = PluginMessageResourceStore()
+        runtime_db_path = None
+        if services.runtime_db:
+            # Use the platform's runtime_db path
+            runtime_db_path = services.runtime_db.path
+        resource_store = PluginMessageResourceStore(runtime_db_path)
 
-        # Find existing QR resource for this message
+        # Step 1: Poll the plugin to get the latest message data (including updated QR)
+        # This syncs the platform store with the plugin's shared queue
+        try:
+            publish_service.poll_plugin_messages({
+                "plugin_id": plugin_id,
+            })
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to poll plugin for QR refresh: {e}")
+
+        # Step 2: Get the updated message from the platform store
+        result = publish_service.list_plugin_messages()
+        messages = result.get("messages", [])
+        updated_message = next((m for m in messages if m.get("message_id") == message_id), None)
+
+        if updated_message:
+            message = updated_message
+            blocks = message.get("blocks", {})
+
+        # Step 3: Get QR image from updated message blocks
+        qr_image = blocks.get("qr_image_base64", "")
+        qr_title = blocks.get("qr_title", "扫码验证")
+
+        # Step 4: Find existing QR resource for this message
         qr_resources = resource_store.get_resources_by_type(message_id, "qr_code")
 
-        if qr_resources:
-            # Update existing resource
-            resource = qr_resources[0]  # Get the most recent
+        if qr_image:
+            # We have new QR data from the plugin
+            if qr_resources:
+                # Update existing resource with new data
+                resource = resource_store.update_resource(
+                    qr_resources[0].resource_id,
+                    resource_data=qr_image,
+                    expires_at=_calculate_qr_expiry(),
+                    metadata={"title": qr_title},
+                )
+                if resource is None:
+                    # Resource was deleted, create a new one
+                    resource = resource_store.create_resource(
+                        message_id=message_id,
+                        plugin_id=plugin_id,
+                        resource_type="qr_code",
+                        resource_data=qr_image,
+                        mime_type="image/png",
+                        expires_at=_calculate_qr_expiry(),
+                        metadata={"title": qr_title},
+                    )
+            else:
+                # Create a new resource entry
+                resource = resource_store.create_resource(
+                    message_id=message_id,
+                    plugin_id=plugin_id,
+                    resource_type="qr_code",
+                    resource_data=qr_image,
+                    mime_type="image/png",
+                    expires_at=_calculate_qr_expiry(),
+                    metadata={"title": qr_title},
+                )
         else:
-            # Create a new resource entry if message has QR data
-            qr_image = blocks.get("qr_image_base64", "")
-            if not qr_image:
-                # Try to invoke plugin to generate new QR
+            # No QR data in message, try to invoke plugin callback to generate one
+            if qr_resources:
+                # Already has a resource, return it
+                resource = qr_resources[0]
+            else:
+                # Try plugin callback as fallback
                 try:
                     callback_result = publish_service.invoke_action_callback({
                         "message_id": message_id,
@@ -1104,32 +1332,30 @@ def register_message_routes(app: Flask) -> None:
                     if callback_result.get("ok"):
                         qr_data = callback_result.get("qr_data", {})
                         qr_image = qr_data.get("image_base64", "") if qr_data else ""
-                except Exception:
-                    pass
-
-                if qr_image:
-                    # Create resource entry
-                    resource = resource_store.create_resource(
-                        message_id=message_id,
-                        plugin_id=plugin_id,
-                        resource_type="qr_code",
-                        resource_data=qr_image,
-                        mime_type="image/png",
-                        expires_at=_calculate_qr_expiry(),
-                    )
-                else:
-                    # Fallback: return existing data
+                        if qr_image:
+                            resource = resource_store.create_resource(
+                                message_id=message_id,
+                                plugin_id=plugin_id,
+                                resource_type="qr_code",
+                                resource_data=qr_image,
+                                mime_type="image/png",
+                                expires_at=_calculate_qr_expiry(),
+                            )
+                        else:
+                            return api_success({
+                                "message": "插件未返回新的二维码",
+                                "resource_id": None,
+                            })
+                    else:
+                        return api_success({
+                            "message": "无法刷新二维码，插件未提供刷新功能",
+                            "resource_id": None,
+                        })
+                except Exception as e:
                     return api_success({
-                        "message": "无法刷新二维码，插件未提供刷新功能",
+                        "message": f"刷新二维码失败: {str(e)}",
                         "resource_id": None,
                     })
-            else:
-                # Update the resource with new data
-                resource = resource_store.update_resource(
-                    resource.resource_id,
-                    resource_data=qr_image,
-                    expires_at=_calculate_qr_expiry(),
-                )
 
         refreshed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 

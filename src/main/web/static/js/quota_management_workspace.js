@@ -159,7 +159,7 @@
       return `<button type="button" data-act="select-validity" data-create-validity-option="${option.value}" data-validity="${option.value}" class="rounded-lg border-2 ${active ? 'border-accent-purple bg-accent-purple/20' : 'border-dark-600 bg-dark-700/50'} p-2 text-center hover:border-accent-purple/50 transition-all"><div class="text-white font-medium text-sm">${esc(option.label)}</div><div class="text-xs text-gray-400 mt-0.5">${esc(option.description)}</div></button>`;
     }).join('');
 
-    return `<div id="createModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 ${state.createModalOpen ? 'flex' : 'hidden'} items-center justify-center"><div class="glass-panel rounded-2xl w-full max-w-lg m-4 modal-enter max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center p-5 border-b border-dark-600/50 sticky top-0 bg-dark-800/95 backdrop-blur z-10"><div><h3 class="text-lg font-bold text-white">${esc(modal.title)}</h3><p class="text-xs text-gray-500 mt-0.5">${esc(modal.subtitle)}</p></div><button type="button" data-act="close-create" class="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-dark-700">${svg('close', 'w-5 h-5')}</button></div><div class="p-5 space-y-4"><div class="space-y-3"><div class="space-y-1.5"><label class="block text-sm font-medium text-gray-300">${esc(modal.groupNameLabel)} <span class="text-accent-red">*</span></label><input type="text" data-field="group-name" value="${esc(state.form.groupName)}" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all" placeholder="${esc(modal.groupNamePlaceholder)}"></div><div class="space-y-1.5"><label class="block text-sm font-medium text-gray-300">${esc(modal.groupDescLabel)}</label><textarea data-field="group-desc" rows="2" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all resize-none" placeholder="${esc(modal.groupDescPlaceholder)}">${esc(state.form.groupDesc)}</textarea></div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.subscriptionLabel)} <span class="text-accent-red">*</span></label><div class="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto pr-1">${subscriptionOptions}</div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.accountLabel)}</label><div class="relative"><span class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">${svg('search', 'w-4 h-4')}</span><input type="text" data-field="account-search" value="${esc(state.form.accountSearch)}" class="w-full search-input rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none" placeholder="${esc(modal.accountSearchPlaceholder)}"></div><div data-create-search-results class="${state.form.accountSearch.trim() ? '' : 'hidden'} bg-dark-700 border border-dark-600 rounded-lg max-h-32 overflow-y-auto">${renderSearchResults()}</div><div class="selected-accounts bg-dark-700/30 rounded-lg p-3 border border-dark-600/50"><div class="text-xs text-gray-500 mb-2">${esc(modal.selectedAccountsLabel)} <span data-create-selected-count class="text-accent-purple font-mono">${state.form.selectedAccountIds.length}</span> 个账号</div><div data-create-selected-accounts class="flex flex-wrap gap-2">${renderer.renderSelectedAccounts(modal, selectedAccounts)}</div></div></div><div class="space-y-3"><div class="flex items-center justify-between"><label class="block text-sm font-medium text-gray-300">${esc(modal.quotaLimitLabel)}</label><div class="flex items-center gap-2"><span class="text-xs text-gray-500">${esc(modal.quotaLimitEnabledLabel)}</span><button type="button" data-act="toggle-limit" data-create-toggle-limit class="toggle-switch ${state.form.quotaLimitEnabled ? 'active' : ''}"></button></div></div><div data-create-quota-limit-config class="space-y-2 bg-dark-700/30 rounded-lg p-3 border border-dark-600 ${state.form.quotaLimitEnabled ? '' : 'opacity-50 pointer-events-none'}">${quotaLimitRows}<div class="text-xs text-gray-500 bg-dark-600/30 rounded-lg p-2"><span class="text-accent-yellow">提示：</span>${esc(modal.quotaLimitHint)}</div></div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.validityLabel)} <span class="text-accent-red">*</span></label><div class="grid grid-cols-4 gap-2">${validityOptions}</div><div data-create-custom-expiry class="${state.form.validity === 'custom' ? '' : 'hidden'}"><input type="date" data-field="custom-expiry" value="${esc(state.form.customExpiryDate)}" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all"></div><div class="text-xs text-gray-500 bg-dark-700/30 rounded-lg p-2.5 border border-dark-600/50"><div class="flex items-start gap-2"><span class="w-4 h-4 text-accent-red mt-0.5">${svg('info', 'w-4 h-4')}</span><div><span class="text-gray-300 font-medium">${esc(modal.expiryNoticeTitle)}</span><span class="text-gray-400">${esc(modal.expiryNoticeBody)}</span></div></div></div></div></div><div class="flex gap-3 p-5 border-t border-dark-600/50 sticky bottom-0 bg-dark-800/95 backdrop-blur z-10"><button type="button" data-act="close-create" class="flex-1 px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm font-medium">${esc(modal.cancelLabel)}</button><button type="button" data-act="submit-create" class="flex-1 px-4 py-2 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white transition-all text-sm font-medium shadow-lg shadow-accent-purple/20 flex items-center justify-center gap-2">${svg('edit', 'w-4 h-4')}${esc(modal.submitLabel)}</button></div></div></div>`;
+    return `<div id="createModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 ${state.createModalOpen ? 'flex' : 'hidden'} items-center justify-center"><div class="glass-panel rounded-2xl w-full max-w-lg m-4 modal-enter max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center p-5 border-b border-dark-600/50 sticky top-0 bg-dark-800/95 backdrop-blur z-10"><div><h3 class="text-lg font-bold text-white">${esc(modal.title)}</h3><p class="text-xs text-gray-500 mt-0.5">${esc(modal.subtitle)}</p></div><button type="button" data-act="close-create" class="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-dark-700">${svg('close', 'w-5 h-5')}</button></div><div class="p-5 space-y-4"><div class="space-y-3"><div class="space-y-1.5"><label class="block text-sm font-medium text-gray-300">${esc(modal.groupNameLabel)} <span class="text-accent-red">*</span></label><input type="text" data-field="group-name" value="${esc(state.form.groupName)}" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all" placeholder="${esc(modal.groupNamePlaceholder)}"></div><div class="space-y-1.5"><label class="block text-sm font-medium text-gray-300">${esc(modal.groupDescLabel)}</label><textarea data-field="group-desc" rows="2" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all resize-none" placeholder="${esc(modal.groupDescPlaceholder)}">${esc(state.form.groupDesc)}</textarea></div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.subscriptionLabel)} <span class="text-accent-red">*</span></label><div class="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto pr-1">${subscriptionOptions}</div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.accountLabel)}</label><div class="relative"><span class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">${svg('search', 'w-4 h-4')}</span><input type="text" data-field="account-search" value="${esc(state.form.accountSearch)}" class="w-full search-input rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none" placeholder="${esc(modal.accountSearchPlaceholder)}"></div><div data-create-search-results class="${state.form.accountSearch.trim() ? '' : 'hidden'} bg-dark-700 border border-dark-600 rounded-lg max-h-32 overflow-y-auto">${renderSearchResults()}</div><div class="selected-accounts bg-dark-700/30 rounded-lg p-3 border border-dark-600/50"><div class="text-xs text-gray-500 mb-2">${esc(modal.selectedAccountsLabel)} <span data-create-selected-count class="text-accent-purple font-mono">${state.form.selectedAccountIds.length}</span> 个账号</div><div data-create-selected-accounts class="flex flex-wrap gap-2">${renderer.renderSelectedAccounts(modal, selectedAccounts)}</div></div></div><div class="space-y-3"><div class="flex items-center justify-between"><label class="block text-sm font-medium text-gray-300">${esc(modal.quotaLimitLabel)}</label><div class="flex items-center gap-2"><span class="text-xs text-gray-500">${esc(modal.quotaLimitEnabledLabel)}</span><button type="button" data-act="toggle-limit" data-create-toggle-limit class="toggle-switch ${state.form.quotaLimitEnabled ? 'active' : ''}"></button></div></div><div data-create-quota-limit-config class="overflow-hidden transition-all duration-300 ${state.form.quotaLimitEnabled ? 'space-y-2 bg-dark-700/30 rounded-lg p-3 border border-dark-600 max-h-96 opacity-100' : 'max-h-0 opacity-0'}">${quotaLimitRows}<div class="text-xs text-gray-500 bg-dark-600/30 rounded-lg p-2"><span class="text-accent-yellow">提示：</span>${esc(modal.quotaLimitHint)}</div></div></div><div class="space-y-2"><label class="block text-sm font-medium text-gray-300">${esc(modal.validityLabel)} <span class="text-accent-red">*</span></label><div class="grid grid-cols-4 gap-2">${validityOptions}</div><div data-create-custom-expiry class="${state.form.validity === 'custom' ? '' : 'hidden'}"><input type="date" data-field="custom-expiry" value="${esc(state.form.customExpiryDate)}" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple transition-all"></div><div class="text-xs text-gray-500 bg-dark-700/30 rounded-lg p-2.5 border border-dark-600/50"><div class="flex items-start gap-2"><span class="w-4 h-4 text-accent-red mt-0.5">${svg('info', 'w-4 h-4')}</span><div><span class="text-gray-300 font-medium">${esc(modal.expiryNoticeTitle)}</span><span class="text-gray-400">${esc(modal.expiryNoticeBody)}</span></div></div></div></div></div><div class="flex gap-3 p-5 border-t border-dark-600/50 sticky bottom-0 bg-dark-800/95 backdrop-blur z-10"><button type="button" data-act="close-create" class="flex-1 px-4 py-2 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all text-sm font-medium">${esc(modal.cancelLabel)}</button><button type="button" data-act="submit-create" class="flex-1 px-4 py-2 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white transition-all text-sm font-medium shadow-lg shadow-accent-purple/20 flex items-center justify-center gap-2">${svg('edit', 'w-4 h-4')}${esc(modal.submitLabel)}</button></div></div></div>`;
   }
 
   function renderRenewModal() {
@@ -284,8 +284,13 @@
 
     const quotaConfig = modal.querySelector('[data-create-quota-limit-config]');
     if (quotaConfig) {
-      quotaConfig.classList.toggle('opacity-50', !state.form.quotaLimitEnabled);
-      quotaConfig.classList.toggle('pointer-events-none', !state.form.quotaLimitEnabled);
+      if (state.form.quotaLimitEnabled) {
+        quotaConfig.classList.remove('max-h-0', 'opacity-0');
+        quotaConfig.classList.add('max-h-96', 'opacity-100', 'space-y-2', 'bg-dark-700/30', 'rounded-lg', 'p-3', 'border', 'border-dark-600');
+      } else {
+        quotaConfig.classList.add('max-h-0', 'opacity-0');
+        quotaConfig.classList.remove('max-h-96', 'opacity-100', 'space-y-2', 'bg-dark-700/30', 'rounded-lg', 'p-3', 'border', 'border-dark-600');
+      }
     }
 
     modal.querySelectorAll('[data-create-validity-option]').forEach((node) => {
@@ -363,14 +368,40 @@
       toast('请填写必填项：分组名称和选择订阅', 'error');
       return;
     }
-    const result = await requestJson('/api/mock/quotas/groups', { method: 'POST', body: JSON.stringify({ groupName: state.form.groupName, groupDesc: state.form.groupDesc, subscriptionId: state.form.subscriptionId, selectedAccountIds: state.form.selectedAccountIds, quotaLimitEnabled: state.form.quotaLimitEnabled, daily: state.form.daily, weekly: state.form.weekly, monthly: state.form.monthly, validity: state.form.validity, customExpiryDate: state.form.customExpiryDate }) });
-    state.data.quotaGroups.unshift(result.group);
-    recalcSummary();
-    state.pagination.currentPage = 1;
+    const response = await requestJson('/api/mock/quotas/groups', { method: 'POST', body: JSON.stringify({ groupName: state.form.groupName, groupDesc: state.form.groupDesc, subscriptionId: state.form.subscriptionId, selectedAccountIds: state.form.selectedAccountIds, quotaLimitEnabled: state.form.quotaLimitEnabled, daily: state.form.daily, weekly: state.form.weekly, monthly: state.form.monthly, validity: state.form.validity, customExpiryDate: state.form.customExpiryDate }) });
+    const result = response.data || response;
+    if (result.group) {
+      state.data.quotaGroups.unshift(result.group);
+      recalcSummary();
+      state.pagination.currentPage = 1;
+    }
     state.createModalOpen = false;
     resetForm();
     render();
-    toast(result.message, 'success');
+    toast(result.message || '创建成功', 'success');
+  }
+
+  async function deleteGroup(groupId) {
+    if (!confirm('确定要删除该配额分组吗？')) {
+      return;
+    }
+    try {
+      const response = await requestJson(`/api/quotas/groups/${groupId}`, { method: 'DELETE' });
+      const result = response.data || response;
+      // Remove from local state
+      state.data.quotaGroups = state.data.quotaGroups.filter((g) => g.id !== groupId);
+      recalcSummary();
+      // Adjust page if needed
+      const filtered = filteredGroups();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.pagination.pageSize));
+      if (state.pagination.currentPage > totalPages) {
+        state.pagination.currentPage = totalPages;
+      }
+      render();
+      toast(result.message || '已删除配额分组', 'success');
+    } catch (error) {
+      toast('删除失败', 'error');
+    }
   }
 
   async function confirmRenew() {
@@ -396,6 +427,7 @@
     if (act === 'go-page') { state.pagination.currentPage = Number(target.dataset.page); render(); }
     if (act === 'toggle-group-menu') { state.dropdownGroupId = state.dropdownGroupId === target.dataset.groupId ? null : target.dataset.groupId; render(); }
     if (act === 'group-menu') { state.dropdownGroupId = null; render(); toast(`已触发”${target.dataset.menuLabel}”的测试动作`, 'success'); }
+    if (act === 'delete-group') { const groupId = target.dataset.groupId; deleteGroup(groupId); }
     if (act === 'edit-group') toast('进入编辑模式（伪后端演示）', 'success');
     if (act === 'open-renew') {
       const renewType = target.dataset.renewType;

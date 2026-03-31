@@ -111,7 +111,7 @@ def register_quota_routes(app) -> None:
                 }
             },
             "strategyConfig": _build_strategy_config(),
-            "createModal": _build_create_modal_config(),
+            "createModal": _build_create_modal_config(subscriptions),
             "renewModal": _build_renew_modal_config(),
             "pagination": {
                 "prevLabel": "上一页",
@@ -253,11 +253,15 @@ def register_quota_routes(app) -> None:
             except Exception:
                 pass  # Log error but continue
 
-        # Return created group
+        # Return created group - use formatted structure for frontend
         group_dict = quota_service.get_quota_group(group.group_id)
-        group_dict["message"] = f'已创建配额分组"{group.group_name}"'
+        formatted_groups = _format_quota_groups_for_frontend([group_dict])
+        formatted_group = formatted_groups[0] if formatted_groups else {}
 
-        return api_success(group_dict, status_code=201)
+        return api_success({
+            "group": formatted_group,
+            "message": f'已创建配额分组"{group.group_name}"'
+        }, status_code=201)
 
     @app.delete("/api/quotas/groups/<group_id>")
     @handle_route_errors(
@@ -748,8 +752,40 @@ def _build_strategy_config() -> dict[str, Any]:
     }
 
 
-def _build_create_modal_config() -> dict[str, Any]:
-    """Build create modal configuration."""
+def _build_create_modal_config(subscriptions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Build create modal configuration.
+
+    Args:
+        subscriptions: List of valid subscriptions from database to populate subscription options.
+    """
+    # Build subscription options from database if available
+    if subscriptions:
+        subscription_options = []
+        for sub in subscriptions:
+            quota_type = sub.get("quota_type", "time")
+            is_time = quota_type == "time"
+
+            # Build description based on subscription type
+            if is_time:
+                remaining = sub.get("remaining_value", "--")
+                desc = f"剩余 {remaining}"
+            else:
+                remaining = sub.get("remaining_quota", 0)
+                total = sub.get("total_quota", 0)
+                desc = f"{remaining} / {total} 篇剩余"
+
+            subscription_options.append({
+                "id": sub.get("subscription_id", ""),
+                "name": sub.get("subscription_name", "未命名订阅"),
+                "type": quota_type,
+                "typeLabel": "时长卡" if is_time else "余额卡",
+                "description": desc,
+                "tone": "cyan" if is_time else "green"
+            })
+    else:
+        # Fallback to empty list if no subscriptions available
+        subscription_options = []
+
     return {
         "title": "创建配额分组",
         "subtitle": "填写分组信息并选择订阅套餐",
@@ -770,14 +806,11 @@ def _build_create_modal_config() -> dict[str, Any]:
         "expiryNoticeBody": "选择预设天数后，配额将在指定天数后过期。选择自定义日期可精确设置过期时间。",
         "cancelLabel": "取消",
         "submitLabel": "创建分组",
-        "subscriptionOptions": [
-            {"id": "sub-opt-001", "name": "月度基础版", "type": "time", "typeLabel": "时长卡", "description": "每月500篇 · 3账号", "tone": "cyan"},
-            {"id": "sub-opt-002", "name": "余额充值版", "type": "balance", "typeLabel": "余额卡", "description": "1000篇 · 长期有效", "tone": "green"}
-        ],
+        "subscriptionOptions": subscription_options,
         "accountOptions": [
             {"id": "acc_001", "name": "示例账号", "platform": "微信公众号", "avatar": "示", "tone": "purple"}
         ],
-        "defaultQuotaLimit": {"enabled": True, "daily": 10, "weekly": 50, "monthly": 200},
+        "defaultQuotaLimit": {"enabled": False, "daily": 0, "weekly": 0, "monthly": 0},
         "validityOptions": [
             {"value": 7, "label": "7天", "description": "短期试用"},
             {"value": 30, "label": "30天", "description": "标准月卡"},

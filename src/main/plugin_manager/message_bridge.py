@@ -364,6 +364,86 @@ class PluginMessageBridge:
             "total": len(messages),
         }
 
+    def delete_messages(self, message_ids: list[str]) -> dict[str, Any]:
+        """Delete messages from both plugin and platform store.
+
+        Args:
+            message_ids: List of message IDs to delete
+
+        Returns:
+            Dict with deleted count
+        """
+        from src.main.publish.message_store import PluginMessageResourceStore
+
+        if not message_ids:
+            return {"ok": True, "deleted_count": 0}
+
+        # Group messages by plugin_id
+        messages = self.repository.list_messages()
+        plugin_message_map: dict[str, list[str]] = {}
+        for msg in messages:
+            if msg.message_id in message_ids:
+                plugin_id = msg.plugin_id
+                if plugin_id not in plugin_message_map:
+                    plugin_message_map[plugin_id] = []
+                plugin_message_map[plugin_id].append(msg.message_id)
+
+        # Notify each plugin to delete their messages
+        for plugin_id, ids in plugin_message_map.items():
+            try:
+                plugin = resolve_plugin_entry(self._plugin_provider, plugin_id)
+                if hasattr(plugin, "delete_messages"):
+                    plugin.delete_messages({"message_ids": ids})
+            except Exception:
+                pass  # Continue even if plugin deletion fails
+
+        # Delete associated resources (QR codes, etc.)
+        try:
+            resource_store = PluginMessageResourceStore()
+            for message_id in message_ids:
+                resource_store.delete_resources_by_message(message_id)
+        except Exception:
+            pass  # Continue even if resource deletion fails
+
+        # Delete from platform database
+        deleted_count = self.repository.delete_messages(message_ids)
+
+        return {
+            "ok": True,
+            "deleted_count": deleted_count,
+            "deleted_message_ids": message_ids,
+        }
+
+    def clear_all_messages(self) -> dict[str, Any]:
+        """Clear all messages from both plugin and platform store.
+
+        Returns:
+            Dict with deleted count
+        """
+        # Get all message IDs
+        messages = self.repository.list_messages()
+        all_ids = [msg.message_id for msg in messages]
+
+        if not all_ids:
+            return {"ok": True, "deleted_count": 0}
+
+        return self.delete_messages(all_ids)
+
+    def clear_read_messages(self) -> dict[str, Any]:
+        """Clear all read messages (status != 'pending') from both plugin and platform store.
+
+        Returns:
+            Dict with deleted count
+        """
+        # Get all read message IDs (status is not 'pending')
+        messages = self.repository.list_messages()
+        read_ids = [msg.message_id for msg in messages if msg.status != "pending"]
+
+        if not read_ids:
+            return {"ok": True, "deleted_count": 0}
+
+        return self.delete_messages(read_ids)
+
     def _normalize_poll_response(self, plugin_id: str, response: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(response, Mapping):
             raise TypeError("poll_messages(payload) must return a mapping.")

@@ -210,6 +210,7 @@ class TestMessageWebConsole:
             # Determine which blocks to include
             qr_image_base64 = payload.get("qr_image_base64", "")
             qr_title = payload.get("qr_title", "扫码验证")
+            qr_expires_at = payload.get("qr_expires_at")  # QR code expiration time
             flow_steps = payload.get("flow_steps", [])
             error_title = payload.get("error_title", "")
             error_subtitle = payload.get("error_subtitle", "")
@@ -246,6 +247,7 @@ class TestMessageWebConsole:
                     "error": include_error,
                     "qr_image_base64": qr_image_base64,
                     "qr_title": qr_title,
+                    "qr_expires_at": qr_expires_at,
                     "flow_steps": flow_steps,
                     "error_title": error_title,
                     "error_subtitle": error_subtitle,
@@ -394,6 +396,8 @@ class TestMessageWebConsole:
                     current_blocks["qr_image_base64"] = blocks["qr_image_base64"]
                 if "qr_title" in blocks:
                     current_blocks["qr_title"] = blocks["qr_title"]
+                if "qr_expires_at" in blocks:
+                    current_blocks["qr_expires_at"] = blocks["qr_expires_at"]
 
                 # Update flow steps
                 if "flow_steps" in blocks:

@@ -7,6 +7,7 @@
         folderIndex: new Map(),
         currentPath: '',
         activeTagId: '',
+        tagMatchingFiles: null, // 存储标签匹配的完整文件信息数组（全局搜索结果）
         activeFileId: '',
         fileSearchTerm: '',
         tagSearchTerm: '',
@@ -55,7 +56,8 @@
             'publishHistoryList', 'previewQuickActions', 'previewContentContainer', 'folderSettingsModal',
             'folderSettingsName', 'folderCoverPreview', 'folderCoverPlaceholder', 'folderCoverInput',
             'folderPrefixContent', 'folderSuffixContent', 'applyToSubfolders', 'privatePublishModal',
-            'privatePublishFileName', 'privateConfirmCheckbox', 'privateConfirmBtn'
+            'privatePublishFileName', 'privateConfirmCheckbox', 'privateConfirmBtn',
+            'btnEditFile', 'btnLocateFile', 'btnPublishFile', 'btnDeleteFile'
         ];
         ids.forEach((id) => { els[id] = document.getElementById(id); });
         els.batchPublishButton = document.querySelector('button[onclick="batchPublish()"]');
@@ -86,6 +88,12 @@
                 window.closePrivatePublishModal();
             }
         });
+
+        // 快速操作按钮事件绑定
+        els.btnEditFile?.addEventListener('click', () => handleEditFile());
+        els.btnLocateFile?.addEventListener('click', () => handleLocateFile());
+        els.btnPublishFile?.addEventListener('click', () => handlePublishFile());
+        els.btnDeleteFile?.addEventListener('click', () => handleDeleteFile());
     }
 
     async function loadData() {
@@ -103,6 +111,9 @@
 
             // 加载资源仓库配置
             const config = await loadRepositoryConfig();
+
+            // 加载标签统计
+            await loadTagsStatistics();
 
             state.folderIndex = buildFolderIndex();
             state.currentPath = '';
@@ -144,6 +155,39 @@
         } catch (error) {
             showNotification(error instanceof Error ? error.message : '资源仓库数据加载失败', 'error');
         }
+    }
+
+    // 加载标签统计
+    async function loadTagsStatistics() {
+        try {
+            const response = await fetch('/api/articles/tags/stats');
+            const result = await response.json();
+
+            if (result.ok && result.data) {
+                // 更新 tagsPanel.tags
+                if (!state.payload) {
+                    state.payload = {};
+                }
+                if (!state.payload.tagsPanel) {
+                    state.payload.tagsPanel = {};
+                }
+                state.payload.tagsPanel.tags = result.data.tags || [];
+
+                // 重新渲染标签
+                renderTags();
+            }
+        } catch (error) {
+            console.error('加载标签统计失败:', error);
+            // 使用默认标签
+            if (!state.payload.tagsPanel) {
+                state.payload.tagsPanel = { tags: [] };
+            }
+        }
+    }
+
+    // 刷新标签统计（用于标签修改后更新计数）
+    async function refreshTagStats() {
+        await loadTagsStatistics();
     }
 
     function stripComments(value) {
@@ -352,13 +396,93 @@
     }
 
     function renderTags() {
-        const tags = state.payload.tagsPanel.tags.filter((tag) => tag.name.toLowerCase().includes(state.tagSearchTerm));
-        els.tagContainer.innerHTML = tags.map((tag) => {
+        // 获取所有标签，按使用次数排序
+        const allTags = state.payload.tagsPanel.tags || [];
+
+        // 分离系统标签和用户标签
+        const systemTags = allTags.filter(tag => tag.is_system);
+        const userTags = allTags.filter(tag => !tag.is_system)
+            .sort((a, b) => (b.count || 0) - (a.count || 0)); // 按使用次数降序
+
+        // 搜索过滤
+        const searchFilter = state.tagSearchTerm.toLowerCase();
+        const filteredSystemTags = systemTags.filter(tag => tag.name.toLowerCase().includes(searchFilter));
+        const filteredUserTags = userTags.filter(tag => tag.name.toLowerCase().includes(searchFilter));
+
+        // 计算显示限制（约3行，每行约4个标签）
+        const maxUserTags = 10;
+        const showMore = filteredUserTags.length > maxUserTags;
+        const displayUserTags = filteredUserTags.slice(0, maxUserTags);
+
+        // 构建HTML：系统标签 + 用户标签
+        let html = '';
+
+        // 系统标签（常驻在前）
+        filteredSystemTags.forEach(tag => {
             const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
-            return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}</span>`;
-        }).join('') + '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500 transition-all" data-tag="more">+ 更多</span>';
-        els.noTagResult?.classList.toggle('hidden', tags.length > 0);
+            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
+            html += `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+        });
+
+        // 用户标签
+        displayUserTags.forEach(tag => {
+            const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
+            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
+            html += `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+        });
+
+        // 更多按钮
+        if (showMore) {
+            html += '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500 transition-all" data-tag="more" onclick="showMoreTags()">+ 更多</span>';
+        }
+
+        els.tagContainer.innerHTML = html;
+        els.noTagResult?.classList.toggle('hidden', filteredSystemTags.length > 0 || filteredUserTags.length > 0);
     }
+
+    // 显示更多标签（弹窗）
+    window.showMoreTags = () => {
+        const allTags = state.payload.tagsPanel.tags || [];
+        const userTags = allTags.filter(tag => !tag.is_system)
+            .sort((a, b) => (b.count || 0) - (a.count || 0));
+
+        // 创建弹窗
+        let tagsHtml = userTags.map(tag => {
+            const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
+            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
+            return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" onclick="selectTagFromModal('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+        }).join('');
+
+        const modalHtml = `
+            <div id="moreTagsModal" class="fixed inset-0 z-50 flex items-center justify-center">
+                <div class="modal-overlay absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeMoreTagsModal()"></div>
+                <div class="relative bg-dark-800 border border-dark-600 rounded-2xl p-6 w-[480px] max-h-[70vh] shadow-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-white">全部标签</h3>
+                        <button onclick="closeMoreTagsModal()" class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap gap-2 max-h-[50vh] overflow-y-auto custom-scrollbar">
+                        ${tagsHtml}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+    };
+
+    // 从弹窗中选择标签
+    window.selectTagFromModal = (tagId) => {
+        closeMoreTagsModal();
+        toggleTag(tagId);
+    };
+
+    window.closeMoreTagsModal = () => {
+        const modal = document.getElementById('moreTagsModal');
+        if (modal) modal.remove();
+    };
 
     function renderFiles() {
         const files = getVisibleFiles();
@@ -381,14 +505,21 @@
             // 用户自定义标签渲染（逗号分隔，带图标）
             const customTags = (file.tags || []).map(t => typeof t === 'string' ? t : t.name).join(', ');
             const customTagsHtml = customTags ? `<span>•</span><span class="flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>${escapeHtml(customTags)}</span>` : '';
-            return `<div class="file-item${selected} flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" data-file-id="${escapeAttr(file.id)}" onclick="selectFileById('${escapeAttr(file.id)}')"><input type="checkbox" class="checkbox-custom file-checkbox"${checked} onchange="updateFileSelection('${escapeAttr(file.id)}', event)" onclick="event.stopPropagation()"><div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">${fileIcon('w-5 h-5', fileExt)}</div><div class="flex-1 min-w-0"><div class="flex items-center gap-2 mb-1 flex-wrap"><h4 class="text-sm font-medium text-white truncate">${escapeHtml(displayName)}</h4>${renderBadges(file)}</div><div class="flex items-center gap-3 text-xs text-gray-500"><span>${escapeHtml(dateStr)}</span><span>•</span><span>${escapeHtml(file.size)}</span>${customTagsHtml}</div></div><div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><button onclick="openPreviewModal(event, '${escapeAttr(file.id)}')" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">${eyeIcon('w-4 h-4')}</button><button onclick="runQuickAction('编辑文件');event.stopPropagation()" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">${editIcon('w-4 h-4')}</button><button onclick="runQuickAction('删除文件');event.stopPropagation()" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">${deleteIcon('w-4 h-4')}</button></div></div>`;
+            return `<div class="file-item${selected} flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" data-file-id="${escapeAttr(file.id)}" onclick="selectFileById('${escapeAttr(file.id)}')"><input type="checkbox" class="checkbox-custom file-checkbox"${checked} onchange="updateFileSelection('${escapeAttr(file.id)}', event)" onclick="event.stopPropagation()"><div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">${fileIcon('w-5 h-5', fileExt)}</div><div class="flex-1 min-w-0"><div class="flex items-center gap-2 mb-1 flex-wrap"><h4 class="text-sm font-medium text-white truncate">${escapeHtml(displayName)}</h4>${renderBadges(file)}</div><div class="flex items-center gap-3 text-xs text-gray-500"><span>${escapeHtml(dateStr)}</span><span>•</span><span>${escapeHtml(file.size)}</span>${customTagsHtml}</div></div><div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><button onclick="openPreviewModal(event, '${escapeAttr(file.id)}')" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">${eyeIcon('w-4 h-4')}</button><button onclick="editFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">${editIcon('w-4 h-4')}</button><button onclick="deleteFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">${deleteIcon('w-4 h-4')}</button></div></div>`;
         }).join('');
     }
 
     function getVisibleFiles() {
-        // 直接使用 state.payload.files，因为当前目录的文件已通过 updateFileList 更新
+        // 如果选中了标签且有全局匹配的文件列表，直接显示全局匹配的文件
+        if (state.activeTagId && state.tagMatchingFiles && state.tagMatchingFiles.length > 0) {
+            // 全局标签匹配：直接返回后端返回的完整文件信息
+            return state.tagMatchingFiles;
+        }
+
+        // 正常情况：显示当前目录下的文件
         const files = state.payload?.files || [];
-        const activeTagName = resolveTagName(state.activeTagId);
+        const activeTag = state.payload.tagsPanel?.tags?.find((tag) => tag.id === state.activeTagId);
+
         return files.filter((file) => {
             // 搜索源：文件名、摘要、资源类型、状态、用户标签
             const searchSource = [
@@ -404,11 +535,8 @@
                 (state.statusFilter === 'unpublished' && file.status === 'unpublished');
             // 搜索过滤
             const searchOk = !state.fileSearchTerm || searchSource.includes(state.fileSearchTerm);
-            // 标签过滤
-            const tagOk = !activeTagName || (file.tags && file.tags.some(t =>
-                (typeof t === 'string' ? t : t.name) === activeTagName
-            ));
-            return statusOk && searchOk && tagOk;
+
+            return statusOk && searchOk;
         });
     }
 
@@ -460,7 +588,7 @@
             els.platformStatusSection.classList.add('hidden');
             els.platformStatusList.innerHTML = '';
             els.publishHistoryList.innerHTML = '';
-            els.previewQuickActions.innerHTML = '';
+            // 快速操作按钮保持不变，事件处理函数会检查是否选中了文件
             els.previewContentContainer.innerHTML = '<p class="text-gray-500">请选择一个文件以查看预览内容。</p>';
             return;
         }
@@ -488,9 +616,9 @@
         els.platformStatusSection.classList.toggle('hidden', file.status !== 'published');
         els.platformStatusList.innerHTML = (file.platformTargets || []).map((item) => renderPlatformStatus(item)).join('');
         els.publishHistoryList.innerHTML = (file.history || []).map((item) => renderHistory(item)).join('');
-        els.previewQuickActions.innerHTML = (file.preview?.quickActions || []).map((action) => renderQuickAction(action)).join('');
-        const contentLines = file.preview?.contentLines || ['加载中...'];
-        els.previewContentContainer.innerHTML = contentLines.map((line, index) => `<p class="${index < contentLines.length - 1 ? 'mb-2' : ''}${index === 0 ? ' text-white font-medium' : ''}">${escapeHtml(line)}</p>`).join('');
+        // 快速操作按钮已在模板中定义，此处不再动态生成
+        // 内容预览由 loadFileContentPreview 函数单独加载
+        els.previewContentContainer.innerHTML = '<p class="text-white font-medium">加载中...</p>';
     }
 
     // 渲染资源标签（单选）
@@ -562,6 +690,8 @@
                 // 更新文件列表中的标签显示
                 renderFiles();
                 showNotification(result.data?.message || `资源标签已更新为: ${config.label}`, 'success');
+                // 刷新标签统计（系统标签数量可能变化）
+                refreshTagStats();
             } else {
                 showNotification(result.message || '更新资源类型失败', 'error');
             }
@@ -658,6 +788,8 @@
                 // 更新文件列表中的标签显示
                 renderFiles();
                 showNotification(result.data?.message || `已设置为付费资源: ¥${price}`, 'success');
+                // 刷新标签统计（付费资源数量可能变化）
+                refreshTagStats();
             } else {
                 showNotification(result.message || '更新付费资源失败', 'error');
             }
@@ -779,6 +911,8 @@
                 // 更新文件列表中的标签显示
                 renderFiles();
                 showNotification(result.data?.message || `已添加标签: ${tagName}`, 'success');
+                // 刷新标签统计
+                refreshTagStats();
             } else {
                 showNotification(result.message || '添加标签失败', 'error');
             }
@@ -825,6 +959,8 @@
 
                 renderFiles();
                 showNotification(result.data?.message || `已移除标签: ${removedTag}`, 'info');
+                // 刷新标签统计
+                refreshTagStats();
 
                 // 关闭并重新打开弹窗以更新显示
                 closeAddTagModal();
@@ -873,19 +1009,70 @@
         }
     };
 
-    window.toggleTag = (tagId) => {
-        state.activeTagId = state.activeTagId === tagId ? '' : tagId;
+    window.toggleTag = async (tagId) => {
+        console.log('[标签] 切换标签, tagId:', tagId, '当前 activeTagId:', state.activeTagId);
+
+        // 如果点击已选中的标签，取消选中
+        if (state.activeTagId === tagId) {
+            state.activeTagId = '';
+            state.tagMatchingFiles = null; // 清除标签匹配的文件列表
+            renderTags();
+            renderFiles();
+            hydratePreview(resolveFile(state.activeFileId));
+            return;
+        }
+
+        // 选中新标签
+        state.activeTagId = tagId;
+
+        // 获取标签信息
+        const tag = state.payload.tagsPanel?.tags?.find(t => t.id === tagId);
+        if (!tag) {
+            console.warn('[标签] 未找到标签信息');
+            renderTags();
+            renderFiles();
+            return;
+        }
+
+        // 从后端获取包含该标签的所有文件
+        try {
+            const params = new URLSearchParams({
+                tag: tag.name,
+                is_system: tag.is_system ? 'true' : 'false'
+            });
+            const response = await fetch(`/api/articles/tags/files?${params}`);
+            const result = await response.json();
+
+            if (result.ok && result.data) {
+                // 调试：输出后端返回的文件信息
+                console.log('[标签] 后端返回的文件列表:', result.data.files.slice(0, 3));
+                console.log('[标签] 匹配的文件数:', result.data.files.length);
+
+                // 存储完整的文件信息数组（后端已返回完整的文件对象）
+                state.tagMatchingFiles = result.data.files;
+            } else {
+                state.tagMatchingFiles = null;
+                console.warn('[标签] 获取文件列表失败:', result.message);
+            }
+        } catch (error) {
+            console.error('[标签] 获取文件列表出错:', error);
+            state.tagMatchingFiles = null;
+        }
+
         renderTags();
         renderFiles();
         hydratePreview(resolveFile(state.activeFileId));
     };
 
     window.selectFileById = (fileId) => {
+        console.log('[选择文件] fileId:', fileId);
         state.activeFileId = fileId;
         renderFiles();
         hydratePreview(resolveFile(fileId));
         // 从后端加载文件元数据
         loadFileMetadata(fileId);
+        // 加载文件内容预览
+        loadFileContentPreview(fileId);
     };
 
     // 从后端加载文件元数据
@@ -952,6 +1139,109 @@
             }
         } catch (error) {
             console.error('加载文件元数据时出错:', error);
+        }
+    }
+
+    // 加载文件内容预览
+    async function loadFileContentPreview(fileId) {
+        console.log('[预览] 开始加载, fileId:', fileId);
+
+        // 检查元素是否存在
+        if (!els.previewContentContainer) {
+            console.error('[预览] previewContentContainer 元素未找到!');
+            return;
+        }
+
+        const file = resolveFile(fileId);
+        console.log('[预览] 解析到的文件对象:', file);
+
+        if (!file) {
+            console.warn('[预览] 未找到文件对象');
+            els.previewContentContainer.innerHTML = '<p class="text-gray-500">未找到文件</p>';
+            return;
+        }
+
+        // 使用 full_path 或 path
+        const filePath = file.full_path || file.path;
+        console.log('[预览] 文件路径:', filePath);
+
+        if (!filePath) {
+            console.warn('[预览] 文件路径为空, file对象:', file);
+            els.previewContentContainer.innerHTML = '<p class="text-gray-500">文件路径无效</p>';
+            return;
+        }
+
+        // 先显示加载状态
+        els.previewContentContainer.innerHTML = '<p class="text-white font-medium">加载中...</p>';
+
+        try {
+            const url = `${FS_ENDPOINT}/file/preview?path=${encodeURIComponent(filePath)}&max_lines=50&max_chars=3000`;
+            console.log('[预览] 请求 URL:', url);
+
+            const response = await fetch(url);
+            console.log('[预览] 响应状态:', response.status);
+
+            const result = await response.json();
+            console.log('[预览] 响应结果:', result);
+
+            if (result.ok && result.data) {
+                const data = result.data;
+
+                if (data.preview_type === 'unsupported') {
+                    els.previewContentContainer.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-4 text-gray-500">
+                            <svg class="w-8 h-8 mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                            <p class="text-xs">${escapeHtml(data.message || '该文件类型不支持内容预览')}</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 处理内容
+                const content = data.content || '';
+                const lines = content.split('\n');
+
+                // 构建预览 HTML
+                let html = '';
+                const maxDisplayLines = 50;
+
+                lines.slice(0, maxDisplayLines).forEach((line, index) => {
+                    const isFirstLine = index === 0;
+                    const isMarkdownTitle = data.file_type === 'markdown' && line.startsWith('#');
+
+                    // 根据文件类型添加语法高亮类
+                    let lineClass = 'break-all whitespace-pre-wrap';
+                    if (isFirstLine) {
+                        lineClass += ' text-white font-medium';
+                    } else if (isMarkdownTitle) {
+                        lineClass += ' text-accent-cyan font-medium';
+                    }
+
+                    // 转义 HTML，空行显示 &nbsp;
+                    const escapedLine = escapeHtml(line) || '&nbsp;';
+                    html += `<p class="${lineClass} mb-0.5">${escapedLine}</p>`;
+                });
+
+                // 如果内容被截断，显示提示
+                if (data.preview_type === 'partial') {
+                    html += `
+                        <div class="mt-2 pt-2 border-t border-dark-600/50 text-center">
+                            <span class="text-xs text-gray-500">
+                                内容已截断 · 共 ${data.total_lines} 行 · ${data.total_chars} 字符
+                            </span>
+                        </div>
+                    `;
+                }
+
+                els.previewContentContainer.innerHTML = html;
+            } else {
+                els.previewContentContainer.innerHTML = `<p class="text-gray-500">${escapeHtml(result.message || '无法加载预览内容')}</p>`;
+            }
+        } catch (error) {
+            console.error('加载文件预览时出错:', error);
+            els.previewContentContainer.innerHTML = '<p class="text-accent-red">加载预览失败</p>';
         }
     }
 
@@ -1299,6 +1589,7 @@
             id: file.full_path || file.path,
             name: file.name,
             path: file.full_path || file.path,
+            full_path: file.full_path || file.path,
             size: formatFileSize(file.size || 0),
             extension: file.extension || '',
             updatedAt: file.modified_time || new Date().toISOString(),
@@ -1392,6 +1683,8 @@
         if (!file) return;
         state.activeFileId = file.id;
         hydratePreview(file);
+        // 加载文件内容预览
+        loadFileContentPreview(file.id);
         els.previewModal.classList.remove('hidden');
         requestAnimationFrame(() => els.previewModal.querySelector('.modal-content')?.classList.remove('translate-x-full'));
     };
@@ -1489,6 +1782,194 @@
     window.syncToPlatform = (platform, account) => showNotification(`已模拟同步到 ${platform} · ${account}`, 'success');
     window.goToMessageCenter = (messageId) => showNotification(`已模拟跳转到消息中心：${messageId}`, 'info');
     window.runQuickAction = (label) => showNotification(`${state.payload.notifications.quickActionPrefix}${label}`, 'info');
+
+    // 编辑指定文件（供文件列表按钮调用）
+    window.editFileById = async (fileId, event) => {
+        event?.stopPropagation();
+        const file = fileId ? resolveFile(fileId) : null;
+        if (!file?.full_path) {
+            showNotification('文件不存在', 'error');
+            return;
+        }
+        await _doEditFile(file);
+    };
+
+    // 编辑当前预览的文件（供快速操作按钮调用）
+    async function handleEditFile() {
+        const file = state.activeFileId ? resolveFile(state.activeFileId) : null;
+        if (!file?.full_path) {
+            showNotification('请先选择一个文件', 'warning');
+            return;
+        }
+        await _doEditFile(file);
+    }
+
+    // 实际执行编辑文件操作
+    async function _doEditFile(file) {
+        try {
+            const response = await fetch('/api/fs/file/open', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: file.full_path })
+            });
+            const result = await response.json();
+            if (result.ok) {
+                const data = result.data;
+
+                // 如果返回了 Obsidian URL，使用 Obsidian 打开
+                if (data.method === 'obsidian' && data.obsidian_url) {
+                    // 使用 iframe 或 window.location 打开 Obsidian URL
+                    const iframe = document.createElement('iframe');
+                    iframe.style.display = 'none';
+                    iframe.src = data.obsidian_url;
+                    document.body.appendChild(iframe);
+
+                    // 3秒后移除 iframe
+                    setTimeout(() => iframe.remove(), 3000);
+
+                    showNotification(`已在 Obsidian 中打开: ${data.vault}`, 'success');
+                } else {
+                    showNotification(data.message || '已用系统编辑器打开文件', 'success');
+                }
+            } else {
+                showNotification(result.message || '打开文件失败', 'error');
+            }
+        } catch (error) {
+            showNotification('打开文件失败: ' + error.message, 'error');
+        }
+    }
+
+    async function handleLocateFile() {
+        const file = state.activeFileId ? resolveFile(state.activeFileId) : null;
+        if (!file?.full_path) {
+            showNotification('请先选择一个文件', 'warning');
+            return;
+        }
+        try {
+            const response = await fetch('/api/fs/file/locate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: file.full_path })
+            });
+            const result = await response.json();
+            if (result.ok) {
+                showNotification(result.data?.message || '已定位文件', 'success');
+            } else {
+                showNotification(result.message || '定位文件失败', 'error');
+            }
+        } catch (error) {
+            showNotification('定位文件失败: ' + error.message, 'error');
+        }
+    }
+
+    function handlePublishFile() {
+        const file = state.activeFileId ? resolveFile(state.activeFileId) : null;
+        if (!file) {
+            showNotification('请先选择一个文件', 'warning');
+            return;
+        }
+        // TODO: 实现发布逻辑，跳转到发布页面或打开发布对话框
+        showNotification(`即将发布: ${file.name}`, 'info');
+    }
+
+    async function handleDeleteFile() {
+        const file = state.activeFileId ? resolveFile(state.activeFileId) : null;
+        if (!file?.full_path) {
+            showNotification('请先选择一个文件', 'warning');
+            return;
+        }
+        // 打开删除确认弹窗
+        openDeleteFileModal(file);
+    }
+
+    // 打开删除文件确认弹窗
+    function openDeleteFileModal(file) {
+        const modal = document.getElementById('deleteFileModal');
+        const fileNameEl = document.getElementById('deleteFileName');
+        const filePathEl = document.getElementById('deleteFilePath');
+
+        if (fileNameEl) fileNameEl.textContent = file.name || '未命名文件';
+        if (filePathEl) filePathEl.textContent = file.full_path || '';
+
+        modal?.classList.remove('hidden');
+    }
+
+    // 关闭删除文件确认弹窗
+    window.closeDeleteFileModal = () => {
+        const modal = document.getElementById('deleteFileModal');
+        modal?.classList.add('hidden');
+    };
+
+    // 确认删除文件
+    window.confirmDeleteFile = async () => {
+        const file = state.activeFileId ? resolveFile(state.activeFileId) : null;
+        if (!file?.full_path) {
+            showNotification('文件不存在', 'error');
+            closeDeleteFileModal();
+            return;
+        }
+
+        const deleteBtn = document.getElementById('confirmDeleteBtn');
+        if (deleteBtn) {
+            deleteBtn.disabled = true;
+            deleteBtn.innerHTML = `
+                <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                删除中...
+            `;
+        }
+
+        try {
+            const response = await fetch('/api/fs/file/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: file.full_path, force: true })
+            });
+            const result = await response.json();
+
+            if (result.ok) {
+                showNotification(result.data?.message || '文件已移至回收站', 'success');
+                closeDeleteFileModal();
+                // 关闭预览模态框
+                closePreviewModal();
+                // 清除当前预览的文件
+                state.activeFileId = '';
+                // 刷新文件列表
+                await syncDirectoryStatus();
+                renderFiles();
+                hydratePreview(null);
+            } else {
+                showNotification(result.message || result.error?.message || '删除文件失败', 'error');
+            }
+        } catch (error) {
+            showNotification('删除文件失败: ' + error.message, 'error');
+        } finally {
+            // 恢复按钮状态
+            if (deleteBtn) {
+                deleteBtn.disabled = false;
+                deleteBtn.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    确认删除
+                `;
+            }
+        }
+    };
+
+    // 通过文件 ID 删除文件（供文件列表按钮调用）
+    window.deleteFileById = (fileId, event) => {
+        event?.stopPropagation();
+        const file = resolveFile(fileId);
+        if (!file) {
+            showNotification('文件不存在', 'error');
+            return;
+        }
+        // 设置当前活动文件并打开删除确认弹窗
+        state.activeFileId = fileId;
+        openDeleteFileModal(file);
+    };
 
     function updateSelectAllState() {
         const files = getVisibleFiles();

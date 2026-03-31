@@ -12,6 +12,7 @@ const messageCenterState = {
     errorText: '',
     refreshIntervalSeconds: 10,  // Default, will be updated from API
     refreshTimer: null,
+    qrExpiryTimer: null,  // Timer for checking QR code expiration
     isAutoRefreshEnabled: true,
 };
 
@@ -90,16 +91,119 @@ function stopAutoRefresh() {
 }
 
 /**
- * Toggle auto-refresh on/off
+ * Show refresh interval selector dialog
  */
-function toggleAutoRefresh() {
-    messageCenterState.isAutoRefreshEnabled = !messageCenterState.isAutoRefreshEnabled;
-    if (messageCenterState.isAutoRefreshEnabled) {
+async function toggleAutoRefresh() {
+    const currentInterval = messageCenterState.refreshIntervalSeconds;
+    const intervals = [
+        { value: 1, label: '1 秒' },
+        { value: 5, label: '5 秒' },
+        { value: 10, label: '10 秒' },
+        { value: 30, label: '30 秒' },
+        { value: 60, label: '1 分钟' },
+        { value: 0, label: '关闭自动刷新' },
+    ];
+
+    const currentLabel = intervals.find(i => i.value === currentInterval)?.label || `${currentInterval} 秒`;
+
+    // Create dialog
+    const overlay = document.createElement('div');
+    overlay.id = 'refresh-interval-dialog-overlay';
+    overlay.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center';
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            document.body.removeChild(overlay);
+        }
+    };
+
+    overlay.innerHTML = `
+        <div class="glass-panel rounded-2xl p-6 max-w-sm w-full mx-4 border border-dark-600 shadow-2xl">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-accent-cyan/20 flex items-center justify-center">
+                    ${renderIcon('refresh', 'w-5 h-5 text-accent-cyan')}
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-white">自动刷新设置</h3>
+                    <p class="text-xs text-gray-400">当前: ${escapeHtml(currentLabel)}</p>
+                </div>
+            </div>
+            <div class="space-y-2 mb-6">
+                ${intervals.map(i => `
+                    <button
+                        onclick="setRefreshInterval(${i.value})"
+                        class="w-full px-4 py-3 rounded-lg text-left transition-all flex items-center justify-between ${
+                            currentInterval === i.value
+                                ? 'bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/30'
+                                : 'bg-dark-700 text-gray-300 hover:bg-dark-600 border border-dark-600'
+                        }">
+                        <span>${escapeHtml(i.label)}</span>
+                        ${currentInterval === i.value ? renderIcon('check', 'w-4 h-4') : ''}
+                    </button>
+                `).join('')}
+            </div>
+            <div class="flex justify-end">
+                <button onclick="document.getElementById('refresh-interval-dialog-overlay')?.remove()"
+                    class="px-4 py-2 rounded-lg bg-dark-700 text-gray-300 hover:bg-dark-600 transition-all text-sm border border-dark-600">
+                    关闭
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    // Handle Escape key
+    const handleKeydown = (e) => {
+        if (e.key === 'Escape') {
+            document.removeEventListener('keydown', handleKeydown);
+            document.getElementById('refresh-interval-dialog-overlay')?.remove();
+        }
+    };
+    document.addEventListener('keydown', handleKeydown);
+}
+
+/**
+ * Set refresh interval and save to backend
+ * @param {number} seconds - Refresh interval in seconds (0 to disable)
+ */
+async function setRefreshInterval(seconds) {
+    const wasEnabled = messageCenterState.isAutoRefreshEnabled;
+    const newEnabled = seconds > 0;
+
+    // Update local state
+    messageCenterState.refreshIntervalSeconds = seconds;
+    messageCenterState.isAutoRefreshEnabled = newEnabled;
+
+    // Restart timer with new interval
+    stopAutoRefresh();
+    if (newEnabled) {
         startAutoRefresh();
-    } else {
-        stopAutoRefresh();
     }
+
+    // Save to backend
+    try {
+        await fetch(`${MESSAGE_CENTER_ACTION_API}/settings/refresh-interval`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ interval_seconds: seconds })
+        });
+    } catch (e) {
+        console.error('保存刷新设置失败:', e);
+    }
+
+    // Close dialog
+    document.getElementById('refresh-interval-dialog-overlay')?.remove();
+
+    // Re-render
     renderMessageListPanelHeader();
+
+    // Show toast
+    if (seconds > 0) {
+        const label = seconds >= 60 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
+        showToast(`自动刷新已设置为每 ${label}`, 'success');
+    } else {
+        showToast('自动刷新已关闭', 'info');
+    }
 }
 
 /**
@@ -206,6 +310,10 @@ function renderMessagePageHeader() {
                 ${renderIcon('check', 'w-4 h-4')}
                 ${escapeHtml(page.markAllReadLabel)}
             </button>
+            <button onclick="deleteReadMessages()" class="glass-panel hover:bg-accent-orange/20 hover:text-accent-orange text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                ${renderIcon('trash', 'w-4 h-4')}
+                删除已读
+            </button>
             <button onclick="clearAllMessages()" class="glass-panel hover:bg-accent-red/20 hover:text-accent-red text-gray-300 px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
                 ${renderIcon('trash', 'w-4 h-4')}
                 ${escapeHtml(page.clearAllLabel)}
@@ -278,17 +386,19 @@ function renderMessageListPanelHeader() {
         ? `<div class="w-2 h-2 rounded-full bg-accent-green animate-pulse"></div>`
         : `<div class="w-2 h-2 rounded-full bg-gray-500"></div>`;
 
+    const intervalLabel = messageCenterState.isAutoRefreshEnabled
+        ? (messageCenterState.refreshIntervalSeconds >= 60
+            ? `${messageCenterState.refreshIntervalSeconds / 60}分钟`
+            : `${messageCenterState.refreshIntervalSeconds}秒`)
+        : '已关闭';
+
     container.innerHTML = `
         <h3 class="text-lg font-semibold text-white">${escapeHtml(page.listTitle)}</h3>
-        <div class="flex items-center gap-3">
-            <button onclick="toggleAutoRefresh()" class="flex items-center gap-2 text-sm ${messageCenterState.isAutoRefreshEnabled ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-300'} transition-colors cursor-pointer">
-                ${refreshStatus}
-                <span>${escapeHtml(page.autoRefreshLabel)}</span>
-            </button>
-            <button onclick="refreshMessagesManually()" class="p-1.5 rounded-lg hover:bg-dark-700 text-gray-400 hover:text-white transition-all" title="立即刷新">
-                ${renderIcon('refresh', 'w-4 h-4')}
-            </button>
-        </div>
+        <button onclick="toggleAutoRefresh()" class="flex items-center gap-2 text-sm ${messageCenterState.isAutoRefreshEnabled ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-300'} transition-colors cursor-pointer" title="点击设置刷新间隔">
+            ${refreshStatus}
+            <span>自动刷新</span>
+            <span class="text-xs text-gray-500">(${escapeHtml(intervalLabel)})</span>
+        </button>
     `;
 }
 
@@ -361,18 +471,19 @@ function renderMessageList() {
     }
 
     container.innerHTML = visibleMessages.map((message) => `
-        <div class="message-item ${message.unread ? 'message-unread' : ''} group p-5 cursor-pointer" onclick="openMessageDetailById('${escapeAttr(message.id)}')">
+        <div class="message-item group p-5 cursor-pointer relative transition-all duration-200 ${message.unread ? 'bg-gradient-to-r from-accent-purple/5 to-transparent hover:from-accent-purple/10' : 'hover:bg-dark-700/50'}" onclick="openMessageDetailById('${escapeAttr(message.id)}')">
+            ${message.unread ? `<div class="absolute left-0 top-3 bottom-3 w-0.5 bg-gradient-to-b from-accent-purple via-accent-cyan to-accent-purple rounded-full shadow-[0_0_8px_rgba(168,85,247,0.5)]"></div>` : ''}
             <div class="flex items-start gap-4">
-                <div class="w-10 h-10 rounded-xl ${getToneIconContainerClasses(message.tone)} flex items-center justify-center ${getToneTextClasses(message.tone)} flex-shrink-0">
+                <div class="w-10 h-10 rounded-xl ${getToneIconContainerClasses(message.tone)} flex items-center justify-center ${getToneTextClasses(message.tone)} flex-shrink-0 ${message.unread ? 'shadow-lg' : ''}">
                     ${renderIcon(message.icon, 'w-5 h-5')}
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 mb-1">
-                        <h4 class="text-white font-medium">${escapeHtml(message.title)}</h4>
+                        <h4 class="${message.unread ? 'text-white font-semibold' : 'text-gray-200 font-medium'}">${escapeHtml(message.title)}</h4>
                         ${renderStatusBadge(message.statusBadge)}
-                        ${message.unread ? '<span class="w-2 h-2 rounded-full bg-accent-purple status-dot"></span>' : ''}
+                        ${message.unread ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-accent-purple/20 text-accent-purple border border-accent-purple/30">未读</span>' : ''}
                     </div>
-                    <p class="text-sm text-gray-400 mb-2 line-clamp-2">${escapeHtml(message.summary)}</p>
+                    <p class="text-sm ${message.unread ? 'text-gray-300' : 'text-gray-400'} mb-2 line-clamp-2">${escapeHtml(message.summary)}</p>
                     <div class="flex items-center gap-4 text-xs text-gray-500 flex-wrap">
                         ${renderPlatformTags(message.platformTags)}
                         <span>•</span>
@@ -468,11 +579,23 @@ function renderQrSection(qrSection) {
         return '';
     }
 
+    // Check if QR is expired
+    const isExpired = isQrExpired(qrSection);
+
     // Check if custom image is provided
     const customImage = qrSection.customImageBase64 || qrSection.custom_image_base64;
-    const qrImageHtml = customImage
-        ? `<img src="${escapeHtml(customImage)}" alt="QR Code" class="w-48 h-48 rounded-lg">`
-        : `<div class="w-48 h-48 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg flex items-center justify-center relative overflow-hidden">
+
+    // Apply expired styling if needed
+    const containerClass = isExpired ? 'opacity-50' : '';
+    const pulseDotClass = isExpired ? 'bg-accent-red' : 'bg-accent-cyan';
+    const pulseAnimation = isExpired ? '' : 'animate-pulse';
+
+    // Generate QR image HTML with optional expired overlay
+    let qrImageHtml;
+    if (customImage) {
+        qrImageHtml = `<img src="${escapeHtml(customImage)}" alt="QR Code" class="w-48 h-48 rounded-lg ${isExpired ? 'grayscale' : ''}">`;
+    } else {
+        qrImageHtml = `<div class="w-48 h-48 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg flex items-center justify-center relative overflow-hidden">
             <div class="absolute inset-0 grid grid-cols-6 grid-rows-6 gap-1 p-4">
                 <div class="col-span-2 row-span-2 bg-dark-800 rounded"></div>
                 <div class="col-span-1 row-span-1 bg-dark-800 rounded col-start-4"></div>
@@ -489,24 +612,71 @@ function renderQrSection(qrSection) {
                 </div>
             </div>
         </div>`;
+    }
+
+    // Add expired overlay if needed
+    if (isExpired) {
+        qrImageHtml = `
+            <div class="relative">
+                ${qrImageHtml}
+                <div class="absolute inset-0 flex items-center justify-center bg-dark-900/70 rounded-lg">
+                    <div class="text-center">
+                        <div class="w-10 h-10 bg-accent-red/20 rounded-full flex items-center justify-center mx-auto mb-2">
+                            ${renderIcon('close', 'w-6 h-6 text-accent-red')}
+                        </div>
+                        <span class="text-accent-red font-medium text-sm">二维码已失效</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Format expire text with visual indicator
+    const expireText = isExpired ? '二维码已失效，请点击刷新' : (qrSection.expireText || '二维码有效');
+    const expireTextClass = isExpired ? 'text-accent-red' : 'text-gray-500';
 
     return `
-        <div class="mb-6 p-6 bg-dark-700/30 rounded-xl border border-dark-600">
+        <div class="mb-6 p-6 bg-dark-700/30 rounded-xl border border-dark-600 ${containerClass}">
             <h5 class="text-sm font-medium text-gray-400 mb-4 uppercase tracking-wider">${escapeHtml(qrSection.title)}</h5>
             <div class="flex flex-col items-center">
                 <div class="qr-container mb-4 relative">
                     ${qrImageHtml}
-                    <div class="absolute -bottom-2 -right-2 w-6 h-6 bg-accent-cyan rounded-full animate-pulse"></div>
+                    ${!isExpired ? `<div class="absolute -bottom-2 -right-2 w-6 h-6 ${pulseDotClass} rounded-full ${pulseAnimation}"></div>` : ''}
                 </div>
                 <p class="text-sm text-gray-400 text-center mb-2">${escapeHtml(qrSection.instruction)}</p>
-                <p class="text-xs text-gray-500 text-center">${escapeHtml(qrSection.expireText)}</p>
-                <button onclick="refreshQR(this)" class="mt-4 px-4 py-2 rounded-lg bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30 transition-all text-sm flex items-center gap-2">
+                <p id="qrExpireText" class="text-xs ${expireTextClass} text-center">${escapeHtml(expireText)}</p>
+                <button onclick="refreshQR(this)" class="mt-4 px-4 py-2 rounded-lg ${isExpired ? 'bg-accent-red/20 text-accent-red hover:bg-accent-red/30' : 'bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30'} transition-all text-sm flex items-center gap-2">
                     ${renderIcon('refresh', 'w-4 h-4')}
-                    ${escapeHtml(qrSection.refreshLabel)}
+                    ${isExpired ? '重新获取' : escapeHtml(qrSection.refreshLabel)}
                 </button>
             </div>
         </div>
     `;
+}
+
+/**
+ * Check if QR code is expired
+ * @param {Object} qrSection - The QR section object
+ * @returns {boolean} True if expired
+ */
+function isQrExpired(qrSection) {
+    // Check explicit isExpired flag first
+    if (qrSection.isExpired === true) {
+        return true;
+    }
+
+    // Check expiresAt timestamp
+    const expiresAt = qrSection.expiresAt || qrSection.expires_at;
+    if (!expiresAt) {
+        return false;
+    }
+
+    try {
+        const expiryTime = parseIsoDatetime(expiresAt);
+        return new Date() > expiryTime;
+    } catch (e) {
+        return false;
+    }
 }
 
 function renderFlowSection(title, steps) {
@@ -658,8 +828,13 @@ async function openMessageDetailById(messageId) {
     messageCenterState.drawerOpen = true;
     renderMessageDrawer();
 
-    // Mark message as read if it's unread
+    // Start QR expiry timer if message has QR section
     const message = getCurrentMessage();
+    if (message?.detail?.qrSection) {
+        startQrExpiryTimer();
+    }
+
+    // Mark message as read if it's unread
     if (message && message.unread) {
         try {
             await fetch(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(messageId)}/read`, {
@@ -672,6 +847,10 @@ async function openMessageDetailById(messageId) {
 
             // Update local state
             message.unread = false;
+            // Remove 'unread' from filters array
+            if (Array.isArray(message.filters)) {
+                message.filters = message.filters.filter(f => f !== 'unread');
+            }
             if (messageCenterState.unreadCount > 0) {
                 messageCenterState.unreadCount -= 1;
             }
@@ -687,53 +866,328 @@ async function openMessageDetailById(messageId) {
 
 function closeDrawer() {
     messageCenterState.drawerOpen = false;
+    stopQrExpiryTimer();
     renderMessageDrawer();
 }
 
+/**
+ * Start QR expiry check timer
+ */
+function startQrExpiryTimer() {
+    stopQrExpiryTimer();  // Clear any existing timer
+
+    // Do an immediate update
+    const currentMessage = getCurrentMessage();
+    if (currentMessage?.detail?.qrSection) {
+        updateQrExpireText(currentMessage.detail.qrSection);
+    }
+
+    // Check every second if QR is expired and update countdown
+    messageCenterState.qrExpiryTimer = setInterval(() => {
+        const currentMessage = getCurrentMessage();
+        if (currentMessage?.detail?.qrSection) {
+            const qrSection = currentMessage.detail.qrSection;
+            const wasExpired = qrSection._wasExpired || false;
+            const isExpired = isQrExpired(qrSection);
+
+            // Update the expire text with real-time countdown
+            const expireInfo = updateQrExpireText(qrSection);
+
+            // Update DOM directly to avoid full re-render
+            const expireTextEl = document.getElementById('qrExpireText');
+            if (expireTextEl && expireInfo) {
+                expireTextEl.textContent = expireInfo.text;
+                // Update class if expired
+                if (expireInfo.isExpired && !expireTextEl.classList.contains('text-accent-red')) {
+                    expireTextEl.classList.remove('text-gray-500');
+                    expireTextEl.classList.add('text-accent-red');
+                }
+            }
+
+            // If expiration state changed, re-render
+            if (wasExpired !== isExpired) {
+                qrSection._wasExpired = isExpired;
+                renderMessageDrawer();
+            }
+        }
+    }, 1000);
+}
+
+/**
+ * Parse ISO datetime string to Date object, handling missing timezone.
+ * If no timezone info, assumes UTC.
+ * @param {string} isoString - ISO datetime string
+ * @returns {Date} Parsed Date object
+ */
+function parseIsoDatetime(isoString) {
+    if (!isoString) return null;
+    // If no timezone info (no Z, no +/-offset), append Z to treat as UTC
+    if (!isoString.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(isoString)) {
+        return new Date(isoString + 'Z');
+    }
+    return new Date(isoString);
+}
+
+/**
+ * Update QR expire text with real-time countdown
+ * @returns {Object|null} { text, isExpired } or null if no expiration
+ */
+function updateQrExpireText(qrSection) {
+    if (!qrSection) return null;
+
+    const expiresAt = qrSection.expiresAt || qrSection.expires_at;
+    if (!expiresAt) {
+        qrSection.expireText = '二维码长期有效';
+        return { text: qrSection.expireText, isExpired: false };
+    }
+
+    try {
+        const expiryTime = parseIsoDatetime(expiresAt);
+        const now = new Date();
+        const deltaMs = expiryTime - now;
+
+        if (deltaMs <= 0) {
+            qrSection.expireText = '二维码已失效，请点击刷新';
+            qrSection.isExpired = true;
+            return { text: qrSection.expireText, isExpired: true };
+        }
+
+        const totalSeconds = Math.floor(deltaMs / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        qrSection.expireText = `二维码将在 ${minutes}:${seconds.toString().padStart(2, '0')} 后过期`;
+        qrSection.isExpired = false;
+        return { text: qrSection.expireText, isExpired: false };
+    } catch (e) {
+        qrSection.expireText = '二维码有效';
+        return { text: qrSection.expireText, isExpired: false };
+    }
+}
+
+/**
+ * Stop QR expiry check timer
+ */
+function stopQrExpiryTimer() {
+    if (messageCenterState.qrExpiryTimer) {
+        clearInterval(messageCenterState.qrExpiryTimer);
+        messageCenterState.qrExpiryTimer = null;
+    }
+}
+
 async function markAllRead() {
-    const response = await postMessageAction(`${MESSAGE_CENTER_ACTION_API}/mark-all-read`);
-    messageCenterState.messages.forEach((message) => {
-        message.unread = false;
+    try {
+        const response = await fetch(`${MESSAGE_CENTER_ACTION_API}/mark-all-read`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+
+        // Update local state
+        messageCenterState.messages.forEach((message) => {
+            message.unread = false;
+            // Remove 'unread' from filters array
+            if (Array.isArray(message.filters)) {
+                message.filters = message.filters.filter(f => f !== 'unread');
+            }
+        });
+        messageCenterState.unreadCount = 0;
+
+        renderMessageCenterPage();
+
+        if (data?.data?.message) {
+            showToast(data.data.message, 'success');
+        }
+    } catch (e) {
+        console.error('Failed to mark all as read:', e);
+        showToast('标记已读失败', 'error');
+    }
+}
+
+async function deleteReadMessages() {
+    const readCount = messageCenterState.messages.filter(m => !m.unread).length;
+
+    if (readCount === 0) {
+        showToast('没有已读消息可删除', 'info');
+        return;
+    }
+
+    const confirmed = await showConfirmDialog({
+        title: '删除已读',
+        message: `确定要删除 ${readCount} 条已读消息吗？此操作不可恢复。`,
+        confirmText: '删除',
+        cancelText: '取消',
+        tone: 'orange'
     });
-    messageCenterState.unreadCount = 0;
-    renderMessageCenterPage();
-    if (response?.message) {
-        window.alert(response.message);
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${MESSAGE_CENTER_ACTION_API}/clear-read`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+
+        // Remove read messages from local state
+        messageCenterState.messages = messageCenterState.messages.filter((message) => message.unread);
+
+        renderMessageCenterPage();
+
+        if (data?.data?.message) {
+            showToast(data.data.message, 'success');
+        }
+    } catch (e) {
+        console.error('Failed to delete read messages:', e);
+        showToast('删除已读消息失败', 'error');
     }
 }
 
 async function clearAllMessages() {
-    if (!window.confirm(getInteractionText('clearConfirm', '确定要清空所有消息吗？此操作不可恢复。'))) {
+    const confirmed = await showConfirmDialog({
+        title: '清空消息',
+        message: '确定要清空所有消息吗？此操作不可恢复。',
+        confirmText: '清空',
+        cancelText: '取消',
+        tone: 'red'
+    });
+
+    if (!confirmed) {
         return;
     }
 
-    const response = await postMessageAction(`${MESSAGE_CENTER_ACTION_API}/clear`);
-    messageCenterState.messages = [];
-    messageCenterState.unreadCount = 0;
-    messageCenterState.drawerOpen = false;
-    messageCenterState.currentMessageId = null;
+    try {
+        const response = await fetch(`${MESSAGE_CENTER_ACTION_API}/clear`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
 
-    const cards = messageCenterState.pageData?.overviewCards || [];
-    cards.forEach((card) => {
-        card.value = '0';
-    });
+        messageCenterState.messages = [];
+        messageCenterState.unreadCount = 0;
+        messageCenterState.drawerOpen = false;
+        messageCenterState.currentMessageId = null;
 
-    renderMessageCenterPage();
-    if (response?.message) {
-        window.alert(response.message);
+        const cards = messageCenterState.pageData?.overviewCards || [];
+        cards.forEach((card) => {
+            card.value = '0';
+        });
+
+        renderMessageCenterPage();
+
+        if (data?.data?.message) {
+            showToast(data.data.message, 'success');
+        }
+    } catch (e) {
+        console.error('Failed to clear messages:', e);
+        showToast('清空消息失败', 'error');
     }
+}
+
+/**
+ * Show a custom confirmation dialog
+ * @param {Object} options - Dialog options
+ * @param {string} options.title - Dialog title
+ * @param {string} options.message - Dialog message
+ * @param {string} options.confirmText - Confirm button text
+ * @param {string} options.cancelText - Cancel button text
+ * @param {string} options.tone - Tone for confirm button ('red', 'cyan', etc.)
+ * @returns {Promise<boolean>} True if confirmed, false if cancelled
+ */
+function showConfirmDialog(options) {
+    const { title, message, confirmText = '确定', cancelText = '取消', tone = 'red' } = options;
+
+    return new Promise((resolve) => {
+        // Create dialog overlay
+        const overlay = document.createElement('div');
+        overlay.id = 'confirm-dialog-overlay';
+        overlay.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center';
+        overlay.onclick = (e) => {
+            if (e.target === overlay) {
+                cleanup(false);
+            }
+        };
+
+        const toneClasses = {
+            red: 'bg-accent-red/20 text-accent-red hover:bg-accent-red/30 border-accent-red/30',
+            cyan: 'bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30 border-accent-cyan/30',
+            purple: 'bg-accent-purple/20 text-accent-purple hover:bg-accent-purple/30 border-accent-purple/30',
+        };
+
+        const dialog = document.createElement('div');
+        dialog.className = 'glass-panel rounded-2xl p-6 max-w-sm w-full mx-4 border border-dark-600 shadow-2xl';
+        dialog.innerHTML = `
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-accent-red/20 flex items-center justify-center">
+                    ${renderIcon('warning', 'w-5 h-5 text-accent-red')}
+                </div>
+                <h3 class="text-lg font-semibold text-white">${escapeHtml(title)}</h3>
+            </div>
+            <p class="text-gray-400 text-sm mb-6 leading-relaxed">${escapeHtml(message)}</p>
+            <div class="flex gap-3 justify-end">
+                <button id="dialog-cancel" class="px-4 py-2 rounded-lg bg-dark-700 text-gray-300 hover:bg-dark-600 transition-all text-sm border border-dark-600">
+                    ${escapeHtml(cancelText)}
+                </button>
+                <button id="dialog-confirm" class="px-4 py-2 rounded-lg ${toneClasses[tone] || toneClasses.red} transition-all text-sm border">
+                    ${escapeHtml(confirmText)}
+                </button>
+            </div>
+        `;
+
+        function cleanup(result) {
+            document.body.removeChild(overlay);
+            resolve(result);
+        }
+
+        dialog.querySelector('#dialog-cancel').onclick = () => cleanup(false);
+        dialog.querySelector('#dialog-confirm').onclick = () => cleanup(true);
+
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        // Focus confirm button
+        dialog.querySelector('#dialog-confirm').focus();
+
+        // Handle Escape key
+        const handleKeydown = (e) => {
+            if (e.key === 'Escape') {
+                document.removeEventListener('keydown', handleKeydown);
+                cleanup(false);
+            } else if (e.key === 'Enter') {
+                document.removeEventListener('keydown', handleKeydown);
+                cleanup(true);
+            }
+        };
+        document.addEventListener('keydown', handleKeydown);
+    });
 }
 
 async function deleteMessageById(event, messageId) {
     event.stopPropagation();
 
-    if (!window.confirm(getInteractionText('deleteConfirm', '确定要删除这条消息吗？'))) {
+    const confirmed = await showConfirmDialog({
+        title: '删除消息',
+        message: '确定要删除这条消息吗？此操作不可恢复。',
+        confirmText: '删除',
+        cancelText: '取消',
+        tone: 'red'
+    });
+
+    if (!confirmed) {
         return;
     }
 
-    await postMessageAction(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(messageId)}/dismiss`);
-    removeMessageLocally(messageId);
-    renderMessageCenterPage();
+    try {
+        await fetch(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(messageId)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        removeMessageLocally(messageId);
+        renderMessageCenterPage();
+    } catch (e) {
+        console.error('Failed to delete message:', e);
+    }
 }
 
 async function dismissMessage() {
@@ -742,9 +1196,28 @@ async function dismissMessage() {
         return;
     }
 
-    await postMessageAction(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(currentMessage.id)}/dismiss`);
-    removeMessageLocally(currentMessage.id);
-    renderMessageCenterPage();
+    const confirmed = await showConfirmDialog({
+        title: '删除消息',
+        message: '确定要删除这条消息吗？此操作不可恢复。',
+        confirmText: '删除',
+        cancelText: '取消',
+        tone: 'red'
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        await fetch(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(currentMessage.id)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        removeMessageLocally(currentMessage.id);
+        renderMessageCenterPage();
+    } catch (e) {
+        console.error('Failed to delete message:', e);
+    }
 }
 
 function removeMessageLocally(messageId) {
@@ -798,7 +1271,32 @@ async function refreshQR(button) {
 
     try {
         const response = await postMessageAction(`${MESSAGE_CENTER_ACTION_API}/${encodeURIComponent(currentMessage.id)}/refresh-qr`);
-        currentMessage.detail.qrSection.expireText = response.expireText || currentMessage.detail.qrSection.expireText;
+
+        // Response structure: { ok: true, data: { image_base64, expires_at, expire_text, ... } }
+        const data = response.data || response;
+        const qrSection = currentMessage.detail.qrSection;
+
+        // Update QR image if new data is returned
+        if (data.image_base64) {
+            qrSection.customImageBase64 = data.image_base64;
+            // Also update the alternative field name for compatibility
+            qrSection.custom_image_base64 = data.image_base64;
+        }
+
+        // Update expires_at timestamp (critical for countdown timer)
+        if (data.expires_at) {
+            qrSection.expiresAt = data.expires_at;
+            qrSection.expires_at = data.expires_at;
+        }
+
+        // Reset isExpired flag
+        qrSection.isExpired = false;
+
+        // Update expire text
+        if (data.expire_text) {
+            qrSection.expireText = data.expire_text;
+        }
+
         renderMessageDrawer();
     } finally {
         button.innerHTML = originalHtml;
@@ -959,6 +1457,51 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
     return escapeHtml(value).replace(/`/g, '&#96;');
+}
+
+/**
+ * Show a toast notification
+ * @param {string} message - Toast message
+ * @param {string} type - Toast type ('success', 'error', 'info')
+ */
+function showToast(message, type = 'info') {
+    // Remove existing toast
+    const existingToast = document.getElementById('custom-toast');
+    if (existingToast) {
+        document.body.removeChild(existingToast);
+    }
+
+    const typeConfig = {
+        success: { icon: 'check', bg: 'bg-accent-green/20', text: 'text-accent-green', border: 'border-accent-green/30' },
+        error: { icon: 'close', bg: 'bg-accent-red/20', text: 'text-accent-red', border: 'border-accent-red/30' },
+        info: { icon: 'info', bg: 'bg-accent-cyan/20', text: 'text-accent-cyan', border: 'border-accent-cyan/30' }
+    };
+
+    const config = typeConfig[type] || typeConfig.info;
+
+    const toast = document.createElement('div');
+    toast.id = 'custom-toast';
+    toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 ${config.bg} ${config.text} ${config.border} border rounded-xl px-5 py-3 shadow-2xl flex items-center gap-3 animate-fade-in`;
+    toast.innerHTML = `
+        ${renderIcon(config.icon, 'w-5 h-5')}
+        <span class="text-sm font-medium">${escapeHtml(message)}</span>
+    `;
+
+    document.body.appendChild(toast);
+
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(-50%) translateY(10px)';
+            toast.style.transition = 'all 0.3s ease';
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    document.body.removeChild(toast);
+                }
+            }, 300);
+        }
+    }, 3000);
 }
 
 // Visibility change detection for auto-refresh control

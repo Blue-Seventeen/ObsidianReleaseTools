@@ -299,6 +299,7 @@ class TestMessageGeneratorPlugin:
                 - category: Message category - log/auth/publish/quota (default: log)
                 - qr_image_base64: Base64 encoded QR code image (optional)
                 - qr_title: QR section title (default: "扫码验证")
+                - qr_expires_at: QR code expiration timestamp in ISO format (optional, default: 5 minutes from now)
                 - flow_steps: List of custom flow steps (optional)
                     - title: Step title
                     - description: Step description
@@ -324,6 +325,22 @@ class TestMessageGeneratorPlugin:
         # QR code configuration
         qr_image_base64 = payload.get("qr_image_base64", "")
         qr_title = payload.get("qr_title", "扫码验证")
+        # Support both qr_expires_at (ISO timestamp) and qr_expires_in_seconds (relative seconds)
+        qr_expires_at = payload.get("qr_expires_at")
+        qr_expires_in_seconds = payload.get("qr_expires_in_seconds")
+        if not qr_expires_at and qr_image_base64:
+            from datetime import datetime, timedelta, timezone
+            if qr_expires_in_seconds is not None:
+                # Use the provided seconds to calculate expiration
+                try:
+                    seconds = int(qr_expires_in_seconds)
+                    qr_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S")
+                except (ValueError, TypeError):
+                    # Fallback to default 5 minutes
+                    qr_expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S")
+            else:
+                # Default QR expiration: 5 minutes from now
+                qr_expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S")
 
         # Custom flow steps
         flow_steps = payload.get("flow_steps", [])
@@ -367,6 +384,7 @@ class TestMessageGeneratorPlugin:
                 "error": include_error,
                 "qr_image_base64": qr_image_base64,
                 "qr_title": qr_title,
+                "qr_expires_at": qr_expires_at,
                 "flow_steps": flow_steps,
                 "error_title": error_title,
                 "error_subtitle": error_subtitle,
@@ -411,6 +429,29 @@ class TestMessageGeneratorPlugin:
         return {
             "ok": True,
             "cleared_count": count,
+        }
+
+    def delete_messages(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Delete specific messages from the queue.
+
+        Args:
+            payload: Dict with message_ids to delete
+
+        Returns:
+            Dict with deleted count.
+        """
+        payload = payload or {}
+        message_ids = list(payload.get("message_ids") or [])
+
+        deleted_count = 0
+        for message_id in message_ids:
+            if self._queue.delete_message(message_id):
+                deleted_count += 1
+
+        return {
+            "ok": True,
+            "deleted_count": deleted_count,
+            "deleted_message_ids": message_ids[:deleted_count],
         }
 
     def poll_messages(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:

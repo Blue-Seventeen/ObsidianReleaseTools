@@ -76,7 +76,17 @@
       "Bash(node --check src/main/web/static/js/quota_management_workspace.js)",
       "Bash(node --check \"G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/src/main/web/static/js/quota_management_workspace.js\")",
       "Bash(node --check \"G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/src/main/web/static/js/quota_management_renderer.js\")",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /F /PID 18928 /PID 25152 /PID 39164 /PID 27540 /PID 25460)",
+      "Bash(for pid:*)",
+      "Bash(do taskkill:*)",
+      "Bash(findstr \"LISTENING\")",
+      "Bash(findstr -E \"5000 5001 5002 8080 3000\")",
+      "Bash(tasklist)",
+      "Bash(findstr -i \"python node electron\")",
+      "Bash(tasklist:*)"
     ]
   }
 }

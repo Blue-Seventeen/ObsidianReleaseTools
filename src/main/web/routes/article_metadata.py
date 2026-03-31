@@ -7,6 +7,8 @@
 - 非 Markdown 文件：运行时数据库 ({仓库根路径}/.Hack3rxReleaseTools/runtime.db)
 """
 
+from datetime import datetime
+
 from flask import Flask, request
 
 from src.main.web.routes.utils import (
@@ -289,3 +291,272 @@ def register_article_metadata_routes(app: Flask) -> None:
             })
         else:
             return api_error("移除标签失败", code="remove_failed", status_code=500)
+
+    @app.get("/api/articles/tags/stats")
+    @handle_route_errors(default_error_code="tags_stats_error")
+    def get_tags_statistics():
+        """获取仓库中所有标签的使用统计
+
+        Query Parameters:
+            include_system: 是否包含系统标签（默认 true）
+
+        Returns:
+            tags: 标签列表，按使用次数降序排列
+                [{name, tone, count, is_system}, ...]
+        """
+        import json
+        from collections import Counter
+        from pathlib import Path
+
+        repo_path = _get_repository_path()
+        if not repo_path:
+            return api_error("未配置仓库路径", code="missing_repository", status_code=400)
+
+        include_system = request.args.get("include_system", "true").lower() == "true"
+
+        # 统计标签使用次数
+        tag_counter: Counter = Counter()
+        tag_tones: dict[str, str] = {}  # 记录每个标签的颜色
+
+        # 1. 从 Markdown 文件中提取标签
+        repo = Path(repo_path)
+        service = get_article_metadata_service(repository_path=repo_path)
+
+        if repo.exists():
+            for md_file in repo.rglob("*.md"):
+                # 跳过隐藏目录
+                if any(part.startswith(".") for part in md_file.parts):
+                    continue
+
+                block = service.read_file_metadata(md_file)
+                if block and block.tags:
+                    for tag in block.tags:
+                        tag_counter[tag.name] += 1
+                        if tag.tone:
+                            tag_tones[tag.name] = tag.tone
+
+        # 2. 从运行时数据库中提取标签（非 Markdown 文件）
+        from src.main.articles.metadata_repository import get_metadata_repository
+
+        db_repo = get_metadata_repository(repo_path)
+
+        # 获取所有记录
+        cursor = db_repo.conn.cursor()
+        cursor.execute("SELECT tags_json FROM file_metadata WHERE tags_json IS NOT NULL")
+
+        for row in cursor.fetchall():
+            try:
+                tags_data = json.loads(row["tags_json"])
+                for tag in tags_data:
+                    name = tag.get("name") if isinstance(tag, dict) else str(tag)
+                    tone = tag.get("tone", "purple") if isinstance(tag, dict) else "purple"
+                    if name:
+                        tag_counter[name] += 1
+                        if tone:
+                            tag_tones[name] = tone
+            except (json.JSONDecodeError, TypeError):
+                pass
+
+        # 3. 构建结果列表
+        result = []
+
+        # 系统标签（常驻）
+        system_tags = [
+            {"name": "付费资源", "tone": "orange", "is_system": True},
+            {"name": "私密资源", "tone": "red", "is_system": True},
+        ]
+
+        if include_system:
+            for sys_tag in system_tags:
+                # 计算系统标签对应的实际使用数量（通过 resource_type 统计）
+                count = 0
+                if sys_tag["name"] == "付费资源":
+                    # 统计 resource_type == "paid" 的文件数
+                    cursor.execute("SELECT COUNT(*) FROM file_metadata WHERE resource_type = 'paid'")
+                    count = cursor.fetchone()[0] or 0
+                elif sys_tag["name"] == "私密资源":
+                    # 统计 resource_type == "private" 的文件数
+                    cursor.execute("SELECT COUNT(*) FROM file_metadata WHERE resource_type = 'private'")
+                    count = cursor.fetchone()[0] or 0
+
+                result.append({
+                    "id": f"system-{sys_tag['name']}",
+                    "name": sys_tag["name"],
+                    "tone": sys_tag["tone"],
+                    "count": count,
+                    "is_system": True,
+                })
+
+        # 用户标签（按使用次数排序）
+        for name, count in tag_counter.most_common():
+            # 排除系统标签名称
+            if name in ["付费资源", "私密资源"]:
+                continue
+
+            result.append({
+                "id": f"tag-{name}",
+                "name": name,
+                "tone": tag_tones.get(name, "purple"),
+                "count": count,
+                "is_system": False,
+            })
+
+        return api_success({
+            "tags": result,
+            "total": len(result),
+        })
+
+    @app.get("/api/articles/tags/files")
+    @handle_route_errors(default_error_code="tag_files_error")
+    def get_files_by_tag():
+        """根据标签获取文件列表
+
+        Query Parameters:
+            tag: 标签名称（必填）
+            is_system: 是否为系统标签（默认 false）
+
+        Returns:
+            files: 包含该标签的文件路径列表
+        """
+        from pathlib import Path
+
+        repo_path = _get_repository_path()
+        if not repo_path:
+            return api_error("未配置仓库路径", code="missing_repository", status_code=400)
+
+        tag_name = request.args.get("tag")
+        if not tag_name:
+            return api_error("tag is required", code="missing_tag", status_code=400)
+
+        is_system = request.args.get("is_system", "false").lower() == "true"
+
+        file_paths = set()
+
+        if is_system:
+            # 系统标签：按 resource_type 过滤
+            from src.main.articles.metadata_repository import get_metadata_repository
+
+            db_repo = get_metadata_repository(repo_path)
+            resource_type = ""
+
+            if tag_name == "付费资源":
+                resource_type = "paid"
+            elif tag_name == "私密资源":
+                resource_type = "private"
+
+            if resource_type:
+                # 从数据库获取
+                file_paths.update(db_repo.get_files_by_resource_type(resource_type))
+
+                # 从 Markdown 文件获取（遍历所有 md 文件）
+                repo = Path(repo_path)
+                service = get_article_metadata_service(repository_path=repo_path)
+
+                if repo.exists():
+                    for md_file in repo.rglob("*.md"):
+                        if any(part.startswith(".") for part in md_file.parts):
+                            continue
+
+                        block = service.read_file_metadata(md_file)
+                        if block and block.resource_type == resource_type:
+                            file_paths.add(str(md_file.resolve()))
+        else:
+            # 用户标签：按 tags 字段过滤
+            from src.main.articles.metadata_repository import get_metadata_repository
+
+            db_repo = get_metadata_repository(repo_path)
+
+            # 从数据库获取
+            file_paths.update(db_repo.get_files_by_tag(tag_name))
+
+            # 从 Markdown 文件获取
+            repo = Path(repo_path)
+            service = get_article_metadata_service(repository_path=repo_path)
+
+            if repo.exists():
+                for md_file in repo.rglob("*.md"):
+                    if any(part.startswith(".") for part in md_file.parts):
+                        continue
+
+                    block = service.read_file_metadata(md_file)
+                    if block and block.tags:
+                        for tag in block.tags:
+                            if tag.name == tag_name:
+                                file_paths.add(str(md_file.resolve()))
+                                break
+
+        # 格式化文件大小
+        def format_file_size(bytes_size: int) -> str:
+            if bytes_size == 0:
+                return "0 B"
+            k = 1024
+            sizes = ["B", "KB", "MB", "GB"]
+            i = 0
+            size = float(bytes_size)
+            while size >= k and i < len(sizes) - 1:
+                size /= k
+                i += 1
+            return f"{size:.1f} {sizes[i]}"
+
+        # 构建文件信息列表（包含文件名、路径、大小、修改时间等）
+        files_info = []
+        for file_path in file_paths:
+            path = Path(file_path)
+            if path.exists():
+                stat = path.stat()
+                # 获取文件元数据
+                block = service.read_file_metadata(file_path)
+
+                file_info = {
+                    "id": file_path,
+                    "name": path.name,
+                    "path": str(path.parent),
+                    "full_path": file_path,
+                    "size": format_file_size(stat.st_size),
+                    "extension": path.suffix.lower(),
+                    "modified_time": int(stat.st_mtime),
+                    "updatedAt": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                }
+
+                # 添加元数据信息
+                if block:
+                    file_info["resourceType"] = block.resource_type
+                    file_info["paidPrice"] = block.paid_price
+                    file_info["tags"] = [t.to_dict() for t in block.tags]
+                    file_info["article_id"] = block.article_id
+
+                    # 添加资源标签显示
+                    resource_labels = {
+                        "private": ("私密资源", "red"),
+                        "local": ("本地资源", "cyan"),
+                        "public": ("公开资源", "green"),
+                        "paid": (f"付费资源 ¥{block.paid_price}" if block.paid_price else "付费资源", "orange"),
+                    }
+                    label, tone = resource_labels.get(block.resource_type, ("本地资源", "cyan"))
+                    file_info["resourceLabel"] = label
+                    file_info["resourceTone"] = tone
+                else:
+                    # 默认值
+                    file_info["resourceType"] = "local"
+                    file_info["paidPrice"] = None
+                    file_info["tags"] = []
+                    file_info["article_id"] = None
+                    file_info["resourceLabel"] = "本地资源"
+                    file_info["resourceTone"] = "cyan"
+
+                # 添加状态标签默认值（未发布）
+                file_info["status"] = "unpublished"
+                file_info["statusLabel"] = "未发布"
+                file_info["statusTone"] = "yellow"
+                file_info["extendedStatus"] = None
+                file_info["extendedStatusLabel"] = ""
+                file_info["extendedStatusTone"] = ""
+
+                files_info.append(file_info)
+
+        return api_success({
+            "tag": tag_name,
+            "is_system": is_system,
+            "files": files_info,
+            "count": len(files_info),
+        })

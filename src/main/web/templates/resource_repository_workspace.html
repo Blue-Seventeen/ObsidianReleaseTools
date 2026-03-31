@@ -649,7 +649,7 @@
                 <div>
                     <h4 class="text-xs font-medium text-gray-400 mb-2">快速操作</h4>
                     <div id="previewQuickActions" class="grid grid-cols-2 gap-2">
-                        <button
+                        <button id="btnEditFile"
                             class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -658,16 +658,16 @@
                             </svg>
                             编辑文件
                         </button>
-                        <button
+                        <button id="btnLocateFile"
                             class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z">
+                                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z">
                                 </path>
                             </svg>
-                            复制路径
+                            定位文件
                         </button>
-                        <button
+                        <button id="btnPublishFile"
                             class="p-2 rounded-lg bg-accent-purple/20 hover:bg-accent-purple/30 text-accent-purple text-xs transition-all flex items-center justify-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -676,13 +676,14 @@
                             </svg>
                             立即发布
                         </button>
-                        <button
-                            class="p-2 rounded-lg bg-dark-700/50 hover:bg-dark-600 text-gray-300 text-xs transition-all flex items-center justify-center gap-1">
+                        <button id="btnDeleteFile"
+                            class="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-400 text-xs transition-all flex items-center justify-center gap-1">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
+                                </path>
                             </svg>
-                            导出文件
+                            删除文件
                         </button>
                     </div>
                 </div>
@@ -691,13 +692,8 @@
                 <div>
                     <h4 class="text-xs font-medium text-gray-400 mb-2">内容预览</h4>
                     <div id="previewContentContainer"
-                        class="bg-dark-700/30 rounded-xl p-3 text-xs text-gray-400 leading-relaxed max-h-48 overflow-y-auto custom-scrollbar">
-                        <p class="mb-2 text-white font-medium">深入理解 React Hooks 原理与实践</p>
-                        <p class="mb-2">React Hooks 是 React 16.8 引入的新特性，它让我们在函数组件中使用状态和其他 React 特性...</p>
-                        <p class="mb-2">## 什么是 Hooks</p>
-                        <p class="mb-2">Hooks 是让你在不编写 class 的情况下使用 state 以及其他的 React 特性...</p>
-                        <p>## useState 原理</p>
-                        <p>useState 是最常用的 Hook 之一，它让函数组件能够维护自己的状态...</p>
+                        class="bg-dark-700/30 rounded-xl p-3 text-xs text-gray-400 leading-relaxed max-h-48 overflow-y-auto overflow-x-hidden break-words custom-scrollbar">
+                        <p class="text-white font-medium">加载中...</p>
                     </div>
                 </div>
             </div>
@@ -902,6 +898,60 @@
                         class="flex-1 px-4 py-2.5 rounded-xl bg-accent-red hover:bg-accent-red/80 text-white text-sm font-medium transition-all opacity-50 cursor-not-allowed"
                         disabled>
                         确认发布
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除文件确认弹窗 -->
+    <div id="deleteFileModal" class="fixed inset-0 z-50 hidden">
+        <!-- 遮罩层 -->
+        <div class="modal-overlay absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeDeleteFileModal()"></div>
+
+        <!-- 弹窗内容 -->
+        <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[420px]">
+            <div class="glass-panel rounded-2xl p-6 shadow-2xl border border-accent-red/30">
+                <!-- 头部警告图标 -->
+                <div class="flex flex-col items-center mb-5">
+                    <div class="w-14 h-14 rounded-full bg-accent-red/20 flex items-center justify-center mb-3">
+                        <svg class="w-7 h-7 text-accent-red" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">确认删除文件</h3>
+                    <p class="text-sm text-gray-400 text-center">文件将被移至系统回收站</p>
+                </div>
+
+                <!-- 文件信息 -->
+                <div class="bg-dark-700/50 rounded-xl p-3 mb-5 border border-dark-600">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p id="deleteFileName" class="text-sm font-medium text-white truncate">文件名.md</p>
+                            <p id="deleteFilePath" class="text-xs text-gray-500 truncate">路径信息</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 底部按钮 -->
+                <div class="flex gap-3">
+                    <button onclick="closeDeleteFileModal()"
+                        class="flex-1 px-4 py-2.5 rounded-xl bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm font-medium transition-all">
+                        取消
+                    </button>
+                    <button id="confirmDeleteBtn" onclick="confirmDeleteFile()"
+                        class="flex-1 px-4 py-2.5 rounded-xl bg-accent-red hover:bg-accent-red/80 text-white text-sm font-medium transition-all flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                        确认删除
                     </button>
                 </div>
             </div>

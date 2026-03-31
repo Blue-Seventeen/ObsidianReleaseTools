@@ -533,6 +533,8 @@ class PluginMessageDBStore(PluginMessageStore):
             if blocks.get("qr") and blocks.get("qr_image_base64"):
                 qr_image = blocks.get("qr_image_base64", "")
                 qr_title = blocks.get("qr_title", "扫码验证")
+                # Use the provided expires_at from plugin, or default to 5 minutes
+                qr_expires_at = blocks.get("qr_expires_at")
 
                 if qr_image:
                     # Check if there's an existing resource for this message
@@ -543,7 +545,7 @@ class PluginMessageDBStore(PluginMessageStore):
                         resource = resource_store.update_resource(
                             existing_resources[0].resource_id,
                             resource_data=qr_image,
-                            expires_at=_calculate_resource_expiry(minutes=5),
+                            expires_at=qr_expires_at or _calculate_resource_expiry(minutes=5),
                             metadata={"title": qr_title},
                         )
                         blocks["qr_resource_id"] = existing_resources[0].resource_id
@@ -555,7 +557,7 @@ class PluginMessageDBStore(PluginMessageStore):
                             resource_type="qr_code",
                             resource_data=qr_image,
                             mime_type="image/png",
-                            expires_at=_calculate_resource_expiry(minutes=5),
+                            expires_at=qr_expires_at or _calculate_resource_expiry(minutes=5),
                             metadata={"title": qr_title},
                         )
                         blocks["qr_resource_id"] = resource.resource_id

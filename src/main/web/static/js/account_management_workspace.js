@@ -31,6 +31,7 @@
         shield: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 .414-.336.75-.75.75S10.5 11.414 10.5 11s.336-.75.75-.75.75.336.75.75zm0 0v3m6.75-6.75A6.75 6.75 0 1112 2.25a6.75 6.75 0 016.75 6.75z"></path>',
         chevronLeft: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>',
         chevronRight: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>',
+        layers: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>',
     };
 
     const TONE_CLASSES = {
@@ -110,6 +111,7 @@
             testing: false,
             submitting: false,
             isComposingPlatformSearch: false,
+            quotaDropdownOpen: false,
             form: null,
         },
         toasts: [],
@@ -198,7 +200,6 @@
             platformId: state.data.platformCatalog.items[0]?.id || '',
             platformSearch: '',
             accountName: '',
-            accountHandle: '',
             authorName: '',
             tags: [...(modalData.defaultTags || [])],
             activeTab: modalData.tabs[0]?.id || 'quota',
@@ -851,13 +852,6 @@
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.accountHandleLabel)} <span class="text-accent-red">*</span></label>
-                                    <input id="modal-account-handle" type="text"
-                                        class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
-                                        placeholder="${escapeHtml(modal.accountHandlePlaceholder)}" value="${escapeHtml(form.accountHandle)}">
-                                </div>
-
-                                <div class="space-y-2">
                                     <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.authorNameLabel)}</label>
                                     <input id="modal-author-name" type="text"
                                         class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
@@ -902,14 +896,38 @@
                                         <div class="space-y-5">
                                             <div class="space-y-2">
                                                 <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.groupLabel)}</label>
-                                                <select id="modal-quota-group" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple">
-                                                    ${modal.quotaTab.groupOptions.map((item) => `
-                                                        <option value="${escapeHtml(item.value)}" ${form.quotaGroup === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>
-                                                    `).join('')}
-                                                </select>
-                                                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs ${toneClasses(quotaGroup.noticeTone).soft}">
-                                                    ${svgIcon('info', 'w-3 h-3')}
-                                                    ${escapeHtml(quotaGroup.noticeText)}
+                                                <div class="relative" id="quota-group-dropdown-container">
+                                                    <button type="button" id="quota-group-trigger" data-action="toggle-quota-dropdown"
+                                                        class="w-full glass-panel rounded-xl px-4 py-3 text-left flex items-center justify-between gap-3 hover:border-accent-purple/30 transition-all group">
+                                                        <div class="flex items-center gap-3 min-w-0">
+                                                            <div class="w-8 h-8 rounded-lg bg-accent-cyan/20 text-accent-cyan flex items-center justify-center flex-shrink-0">
+                                                                ${svgIcon('layers', 'w-4 h-4')}
+                                                            </div>
+                                                            <div class="min-w-0">
+                                                                <div class="text-white font-medium truncate">${escapeHtml(quotaGroup.label)}</div>
+                                                                <div class="text-xs text-gray-500 truncate">${escapeHtml(quotaGroup.noticeText)}</div>
+                                                            </div>
+                                                        </div>
+                                                        <svg class="w-5 h-5 text-gray-400 group-hover:text-accent-purple transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                                        </svg>
+                                                    </button>
+                                                    <div id="quota-group-dropdown" class="absolute z-50 w-full mt-2 glass-panel rounded-xl overflow-hidden shadow-2xl shadow-black/50 ${state.addModal.quotaDropdownOpen ? '' : 'hidden'}">
+                                                        <div class="max-h-64 overflow-y-auto">
+                                                            ${modal.quotaTab.groupOptions.map((item, index) => `
+                                                                <button type="button" data-action="select-quota-group" data-value="${escapeHtml(item.value)}"
+                                                                    class="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-white/5 transition-all ${form.quotaGroup === item.value ? 'bg-accent-purple/10 text-accent-purple' : 'text-gray-300'} ${index > 0 ? 'border-t border-dark-700/50' : ''}">
+                                                                    <div class="w-8 h-8 rounded-lg ${form.quotaGroup === item.value ? 'bg-accent-purple/20 text-accent-purple' : 'bg-dark-700 text-gray-400'} flex items-center justify-center flex-shrink-0">
+                                                                        ${form.quotaGroup === item.value ? svgIcon('check', 'w-4 h-4') : svgIcon('layers', 'w-4 h-4')}
+                                                                    </div>
+                                                                    <div class="min-w-0 flex-1">
+                                                                        <div class="font-medium truncate">${escapeHtml(item.label)}</div>
+                                                                        <div class="text-xs text-gray-500 truncate">${escapeHtml(item.noticeText)}</div>
+                                                                    </div>
+                                                                </button>
+                                                            `).join('')}
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div class="space-y-3">
@@ -1145,6 +1163,7 @@
         state.addModal.testing = false;
         state.addModal.submitting = false;
         state.addModal.isComposingPlatformSearch = false;
+        state.addModal.quotaDropdownOpen = false;
         state.addModal.form = buildDefaultForm();
     }
 
@@ -1245,8 +1264,8 @@
         }
 
         const form = state.addModal.form;
-        if (!form.platformId || !form.accountName.trim() || !form.accountHandle.trim()) {
-            queueToast('请先填写平台、账号名称和账号标识。', 'warning');
+        if (!form.platformId || !form.accountName.trim()) {
+            queueToast('请先填写平台和账号名称。', 'warning');
             return;
         }
 
@@ -1259,7 +1278,6 @@
                 body: JSON.stringify({
                     platformId: form.platformId,
                     accountName: form.accountName.trim(),
-                    accountHandle: form.accountHandle.trim(),
                     authorName: form.authorName.trim(),
                     tags: form.tags,
                     quotaGroup: form.quotaGroup,
@@ -1481,6 +1499,20 @@
             return;
         }
 
+        if (action === 'toggle-quota-dropdown') {
+            state.addModal.quotaDropdownOpen = !state.addModal.quotaDropdownOpen;
+            renderAddModal();
+            return;
+        }
+
+        if (action === 'select-quota-group') {
+            const value = actionTarget.dataset.value;
+            state.addModal.form.quotaGroup = value;
+            state.addModal.quotaDropdownOpen = false;
+            renderAddModal();
+            return;
+        }
+
         if (action === 'toggle-expiry') {
             state.addModal.form.expiryEnabled = !state.addModal.form.expiryEnabled;
             renderAddModal();
@@ -1631,11 +1663,6 @@
             return;
         }
 
-        if (target.id === 'modal-account-handle') {
-            state.addModal.form.accountHandle = target.value;
-            return;
-        }
-
         if (target.id === 'modal-author-name') {
             state.addModal.form.authorName = target.value;
             return;
@@ -1706,6 +1733,11 @@
         if (!event.target.closest('[data-dropdown-container]') && state.dropdownAccountId) {
             state.dropdownAccountId = null;
             renderAccountTable();
+        }
+        // Close quota group dropdown when clicking outside
+        if (!event.target.closest('#quota-group-dropdown-container') && state.addModal.quotaDropdownOpen) {
+            state.addModal.quotaDropdownOpen = false;
+            renderAddModal();
         }
     });
 

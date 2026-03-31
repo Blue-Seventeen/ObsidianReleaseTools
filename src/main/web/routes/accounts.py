@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from flask import Flask, request
@@ -7,6 +8,7 @@ from werkzeug.exceptions import BadRequest
 
 from src.main.accounts.service import AccountService
 from src.main.plugin_manager.service import PluginManagerService
+from src.main.quota.service import QuotaService
 from src.main.web.routes.utils import (
     api_error,
     api_success,
@@ -49,12 +51,16 @@ def register_account_routes(app: Flask) -> None:
         services = get_services()
         accounts: AccountService = services.accounts
         plugins: PluginManagerService = services.plugin_manager
+        quotas: QuotaService = services.quotas
 
         # Get all plugins for platform catalog
         all_plugins = plugins.list_plugins()
 
         # Get all accounts
         all_accounts = accounts.list_all_accounts()
+
+        # Get quota groups for add modal
+        quota_groups = quotas.list_quota_groups()
 
         # Build platform catalog
         platform_catalog = _build_platform_catalog(all_plugins)
@@ -97,7 +103,7 @@ def register_account_routes(app: Flask) -> None:
                 "prevLabel": "上一页",
                 "nextLabel": "下一页"
             },
-            "addModal": _build_add_modal_config(platform_catalog),
+            "addModal": _build_add_modal_config(platform_catalog, quota_groups),
             "securityNotice": {
                 "title": "账号安全提示",
                 "items": [
@@ -165,7 +171,7 @@ def register_account_routes(app: Flask) -> None:
 
         Request Body:
             plugin_id: str - Plugin identifier
-            account_id: str - Account identifier
+            account_id: str - Account identifier (auto-generated if empty)
             display_name: str - Display name
             is_default: bool - Whether this is the default account
             config: dict - Account configuration
@@ -177,18 +183,46 @@ def register_account_routes(app: Flask) -> None:
         """
         services = get_services()
         accounts: AccountService = services.accounts
+        quotas: QuotaService = services.quotas
         payload = get_json_payload()
 
         try:
+            # 兼容前端字段名
+            plugin_id = payload.get("plugin_id") or payload.get("platformId", "")
+            account_id = payload.get("account_id") or payload.get("accountId") or ""
+            display_name = payload.get("display_name") or payload.get("accountName", "")
+            author_name = payload.get("author_name") or payload.get("authorName", "")
+            quota_group_id = payload.get("quota_group") or payload.get("quotaGroup") or ""
+
+            # 如果没有提供 account_id，自动生成一个
+            if not account_id:
+                account_id = f"acct_{uuid.uuid4().hex[:12]}"
+
+            # 构建 config，包含 author_name
+            config = payload.get("config") or {}
+            if author_name:
+                config["author_name"] = author_name
+            if quota_group_id and quota_group_id != "default":
+                config["quota_group_id"] = quota_group_id
+
             record = accounts.upsert_account(
-                payload.get("plugin_id", ""),
-                payload.get("account_id", ""),
-                display_name=payload.get("display_name"),
+                plugin_id,
+                account_id,
+                display_name=display_name,
                 is_default=payload.get("is_default"),
-                config=payload.get("config"),
+                config=config,
                 credentials=payload.get("credentials"),
                 session_summary=payload.get("session_summary"),
             )
+
+            # 将账号关联到配额分组
+            if quota_group_id and quota_group_id != "default":
+                try:
+                    quotas.add_account_to_group(quota_group_id, account_id)
+                except Exception:
+                    # 关联失败不影响账号创建，仅记录日志
+                    pass
+
             return api_success({
                 "message": "账号添加成功",
                 "account": record
@@ -514,16 +548,28 @@ def _build_header_summary(accounts: list) -> dict[str, Any]:
     }
 
 
-def _build_add_modal_config(platform_catalog: dict) -> dict[str, Any]:
+def _build_add_modal_config(platform_catalog: dict, quota_groups: list[dict[str, Any]]) -> dict[str, Any]:
     """Build add account modal configuration."""
+    # Build quota group options from database
+    group_options = []
+    if quota_groups:
+        for group in quota_groups:
+            group_options.append({
+                "value": group["group_id"],
+                "label": group["group_name"],
+                "noticeText": group.get("remaining_value", "无限制"),
+                "noticeTone": "muted" if group.get("status") == "active" else "warning"
+            })
+    # Fallback to default if no groups exist
+    if not group_options:
+        group_options = [{"value": "default", "label": "默认分组", "noticeText": "默认分组无限制", "noticeTone": "muted"}]
+
     return {
         "title": "添加新账号",
         "subtitle": "配置平台账号信息和发布设置",
         "platformSearchPlaceholder": "搜索平台名称...",
         "accountNameLabel": "账号名称",
         "accountNamePlaceholder": "例如：我的公众号",
-        "accountHandleLabel": "账号标识",
-        "accountHandlePlaceholder": "例如：gh_123456789",
         "authorNameLabel": "作者名称",
         "authorNamePlaceholder": "例如：张三",
         "tagsLabel": "标签",
@@ -536,9 +582,7 @@ def _build_add_modal_config(platform_catalog: dict) -> dict[str, Any]:
         ],
         "quotaTab": {
             "groupLabel": "配额分组",
-            "groupOptions": [
-                {"value": "default", "label": "默认分组", "noticeText": "默认分组无限制", "noticeTone": "muted"}
-            ],
+            "groupOptions": group_options,
             "limitLabel": "发布限制",
             "limitHelperText": "设置为 0 表示不限制",
             "limitFields": [

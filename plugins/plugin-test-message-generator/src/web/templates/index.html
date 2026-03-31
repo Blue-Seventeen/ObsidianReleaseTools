@@ -561,6 +561,13 @@
                                 <input type="text" class="form-control" id="qr-title" value="扫码验证">
                             </div>
                             <div class="form-group">
+                                <label>二维码过期时间（秒）</label>
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <input type="number" class="form-control" id="qr-expires-seconds" value="300" min="30" max="3600" style="flex: 1;">
+                                    <span style="color: #666; font-size: 12px;">（默认 300 秒 = 5 分钟）</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
                                 <label>上传二维码图片</label>
                                 <input type="file" class="form-control" id="qr-image" accept="image/*" onchange="previewQrImage(event)">
                             </div>
@@ -913,6 +920,11 @@
             if (document.getElementById('include-qr').checked && qrImageBase64) {
                 payload.qr_image_base64 = qrImageBase64;
                 payload.qr_title = document.getElementById('qr-title').value || '扫码验证';
+
+                // Calculate QR expiration time
+                const expiresSeconds = parseInt(document.getElementById('qr-expires-seconds').value) || 300;
+                const expiresAt = new Date(Date.now() + expiresSeconds * 1000);
+                payload.qr_expires_at = expiresAt.toISOString().replace(/\.\d{3}Z$/, ''); // Format: YYYY-MM-DDTHH:MM:SS
             }
 
             // Add flow steps if enabled
@@ -1109,6 +1121,13 @@
                                     <input type="text" class="form-control" id="edit-qr-title" value="${blocks.qr_title || '扫码验证'}">
                                 </div>
                                 <div class="form-group">
+                                    <label>二维码过期时间（秒）</label>
+                                    <div style="display: flex; gap: 10px; align-items: center;">
+                                        <input type="number" class="form-control" id="edit-qr-expires-seconds" value="300" min="30" max="3600" style="flex: 1;">
+                                        <span style="color: #666; font-size: 12px;">（从现在起计算）</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
                                     <label>上传新二维码图片（留空保持原样）</label>
                                     <input type="file" class="form-control" id="edit-qr-image" accept="image/*" onchange="previewEditQrImage(event)">
                                 </div>
@@ -1171,6 +1190,11 @@
             if (document.getElementById('edit-include-qr').checked) {
                 blocks.qr_image_base64 = window._editQrBase64 || '';
                 blocks.qr_title = document.getElementById('edit-qr-title').value || '扫码验证';
+
+                // Calculate QR expiration time
+                const expiresSeconds = parseInt(document.getElementById('edit-qr-expires-seconds').value) || 300;
+                const expiresAt = new Date(Date.now() + expiresSeconds * 1000);
+                blocks.qr_expires_at = expiresAt.toISOString().replace(/\.\d{3}Z$/, ''); // Format: YYYY-MM-DDTHH:MM:SS
             }
             payload.blocks = blocks;
 

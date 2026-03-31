@@ -312,6 +312,107 @@ class MetadataRepository:
             logger.error(f"更新文件路径失败: {old_path} -> {new_path}, 错误: {exc}")
             return False
 
+    def get_files_by_tag(self, tag_name: str) -> list[str]:
+        """根据标签名称获取文件路径列表
+
+        Args:
+            tag_name: 标签名称
+
+        Returns:
+            包含该标签的文件路径列表
+        """
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT file_path, tags_json FROM file_metadata
+            WHERE tags_json IS NOT NULL
+        """)
+
+        result = []
+        for row in cursor.fetchall():
+            try:
+                tags_data = json.loads(row["tags_json"])
+                for tag in tags_data:
+                    name = tag.get("name") if isinstance(tag, dict) else str(tag)
+                    if name == tag_name:
+                        result.append(row["file_path"])
+                        break
+            except (json.JSONDecodeError, TypeError):
+                pass
+
+        return result
+
+    def get_files_by_resource_type(self, resource_type: str) -> list[str]:
+        """根据资源类型获取文件路径列表
+
+        Args:
+            resource_type: 资源类型 (private/local/public/paid)
+
+        Returns:
+            指定资源类型的文件路径列表
+        """
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT file_path FROM file_metadata
+            WHERE resource_type = ?
+        """, (resource_type,))
+
+        return [row["file_path"] for row in cursor.fetchall()]
+
+    def get_all_tags(self) -> list[dict]:
+        """获取所有标签及其使用次数
+
+        Returns:
+            标签列表，格式: [{"name": "Python", "tone": "purple", "count": 5}, ...]
+        """
+        from collections import Counter
+
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT tags_json FROM file_metadata
+            WHERE tags_json IS NOT NULL
+        """)
+
+        tag_counter: Counter = Counter()
+        tag_tones: dict[str, str] = {}
+
+        for row in cursor.fetchall():
+            try:
+                tags_data = json.loads(row["tags_json"])
+                for tag in tags_data:
+                    name = tag.get("name") if isinstance(tag, dict) else str(tag)
+                    tone = tag.get("tone", "purple") if isinstance(tag, dict) else "purple"
+                    if name:
+                        tag_counter[name] += 1
+                        if tone:
+                            tag_tones[name] = tone
+            except (json.JSONDecodeError, TypeError):
+                pass
+
+        result = []
+        for name, count in tag_counter.most_common():
+            result.append({
+                "name": name,
+                "tone": tag_tones.get(name, "purple"),
+                "count": count,
+            })
+
+        return result
+
+    def get_resource_type_stats(self) -> dict[str, int]:
+        """获取各资源类型的文件数量统计
+
+        Returns:
+            资源类型统计，格式: {"private": 3, "local": 50, "public": 10, "paid": 5}
+        """
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT resource_type, COUNT(*) as count
+            FROM file_metadata
+            GROUP BY resource_type
+        """)
+
+        return {row["resource_type"]: row["count"] for row in cursor.fetchall()}
+
     def _row_to_record(self, row: sqlite3.Row) -> FileMetadataRecord:
         """将数据库行转换为 FileMetadataRecord"""
         tags = None
