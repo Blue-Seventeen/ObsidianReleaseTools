@@ -89,6 +89,17 @@ class WechatMpPlugin(ArticlePlatformPlugin):
         """返回账号上下文字段定义。"""
         return get_wechat_account_schema()
 
+    def get_style_templates(self) -> dict[str, Any]:
+        """Return the available MarkTrans style templates for the platform."""
+        service = self.create_marktrans_service()
+        styles = service.list_styles()
+        active_style = service.get_active_style()
+        return {
+            "items": styles,
+            "active": active_style,
+            "default_style_id": int(self.settings.default_marktrans_style_id or 0),
+        }
+
     def validate_config(self, payload: dict[str, Any]) -> dict[str, Any]:
         """校验插件级配置是否可以生成可运行设置。"""
         settings = self._build_runtime_settings(payload)
@@ -138,9 +149,14 @@ class WechatMpPlugin(ArticlePlatformPlugin):
         finally:
             service.close()
 
-    def create_login_service(self) -> WechatMpLoginService:
-        """创建登录服务实例。"""
-        return WechatMpLoginService(settings=self.settings)
+    def create_login_service(self, browser: Any | None = None, tab: Any | None = None) -> WechatMpLoginService:
+        """创建登录服务实例。
+
+        Args:
+            browser: 外部提供的浏览器实例（由平台侧创建和管理）
+            tab: 外部提供的标签页实例（由平台侧分配）
+        """
+        return WechatMpLoginService(settings=self.settings, browser=browser, home_tab=tab)
 
     def create_login_monitor(self) -> WechatLoginMonitorApp:
         """创建登录监控小应用。"""

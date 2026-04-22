@@ -15,5 +15,7 @@
 {% endblock %}
 
 {% block page_scripts %}
+<script src="{{ url_for('static', filename='js/publish/templates.js') }}"></script>
+<script src="{{ url_for('static', filename='js/publish/index.js') }}"></script>
 <script src="{{ url_for('static', filename='js/resource_repository_workspace.js') }}"></script>
 {% endblock %}

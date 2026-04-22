@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     total_quota INTEGER NOT NULL,
     used_quota INTEGER NOT NULL DEFAULT 0,
     remaining_quota INTEGER NOT NULL,
+    daily_quota INTEGER NOT NULL DEFAULT 0,
     period_unit TEXT,
     started_at TEXT NOT NULL,
     expires_at TEXT,

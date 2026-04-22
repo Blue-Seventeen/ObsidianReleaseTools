@@ -35,8 +35,19 @@ class PublishTaskRecord:
     plugin_id: str
     account_id: str
     article_id: str
+    platform_id: str = ""
+    repo_id: str = ""
     status: str = STATUS_PENDING
+    trigger_source: str = "manual"
+    task_type: str = "publish"
     publish_mode: str = "auto"
+    progress_percent: int = 0
+    current_step_code: str | None = None
+    current_step_text: str | None = None
+    priority_code: str = "normal"
+    queue_position: int | None = None
+    retry_count: int = 0
+    max_retry_count: int = 0
     challenge_type: str | None = None
     challenge: dict[str, Any] | None = None
     error_message: str | None = None
@@ -50,6 +61,8 @@ class PublishTaskRecord:
     raw_response: dict[str, Any] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
     history: list[dict[str, Any]] = field(default_factory=list)
+    started_at: str | None = None
+    finished_at: str | None = None
     created_at: str = field(default_factory=utcnow_iso)
     updated_at: str = field(default_factory=utcnow_iso)
 
@@ -70,9 +83,15 @@ class PublishRecord:
     article_id: str
     status: str
     source: str
+    repo_id: str = ""
+    platform_id: str = ""
     publish_method: str | None = None
     draft_id: str | None = None
     platform_article_id: str | None = None
+    title_snapshot: str = ""
+    content_md5: str = ""
+    published_at: str | None = None
+    last_synced_at: str | None = None
     challenge_type: str | None = None
     error_message: str | None = None
     result: dict[str, Any] = field(default_factory=dict)
@@ -114,6 +133,7 @@ class PublishRepository:
             task = PublishTaskRecord(
                 task_id=actual_task_id,
                 plugin_id=str(plugin_id or "").strip(),
+                platform_id=str(plugin_id or "").strip(),
                 account_id=str(account_id or "").strip(),
                 article_id=str(article_id or "").strip(),
                 publish_mode=str(publish_mode or "auto").strip().lower() or "auto",
@@ -229,6 +249,7 @@ class PublishRepository:
                 record_id=_new_id("pubrec"),
                 task_id=task_id,
                 plugin_id=str(plugin_id or "").strip(),
+                platform_id=str(plugin_id or "").strip(),
                 account_id=str(account_id or "").strip(),
                 article_id=str(article_id or "").strip(),
                 status=normalize_task_status(status),
@@ -236,6 +257,8 @@ class PublishRepository:
                 publish_method=str(publish_method or "").strip() or None,
                 draft_id=str(draft_id or "").strip() or None,
                 platform_article_id=str(platform_article_id or "").strip() or None,
+                title_snapshot=str(article_id or "").strip(),
+                content_md5=str(article_id or "").strip(),
                 challenge_type=str(challenge_type or "").strip() or None,
                 error_message=str(error_message or "").strip() or None,
                 result=_clone(result or {}),

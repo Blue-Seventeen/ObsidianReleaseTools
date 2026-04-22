@@ -67,31 +67,65 @@ body {
             color: #8b5cf6;
         }
 
+        /* 自定义复选框样式 */
         .checkbox-custom {
             appearance: none;
-            width: 18px;
-            height: 18px;
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
             border: 2px solid #3d3d50;
-            border-radius: 4px;
-            background: transparent;
+            border-radius: 6px;
+            background: #1a1a25;
             cursor: pointer;
             position: relative;
-            transition: all 0.2s;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .checkbox-custom:hover {
+            border-color: #8b5cf6;
+            background: #252535;
         }
 
         .checkbox-custom:checked {
-            background: #8b5cf6;
-            border-color: #8b5cf6;
+            background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+            border-color: transparent;
         }
 
         .checkbox-custom:checked::after {
-            content: '✓';
+            content: '';
             position: absolute;
-            color: white;
-            font-size: 12px;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
+            left: 6px;
+            top: 2px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        .checkbox-custom:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3);
+        }
+
+        /* 账号选择卡片样式 */
+        .account-item {
+            transition: all 0.2s ease;
+        }
+
+        .account-item:hover {
+            transform: translateX(4px);
+        }
+
+        .account-item.selected {
+            background: rgba(139, 92, 246, 0.1);
+            border-color: rgba(139, 92, 246, 0.3);
+        }
+
+        /* 账号头像渐变 */
+        .account-avatar {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
         }
 
         /* 自定义滚动条 */
@@ -123,6 +157,62 @@ body {
 
         .tag-pill:hover {
             transform: translateY(-1px);
+        }
+
+        /* 矩形卡片式标签 */
+        .tag-card {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px 4px 6px;
+            border-radius: 6px;
+            background: rgba(45, 45, 61, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tag-card::before {
+            content: '';
+            width: 3px;
+            height: 14px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        .tag-card.purple::before { background: #8b5cf6; }
+        .tag-card.cyan::before { background: #06b6d4; }
+        .tag-card.pink::before { background: #ec4899; }
+        .tag-card.default::before { background: #6b7280; }
+        .tag-card.green::before { background: #22c55e; }
+        .tag-card.orange::before { background: #f97316; }
+        .tag-card.red::before { background: #ef4444; }
+
+        .tag-card.purple { color: #c4b5fd; }
+        .tag-card.cyan { color: #67e8f9; }
+        .tag-card.pink { color: #f9a8d4; }
+        .tag-card.default { color: #9ca3af; }
+        .tag-card.green { color: #86efac; }
+        .tag-card.orange { color: #fdba74; }
+        .tag-card.red { color: #fca5a5; }
+
+        .tag-card:hover {
+            background: rgba(60, 60, 80, 0.8);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .tag-card.active {
+            background: rgba(139, 92, 246, 0.15);
+            border-color: rgba(139, 92, 246, 0.3);
+        }
+
+        .tag-card .tag-count {
+            font-size: 10px;
+            opacity: 0.5;
+            margin-left: 2px;
         }
 
         /* 模态框动画 */

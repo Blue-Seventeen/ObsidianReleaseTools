@@ -107,6 +107,9 @@ class PluginManagerService:
     def get_account_schema(self, plugin_id: str) -> dict[str, Any]:
         return self.registry.get_account_schema(plugin_id)
 
+    def get_style_templates(self, plugin_id: str) -> dict[str, Any]:
+        return self.registry.get_style_templates(plugin_id)
+
     def get_publish_schema(self, plugin_id: str) -> dict[str, Any]:
         return self.registry.get_publish_schema(plugin_id)
 

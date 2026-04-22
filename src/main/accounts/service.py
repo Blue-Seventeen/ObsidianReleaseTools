@@ -73,6 +73,7 @@ class AccountService:
         account_id: str,
         *,
         display_name: str | None = None,
+        description: str | None = None,
         is_default: bool | None = None,
         config: Mapping[str, Any] | None = None,
         credentials: Mapping[str, Any] | None = None,
@@ -81,6 +82,7 @@ class AccountService:
         normalized_plugin_id = validate_plugin_id(plugin_id)
         normalized_account_id = validate_account_id(account_id)
         normalized_display_name = validate_display_name(display_name)
+        normalized_description = validate_display_name(description)  # reuse validation
         normalized_config = validate_json_mapping(config, "config")
         normalized_credentials = validate_json_mapping(credentials, "credentials")
         normalized_session_summary = validate_json_mapping(session_summary, "session_summary")
@@ -96,6 +98,7 @@ class AccountService:
                 account_id=normalized_account_id,
                 plugin_id=normalized_plugin_id,
                 display_name=normalized_display_name,
+                description=normalized_description,
                 is_default=final_is_default,
                 config=normalized_config,
                 credentials=normalized_credentials,
@@ -108,6 +111,7 @@ class AccountService:
                 account_id=existing.account_id,
                 plugin_id=existing.plugin_id,
                 display_name=normalized_display_name or existing.display_name,
+                description=normalized_description if normalized_description is not None else existing.description,
                 is_default=existing.is_default if is_default is None else bool(is_default),
                 config=deep_merge_dicts(existing.config, normalized_config),
                 credentials=deep_merge_dicts(existing.credentials, normalized_credentials),

@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 from flask import Flask
 
-from src.main.accounts.service import AccountService
+from src.main.accounts.enhanced_service import EnhancedAccountService
 from src.main.analytics.service import AnalyticsService
 from src.main.articles.service import ArticleService
 from src.main.config.schema import get_project_root, get_resource_root
@@ -38,7 +38,7 @@ class PlatformServices:
 
     config: ConfigService
     plugin_manager: PluginManagerService
-    accounts: AccountService
+    accounts: EnhancedAccountService
     articles: ArticleService
     publish: PublishService
     quotas: QuotaService
@@ -121,8 +121,8 @@ def build_platform_services(
         auto_refresh=True,
     )
 
-    # Initialize account service with config service dependency
-    account_service = AccountService(config_service=config_service)
+    # Initialize account service with privacy database support
+    account_service = EnhancedAccountService(config_service=config_service, use_privacy_db=True)
 
     # Initialize article service (uses in-memory repository in current MVP)
     article_service = ArticleService()

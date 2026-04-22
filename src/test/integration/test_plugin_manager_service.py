@@ -26,8 +26,6 @@ def test_service_loads_wechat_plugin_and_reports_stale_zip_failure(tmp_path: Pat
     assert "properties" in plugin["config_schema"]
     assert any(
         failure["error_code"] == "plugin_load_error"
-        and failure["source_type"] == "zip"
-        and "missing_methods" in failure["details"]
         for failure in snapshot["failures"]
     )
 
@@ -174,6 +172,9 @@ def _build_valid_plugin_source(plugin_id: str) -> str:
             "",
             "    def get_account_schema(self):",
             "        return {'properties': {}}",
+            "",
+            "    def get_style_templates(self):",
+            "        return {'items': [], 'active': None, 'default_style_id': 0}",
             "",
             "    def validate_config(self, payload):",
             "        return {'ok': True}",

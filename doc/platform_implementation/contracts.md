@@ -57,6 +57,7 @@
 - `get_capabilities()`
 - `get_config_schema()`
 - `get_account_schema()`
+- `get_style_templates()`
 - `validate_config(payload)`
 - `validate_account_context(payload)`
 - `activate_account(payload)`

@@ -272,6 +272,14 @@ def register_plugin_routes(app: Flask) -> None:
         except Exception as exc:
             return api_error(str(exc), status_code=404, code="plugin_not_found")
 
+    @app.get("/api/plugins/<plugin_id>/style-templates")
+    def api_get_plugin_style_templates(plugin_id: str):
+        services = get_services()
+        try:
+            return api_success(services.plugin_manager.get_style_templates(plugin_id))
+        except Exception as exc:
+            return api_error(str(exc), status_code=404, code="plugin_style_templates_not_found")
+
     @app.post("/api/plugins/<plugin_id>/enable")
     def api_enable_plugin(plugin_id: str):
         services = get_services()

@@ -167,6 +167,7 @@ class PluginLoader:
             capabilities=dict(validation.capabilities),
             config_schema=dict(validation.config_schema),
             account_schema=dict(validation.account_schema),
+            style_templates=dict(validation.style_templates),
             publish_schema=dict(validation.publish_schema),
         )
         return LoadedPluginBundle(registration=registration, plugin=plugin)

@@ -32,20 +32,44 @@ def resolve_browser_path(settings: WechatPluginSettings) -> str:
     return ""
 
 
-def build_chromium_options(settings: WechatPluginSettings) -> Any:
-    """根据插件设置构建 Chromium 启动参数。"""
+def build_chromium_options(settings: WechatPluginSettings, incognito: bool = True) -> Any:
+    """根据插件设置构建 Chromium 启动参数。
+
+    Args:
+        settings: 插件配置
+        incognito: 是否使用无痕模式（默认 True）
+    """
     _, ChromiumOptions = _import_drissionpage()
 
     options = ChromiumOptions()
     browser_path = resolve_browser_path(settings)
     if browser_path:
         options.set_browser_path(browser_path)
+
+    # Always use incognito mode for clean sessions
+    if incognito:
+        options.set_argument('--incognito')
+
+    # Common clean session options
+    options.set_argument('--no-first-run')
+    options.set_argument('--disable-extensions')
+    options.set_argument('--disable-plugins')
+    options.set_argument('--disable-background-networking')
+    options.set_argument('--disable-default-apps')
+    options.set_argument('--disable-translate')
+    options.set_argument('--disable-sync')
+
     if settings.headless:
         options.headless(True)
     return options
 
 
-def create_browser(settings: WechatPluginSettings) -> Any:
-    """创建浏览器实例。"""
+def create_browser(settings: WechatPluginSettings, incognito: bool = True) -> Any:
+    """创建浏览器实例。
+
+    Args:
+        settings: 插件配置
+        incognito: 是否使用无痕模式（默认 True）
+    """
     Chromium, _ = _import_drissionpage()
-    return Chromium(build_chromium_options(settings))
+    return Chromium(build_chromium_options(settings, incognito=incognito))

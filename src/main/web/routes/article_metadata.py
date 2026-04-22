@@ -317,6 +317,8 @@ def register_article_metadata_routes(app: Flask) -> None:
         # 统计标签使用次数
         tag_counter: Counter = Counter()
         tag_tones: dict[str, str] = {}  # 记录每个标签的颜色
+        # 记录每个文件已统计的标签，避免重复计数
+        file_tags_map: dict[str, set] = {}  # file_path -> set of tag names
 
         # 1. 从 Markdown 文件中提取标签
         repo = Path(repo_path)
@@ -330,27 +332,45 @@ def register_article_metadata_routes(app: Flask) -> None:
 
                 block = service.read_file_metadata(md_file)
                 if block and block.tags:
+                    file_path_str = str(md_file.resolve())
+                    file_tags_map[file_path_str] = set()
                     for tag in block.tags:
-                        tag_counter[tag.name] += 1
-                        if tag.tone:
-                            tag_tones[tag.name] = tag.tone
+                        if tag.name not in file_tags_map[file_path_str]:
+                            file_tags_map[file_path_str].add(tag.name)
+                            tag_counter[tag.name] += 1
+                            if tag.tone:
+                                tag_tones[tag.name] = tag.tone
 
         # 2. 从运行时数据库中提取标签（非 Markdown 文件）
         from src.main.articles.metadata_repository import get_metadata_repository
 
         db_repo = get_metadata_repository(repo_path)
 
-        # 获取所有记录
+        # 获取所有记录，并检查文件是否存在
         cursor = db_repo.conn.cursor()
-        cursor.execute("SELECT tags_json FROM file_metadata WHERE tags_json IS NOT NULL")
+        cursor.execute("SELECT file_path, tags_json FROM file_metadata WHERE tags_json IS NOT NULL")
 
         for row in cursor.fetchall():
+            # 检查文件是否存在
+            file_path_str = row["file_path"]
+            if not file_path_str:
+                continue
+            file_path = Path(file_path_str)
+            if not file_path.exists():
+                continue
+
+            # 如果该文件已在 Markdown 统计中处理过，跳过
+            if file_path_str in file_tags_map:
+                continue
+
             try:
                 tags_data = json.loads(row["tags_json"])
+                file_tags_map[file_path_str] = set()
                 for tag in tags_data:
                     name = tag.get("name") if isinstance(tag, dict) else str(tag)
                     tone = tag.get("tone", "purple") if isinstance(tag, dict) else "purple"
-                    if name:
+                    if name and name not in file_tags_map[file_path_str]:
+                        file_tags_map[file_path_str].add(name)
                         tag_counter[name] += 1
                         if tone:
                             tag_tones[name] = tone
@@ -369,21 +389,36 @@ def register_article_metadata_routes(app: Flask) -> None:
         if include_system:
             for sys_tag in system_tags:
                 # 计算系统标签对应的实际使用数量（通过 resource_type 统计）
-                count = 0
+                resource_type = ""
                 if sys_tag["name"] == "付费资源":
-                    # 统计 resource_type == "paid" 的文件数
-                    cursor.execute("SELECT COUNT(*) FROM file_metadata WHERE resource_type = 'paid'")
-                    count = cursor.fetchone()[0] or 0
+                    resource_type = "paid"
                 elif sys_tag["name"] == "私密资源":
-                    # 统计 resource_type == "private" 的文件数
-                    cursor.execute("SELECT COUNT(*) FROM file_metadata WHERE resource_type = 'private'")
-                    count = cursor.fetchone()[0] or 0
+                    resource_type = "private"
+
+                # 使用 set 去重
+                counted_files = set()
+
+                if resource_type:
+                    # 从数据库统计（检查文件是否存在）
+                    cursor.execute("SELECT file_path FROM file_metadata WHERE resource_type = ?", (resource_type,))
+                    for row in cursor.fetchall():
+                        if row["file_path"] and Path(row["file_path"]).exists():
+                            counted_files.add(row["file_path"])
+
+                    # 从 Markdown 文件统计
+                    if repo.exists():
+                        for md_file in repo.rglob("*.md"):
+                            if any(part.startswith(".") for part in md_file.parts):
+                                continue
+                            block = service.read_file_metadata(md_file)
+                            if block and block.resource_type == resource_type:
+                                counted_files.add(str(md_file.resolve()))
 
                 result.append({
                     "id": f"system-{sys_tag['name']}",
                     "name": sys_tag["name"],
                     "tone": sys_tag["tone"],
-                    "count": count,
+                    "count": len(counted_files),
                     "is_system": True,
                 })
 

@@ -2,11 +2,18 @@
     const API = {
         pageData: '/api/accounts/page-data',
         create: '/api/accounts',
+        getAccount: '/api/accounts/<plugin_id>/<account_id>',
+        pluginStyleTemplates: '/api/plugins/<plugin_id>/style-templates',
         testConnection: '/api/accounts/test-connection',
         activate: '/api/accounts/<plugin_id>/<account_id>/activate',
         setDefault: '/api/accounts/<plugin_id>/<account_id>/default',
         delete: '/api/accounts/<plugin_id>/<account_id>',
-        refreshSession: '/api/accounts/<plugin_id>/<account_id>/session-refresh'
+        refreshSession: '/api/accounts/<plugin_id>/<account_id>/session-refresh',
+        listTags: '/api/accounts/tags',
+        qrcodeLoginStart: '/api/accounts/qrcode-login/start',
+        qrcodeLoginStatus: '/api/accounts/qrcode-login/status/',
+        qrcodeLoginCancel: '/api/accounts/qrcode-login/cancel/',
+        qrcodeLoginRefresh: '/api/accounts/qrcode-login/refresh/'
     };
 
     const root = document.getElementById('account-management-page');
@@ -32,6 +39,8 @@
         chevronLeft: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>',
         chevronRight: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>',
         layers: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>',
+        clock: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>',
+        document: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>',
     };
 
     const TONE_CLASSES = {
@@ -108,11 +117,30 @@
         reauthOpen: false,
         addModal: {
             open: false,
+            mode: 'create',
+            editingAccountId: null,
             testing: false,
             submitting: false,
             isComposingPlatformSearch: false,
             quotaDropdownOpen: false,
+            tagSuggestions: [],
+            tagSuggestionsOpen: false,
+            tagInputValue: '',
+            styleTemplatesByPlugin: {},
+            styleTemplatesLoading: false,
+            styleTemplatesError: '',
             form: null,
+        },
+        qrcodeLogin: {
+            active: false,
+            taskId: null,
+            pollInterval: null,
+            status: null,
+            statusText: '',
+            qrImageUrl: null,
+            accountId: null,
+            displayName: '',
+            modalOpen: false,
         },
         toasts: [],
     };
@@ -189,37 +217,293 @@
     }
 
     function buildDefaultForm() {
-        const modalData = state.data.addModal;
+        const modalData = state.data?.addModal || {};
         const loginMethods = {};
 
-        modalData.loginTab.methods.forEach((method) => {
-            loginMethods[method.id] = Boolean(method.enabledByDefault);
+        // Safely iterate over login methods
+        const methods = modalData?.loginTab?.methods || [];
+        methods.forEach((method) => {
+            if (method && method.id) {
+                loginMethods[method.id] = Boolean(method.enabledByDefault);
+            }
         });
 
+        const platformItems = state.data?.platformCatalog?.items || [];
+        const groupOptions = modalData?.quotaTab?.groupOptions || [];
+        const priorityOptions = modalData?.quotaTab?.priorityOptions || [];
+        const limitFields = modalData?.quotaTab?.limitFields || [];
+        const expiryOptions = modalData?.quotaTab?.expiryOptions || [];
+        const templateOptions = modalData?.quotaTab?.templateOptions || [];
+        const tabs = modalData?.tabs || [];
+        const defaultTags = modalData?.defaultTags || [];
+
         return {
-            platformId: state.data.platformCatalog.items[0]?.id || '',
+            platformId: platformItems[0]?.id || '',
             platformSearch: '',
             accountName: '',
+            accountDescription: '',
             authorName: '',
-            tags: [...(modalData.defaultTags || [])],
-            activeTab: modalData.tabs[0]?.id || 'quota',
-            quotaGroup: modalData.quotaTab.groupOptions[0]?.value || '',
-            priority: modalData.quotaTab.priorityOptions[0]?.value || 'high',
-            daily: String(modalData.quotaTab.limitFields[0]?.defaultValue ?? 0),
-            weekly: String(modalData.quotaTab.limitFields[1]?.defaultValue ?? 0),
-            monthly: String(modalData.quotaTab.limitFields[2]?.defaultValue ?? 0),
+            tags: [...defaultTags],
+            activeTab: tabs[0]?.id || 'quota',
+            quotaGroup: groupOptions[0]?.value || '',
+            priority: priorityOptions[0]?.value || 'high',
+            daily: String(limitFields[0]?.defaultValue ?? 0),
+            weekly: String(limitFields[1]?.defaultValue ?? 0),
+            monthly: String(limitFields[2]?.defaultValue ?? 0),
             expiryEnabled: false,
-            expiryValue: modalData.quotaTab.expiryOptions[0]?.value || 7,
+            expiryValue: expiryOptions[0]?.value || 7,
             customExpiry: '',
-            templateId: modalData.quotaTab.templateOptions[0]?.value || 'default',
+            templateId: templateOptions[0]?.value || 'default',
             loginMethods,
             passwordAccount: '',
             passwordSecret: '',
             apiKey: '',
             apiSecret: '',
-            advancedJson: modalData.advancedTab.jsonPlaceholder,
+            advancedJson: modalData?.advancedTab?.jsonPlaceholder || '',
             enableAfterCreate: true,
         };
+    }
+
+    function parseCompositeAccountId(compositeId) {
+        const normalized = String(compositeId || '').trim();
+        const separatorIndex = normalized.indexOf('/');
+        if (!normalized || separatorIndex <= 0 || separatorIndex >= normalized.length - 1) {
+            return null;
+        }
+        return {
+            pluginId: normalized.slice(0, separatorIndex),
+            accountId: normalized.slice(separatorIndex + 1),
+        };
+    }
+
+    function buildLoginMethodState(enabledMethods = []) {
+        const loginMethods = {};
+        const methods = state.data?.addModal?.loginTab?.methods || [];
+        methods.forEach((method) => {
+            if (!method?.id) {
+                return;
+            }
+            loginMethods[method.id] = enabledMethods.includes(method.id);
+        });
+        return loginMethods;
+    }
+
+    function resolveEditExpiry(config = {}) {
+        const expiresAt = String(config.expires_at || '').trim();
+        const expiresAfterDays = config.expires_after_days;
+        if (Number.isFinite(Number(expiresAfterDays)) && Number(expiresAfterDays) > 0) {
+            return {
+                expiryEnabled: true,
+                expiryValue: String(expiresAfterDays),
+                customExpiry: '',
+            };
+        }
+        if (!expiresAt) {
+            return {
+                expiryEnabled: false,
+                expiryValue: state.data?.addModal?.quotaTab?.expiryOptions?.[0]?.value || 7,
+                customExpiry: '',
+            };
+        }
+
+        const parsedDate = new Date(expiresAt);
+        if (Number.isNaN(parsedDate.getTime())) {
+            return {
+                expiryEnabled: true,
+                expiryValue: 'custom',
+                customExpiry: '',
+            };
+        }
+
+        const dateOnly = parsedDate.toISOString().slice(0, 10);
+        return {
+            expiryEnabled: true,
+            expiryValue: 'custom',
+            customExpiry: dateOnly,
+        };
+    }
+
+    function inferLoginMethodsFromAccount(account) {
+        const config = account?.config || {};
+        const credentials = account?.credentials || {};
+        const sessionSummary = account?.session_summary || {};
+        const enabled = new Set(Array.isArray(config.login_methods) ? config.login_methods : []);
+
+        if (
+            credentials.cookie
+            || credentials.browser_state
+            || credentials.login_method === 'qrcode'
+            || sessionSummary.login_method === 'qrcode'
+        ) {
+            enabled.add('credential');
+        }
+
+        if (credentials.password || credentials.password_secret || credentials.username || credentials.account) {
+            enabled.add('password');
+        }
+
+        if (
+            credentials.api_key
+            || credentials.api_secret
+            || credentials.access_token
+            || credentials.token
+        ) {
+            enabled.add('apiKey');
+        }
+
+        return Array.from(enabled);
+    }
+
+    function buildFormFromAccount(account) {
+        const form = buildDefaultForm();
+        const config = account?.config || {};
+        const credentials = account?.credentials || {};
+        const expiry = resolveEditExpiry(config);
+        const advancedConfig = config.advanced && typeof config.advanced === 'object'
+            ? config.advanced
+            : {};
+
+        form.platformId = account?.plugin_id || form.platformId;
+        form.platformSearch = '';
+        form.accountName = account?.display_name || '';
+        form.accountDescription = account?.description || '';
+        form.authorName = config.author_name || '';
+        form.tags = Array.isArray(config.tags)
+            ? config.tags.map((tag) => String(typeof tag === 'string' ? tag : (tag?.label || '')).trim()).filter(Boolean)
+            : [];
+        form.quotaGroup = config.quota_group_id || form.quotaGroup;
+        form.priority = config.priority_code || form.priority;
+        form.daily = String(config.daily_limit ?? form.daily);
+        form.weekly = String(config.weekly_limit ?? form.weekly);
+        form.monthly = String(config.monthly_limit ?? form.monthly);
+        form.expiryEnabled = expiry.expiryEnabled;
+        form.expiryValue = expiry.expiryValue;
+        form.customExpiry = expiry.customExpiry;
+        form.templateId = String(
+            config.template_id
+            ?? config.marktrans_style_id
+            ?? form.templateId
+            ?? ''
+        );
+        form.loginMethods = buildLoginMethodState(inferLoginMethodsFromAccount(account));
+        form.passwordAccount = credentials.username || credentials.account || '';
+        form.passwordSecret = credentials.password || credentials.password_secret || '';
+        form.apiKey = credentials.api_key || credentials.access_token || credentials.token || '';
+        form.apiSecret = credentials.api_secret || '';
+        form.advancedJson = Object.keys(advancedConfig).length > 0
+            ? JSON.stringify(advancedConfig, null, 2)
+            : '{}';
+        form.enableAfterCreate = false;
+        return form;
+    }
+
+    function normalizeStyleTemplatePayload(payload) {
+        const items = Array.isArray(payload?.items) ? payload.items : [];
+        const normalizedItems = items.map((item) => {
+            const rawId = item?.id ?? item?.value ?? item?.template_id ?? item?.style_id ?? '';
+            const rawLabel = item?.style_name ?? item?.label ?? item?.name ?? item?.title ?? `模板 ${rawId}`;
+            return {
+                value: String(rawId),
+                label: String(rawLabel || '').trim() || `模板 ${rawId}`,
+                description: String(item?.remark || item?.description || '').trim(),
+                raw: item,
+            };
+        }).filter((item) => item.value);
+
+        const activeItem = payload?.active;
+        const activeValue = activeItem && (activeItem.id ?? activeItem.value ?? activeItem.template_id ?? activeItem.style_id) != null
+            ? String(activeItem.id ?? activeItem.value ?? activeItem.template_id ?? activeItem.style_id)
+            : '';
+        const defaultValue = payload?.default_style_id != null && payload?.default_style_id !== ''
+            ? String(payload.default_style_id)
+            : '';
+
+        return {
+            items: normalizedItems,
+            activeValue,
+            defaultValue,
+        };
+    }
+
+    function getStyleTemplateState(pluginId) {
+        const cached = state.addModal.styleTemplatesByPlugin[pluginId];
+        if (cached) {
+            return cached;
+        }
+
+        const fallbackItems = (state.data?.addModal?.quotaTab?.templateOptions || []).map((item) => ({
+            value: String(item?.value ?? ''),
+            label: String(item?.label ?? ''),
+            description: '',
+            raw: item,
+        })).filter((item) => item.value);
+
+        return {
+            items: fallbackItems,
+            activeValue: '',
+            defaultValue: String(fallbackItems[0]?.value || ''),
+        };
+    }
+
+    function resolveTemplateSelection(pluginId, preferredValue = '') {
+        const templateState = getStyleTemplateState(pluginId);
+        const availableValues = new Set(templateState.items.map((item) => item.value));
+        const preferred = String(preferredValue || '').trim();
+        if (preferred && availableValues.has(preferred)) {
+            return preferred;
+        }
+
+        if (templateState.defaultValue && availableValues.has(templateState.defaultValue)) {
+            return templateState.defaultValue;
+        }
+
+        if (templateState.activeValue && availableValues.has(templateState.activeValue)) {
+            return templateState.activeValue;
+        }
+
+        return templateState.items[0]?.value || '';
+    }
+
+    async function loadStyleTemplatesForPlugin(pluginId, options = {}) {
+        const normalizedPluginId = String(pluginId || '').trim();
+        if (!normalizedPluginId) {
+            return;
+        }
+
+        const force = Boolean(options.force);
+        const preferredTemplateId = options.preferredTemplateId;
+        if (!force && state.addModal.styleTemplatesByPlugin[normalizedPluginId]) {
+            if (state.addModal.form?.platformId === normalizedPluginId) {
+                const resolved = resolveTemplateSelection(normalizedPluginId, preferredTemplateId ?? state.addModal.form.templateId);
+                if (resolved) {
+                    state.addModal.form.templateId = resolved;
+                }
+            }
+            return;
+        }
+
+        state.addModal.styleTemplatesLoading = true;
+        state.addModal.styleTemplatesError = '';
+        renderAddModal();
+
+        try {
+            const url = API.pluginStyleTemplates.replace('<plugin_id>', encodeURIComponent(normalizedPluginId));
+            const response = await fetchJson(url);
+            const templateState = normalizeStyleTemplatePayload(response.data || response);
+            state.addModal.styleTemplatesByPlugin[normalizedPluginId] = templateState;
+
+            if (state.addModal.form?.platformId === normalizedPluginId) {
+                state.addModal.form.templateId = resolveTemplateSelection(
+                    normalizedPluginId,
+                    preferredTemplateId ?? state.addModal.form.templateId,
+                );
+            }
+        } catch (error) {
+            state.addModal.styleTemplatesError = error.message || '风格模板加载失败';
+        } finally {
+            state.addModal.styleTemplatesLoading = false;
+            renderAddModal();
+        }
     }
 
     function getPageQuery() {
@@ -416,6 +700,7 @@
             <div id="account-drawer-mount"></div>
             <div id="account-add-modal-mount"></div>
             <div id="account-reauth-modal-mount"></div>
+            <div id="account-dropdown-mount"></div>
         `;
     }
 
@@ -584,27 +869,6 @@
                                     <button data-action="toggle-dropdown" data-account-id="${escapeHtml(account.id)}" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all" title="更多">
                                         ${svgIcon('dots')}
                                     </button>
-                                    <div class="dropdown-menu ${isDropdownOpen ? '' : 'hidden'} absolute right-0 mt-2 w-48 bg-dark-700 border border-dark-600 rounded-lg shadow-xl z-50">
-                                        ${account.menuActions.map((action, index) => {
-                                            const colorClass = action.tone === 'danger'
-                                                ? 'text-accent-red hover:text-accent-red'
-                                                : action.tone === 'warning'
-                                                    ? 'text-accent-yellow hover:text-accent-yellow'
-                                                    : action.tone === 'success'
-                                                        ? 'text-accent-green hover:text-accent-green'
-                                                        : 'text-gray-300 hover:text-white';
-                                            const roundedClass = [
-                                                index === 0 ? 'first:rounded-t-lg' : '',
-                                                index === account.menuActions.length - 1 ? 'last:rounded-b-lg' : '',
-                                            ].join(' ');
-                                            return `
-                                                <button data-action="account-action" data-account-id="${escapeHtml(account.id)}" data-account-command="${escapeHtml(action.type)}"
-                                                    class="block w-full text-left px-4 py-2 text-sm hover:bg-dark-600 ${colorClass} ${roundedClass}">
-                                                    ${escapeHtml(action.label)}
-                                                </button>
-                                            `;
-                                        }).join('')}
-                                    </div>
                                 </div>
                             </div>
                         </td>
@@ -777,6 +1041,68 @@
         }).join('');
     }
 
+    function renderDropdown() {
+        const mount = document.getElementById('account-dropdown-mount');
+        if (!mount) {
+            return;
+        }
+
+        const account = getAllAccounts().find((item) => item.id === state.dropdownAccountId);
+        const isOpen = Boolean(account);
+
+        if (!isOpen) {
+            mount.innerHTML = '';
+            return;
+        }
+
+        // Calculate position from the trigger button
+        const triggerBtn = document.querySelector(`[data-action="toggle-dropdown"][data-account-id="${account.id}"]`);
+        let positionStyle = '';
+
+        if (triggerBtn) {
+            const rect = triggerBtn.getBoundingClientRect();
+            const viewportHeight = window.innerHeight;
+            const menuHeight = 160; // Approximate menu height
+
+            // Check if menu would go below viewport
+            const wouldOverflowBottom = rect.bottom + menuHeight > viewportHeight;
+
+            if (wouldOverflowBottom) {
+                // Show above the button
+                positionStyle = `position: fixed; top: ${rect.top - menuHeight - 8}px; left: ${rect.left - 192 + rect.width}px; z-index: 100;`;
+            } else {
+                // Show below the button
+                positionStyle = `position: fixed; top: ${rect.bottom + 8}px; left: ${rect.left - 192 + rect.width}px; z-index: 100;`;
+            }
+        } else {
+            positionStyle = 'position: fixed; top: 50%; left: 50%; z-index: 100;';
+        }
+
+        mount.innerHTML = `
+            <div class="bg-dark-700 border border-dark-600 rounded-lg shadow-xl w-48" style="${positionStyle}">
+                ${account.menuActions.map((action, index) => {
+                    const colorClass = action.tone === 'danger'
+                        ? 'text-accent-red hover:text-accent-red'
+                        : action.tone === 'warning'
+                            ? 'text-accent-yellow hover:text-accent-yellow'
+                            : action.tone === 'success'
+                                ? 'text-accent-green hover:text-accent-green'
+                                : 'text-gray-300 hover:text-white';
+                    const roundedClass = [
+                        index === 0 ? 'first:rounded-t-lg' : '',
+                        index === account.menuActions.length - 1 ? 'last:rounded-b-lg' : '',
+                    ].join(' ');
+                    return `
+                        <button data-action="account-action" data-account-id="${escapeHtml(account.id)}" data-account-command="${escapeHtml(action.type)}"
+                            class="block w-full text-left px-4 py-2 text-sm hover:bg-dark-600 ${colorClass} ${roundedClass}">
+                            ${escapeHtml(action.label)}
+                        </button>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
     function renderAddModal() {
         const mount = document.getElementById('account-add-modal-mount');
         if (!mount || !state.data) {
@@ -785,10 +1111,18 @@
 
         const modal = state.data.addModal;
         const form = state.addModal.form;
+        if (!modal || !form) {
+            return;
+        }
         const isOpen = state.addModal.open;
-        const quotaGroup = modal.quotaTab.groupOptions.find((item) => item.value === form.quotaGroup) || modal.quotaTab.groupOptions[0];
-        const enabledLoginMethods = modal.loginTab.methods.filter((method) => form.loginMethods[method.id]);
-        const filteredPlatforms = state.data.platformCatalog.items.filter((item) => {
+        const isEditMode = state.addModal.mode === 'edit';
+        const modalTitle = isEditMode ? '编辑账号' : modal.title;
+        const modalSubtitle = isEditMode ? '修改当前账号的配额、登录方式与高级配置' : modal.subtitle;
+        const modalSubmitLabel = isEditMode ? '保存账号' : modal.footer.submitLabel;
+        const modalSubmittingLabel = isEditMode ? '保存中...' : '创建中...';
+        const quotaGroup = modal.quotaTab?.groupOptions?.find((item) => item.value === form.quotaGroup) || modal.quotaTab?.groupOptions?.[0];
+        const enabledLoginMethods = (modal.loginTab?.methods || []).filter((method) => form.loginMethods?.[method.id]);
+        const filteredPlatforms = (state.data.platformCatalog?.items || []).filter((item) => {
             const keyword = form.platformSearch.trim().toLowerCase();
             if (!keyword) {
                 return true;
@@ -804,14 +1138,17 @@
 
             return haystacks.some((value) => value.includes(keyword));
         });
+        const templateState = getStyleTemplateState(form.platformId);
+        const templateOptions = templateState.items;
+        const selectedTemplate = templateOptions.find((item) => item.value === String(form.templateId || '')) || null;
 
         mount.innerHTML = `
             <div id="addModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 ${isOpen ? 'flex' : 'hidden'} items-center justify-center overflow-y-auto">
                 <div class="glass-panel rounded-2xl w-full max-w-5xl m-4 transform transition-all duration-300 flex flex-col max-h-[90vh] ${isOpen ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}">
                     <div class="flex justify-between items-center p-6 border-b border-dark-600/50">
                         <div>
-                            <h3 class="text-xl font-bold text-white">${escapeHtml(modal.title)}</h3>
-                            <p class="text-sm text-gray-500 mt-1">${escapeHtml(modal.subtitle)}</p>
+                            <h3 class="text-xl font-bold text-white">${escapeHtml(modalTitle)}</h3>
+                            <p class="text-sm text-gray-500 mt-1">${escapeHtml(modalSubtitle)}</p>
                         </div>
                         <button data-action="close-add-modal" class="text-gray-400 hover:text-white transition-colors">
                             ${svgIcon('close', 'w-6 h-6')}
@@ -826,11 +1163,11 @@
                                     <input id="modal-platform-search" type="text"
                                         class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple"
                                         placeholder="${escapeHtml(modal.platformSearchPlaceholder)}"
-                                        value="${escapeHtml(form.platformSearch)}">
+                                        value="${escapeHtml(form.platformSearch)}" ${isEditMode ? 'disabled' : ''}>
                                     <div class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto hide-scrollbar p-1">
                                         ${filteredPlatforms.length > 0 ? filteredPlatforms.map((platform) => `
                                             <button type="button" data-action="select-modal-platform" data-platform-id="${escapeHtml(platform.id)}"
-                                                class="platform-card p-3 rounded-xl border transition-all flex items-center gap-2 group ${form.platformId === platform.id ? 'border-accent-purple bg-accent-purple/10' : 'border-dark-600 bg-dark-700/30 hover:border-accent-purple'}">
+                                                class="platform-card p-3 rounded-xl border transition-all flex items-center gap-2 group ${form.platformId === platform.id ? 'border-accent-purple bg-accent-purple/10' : 'border-dark-600 bg-dark-700/30 hover:border-accent-purple'} ${isEditMode ? 'opacity-70 cursor-not-allowed' : ''}" ${isEditMode ? 'disabled' : ''}>
                                                 <div class="w-8 h-8 rounded-lg ${platform.avatarClass} flex items-center justify-center font-semibold">${escapeHtml(platform.symbol)}</div>
                                                 <div class="min-w-0">
                                                     <div class="text-xs text-gray-300 group-hover:text-white truncate">${escapeHtml(platform.name)}</div>
@@ -852,30 +1189,52 @@
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.authorNameLabel)}</label>
-                                    <input id="modal-author-name" type="text"
-                                        class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
-                                        placeholder="${escapeHtml(modal.authorNamePlaceholder)}" value="${escapeHtml(form.authorName)}">
+                                    <label class="block text-sm font-medium text-gray-300">账号描述</label>
+                                    <textarea id="modal-account-description"
+                                        class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all resize-none"
+                                        placeholder="添加账号备注信息..." rows="2">${escapeHtml(form.accountDescription)}</textarea>
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.tagsLabel)}</label>
+                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal?.authorNameLabel || '作者名称')}</label>
+                                    <input id="modal-author-name" type="text"
+                                        class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all"
+                                        placeholder="${escapeHtml(modal?.authorNamePlaceholder || '例如：张三')}" value="${escapeHtml(form?.authorName || '')}">
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal?.tagsLabel || '标签')}</label>
                                     <div class="flex flex-wrap gap-2">
-                                        ${form.tags.map((tag) => `
+                                        ${(form?.tags || []).map((tag) => `
                                             <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-accent-purple/20 text-accent-purple text-xs">
                                                 ${escapeHtml(tag)}
                                                 <button data-action="remove-tag" data-tag="${escapeHtml(tag)}" class="hover:text-white">&times;</button>
                                             </span>
                                         `).join('')}
                                     </div>
-                                    <div class="flex gap-2">
-                                        <input id="modal-tag-input" type="text"
-                                            class="flex-1 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple"
-                                            placeholder="${escapeHtml(modal.tagInputPlaceholder)}">
-                                        <button data-action="add-tag"
-                                            class="px-3 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 transition-all">
-                                            ${svgIcon('plus')}
-                                        </button>
+                                    <div class="relative" id="tag-input-container">
+                                        <div class="flex gap-2">
+                                            <input id="modal-tag-input" type="text"
+                                                class="flex-1 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent-purple"
+                                                placeholder="${escapeHtml(modal?.tagInputPlaceholder || '输入标签后按回车添加')}"
+                                                value="${escapeHtml(state.addModal.tagInputValue || '')}"
+                                                autocomplete="off">
+                                            <button data-action="add-tag"
+                                                class="px-3 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 transition-all">
+                                                ${svgIcon('plus')}
+                                            </button>
+                                        </div>
+                                        ${state.addModal.tagSuggestionsOpen && state.addModal.tagSuggestions.length > 0 ? `
+                                            <div id="tag-suggestions-dropdown" class="absolute z-50 w-full mt-1 bg-dark-700 border border-dark-600 rounded-lg shadow-xl max-h-48 overflow-y-auto">
+                                                ${state.addModal.tagSuggestions.map((item) => `
+                                                    <button type="button" data-action="select-tag-suggestion" data-tag="${escapeHtml(item.tag)}"
+                                                        class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-dark-600 hover:text-white transition-all flex items-center justify-between">
+                                                        <span>${escapeHtml(item.tag)}</span>
+                                                        <span class="text-xs text-gray-500">${item.count} 次使用</span>
+                                                    </button>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
                                     </div>
                                     <p class="text-xs text-gray-500">${escapeHtml(modal.tagsHelperText)}</p>
                                 </div>
@@ -884,7 +1243,7 @@
                             <div class="col-span-7 space-y-5">
                                 <div class="glass-panel rounded-2xl p-5 space-y-5">
                                     <div class="flex flex-wrap gap-2">
-                                        ${modal.tabs.map((tab) => `
+                                        ${(modal.tabs || []).map((tab) => `
                                             <button type="button" data-action="switch-add-tab" data-tab-id="${escapeHtml(tab.id)}"
                                                 class="px-4 py-2 rounded-lg text-sm transition-all ${form.activeTab === tab.id ? 'bg-accent-purple text-white' : 'bg-dark-700 text-gray-400 hover:text-white'}">
                                                 ${escapeHtml(tab.label)}
@@ -895,7 +1254,7 @@
                                     ${form.activeTab === 'quota' ? `
                                         <div class="space-y-5">
                                             <div class="space-y-2">
-                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.groupLabel)}</label>
+                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab?.groupLabel || '配额分组')}</label>
                                                 <div class="relative" id="quota-group-dropdown-container">
                                                     <button type="button" id="quota-group-trigger" data-action="toggle-quota-dropdown"
                                                         class="w-full glass-panel rounded-xl px-4 py-3 text-left flex items-center justify-between gap-3 hover:border-accent-purple/30 transition-all group">
@@ -904,8 +1263,8 @@
                                                                 ${svgIcon('layers', 'w-4 h-4')}
                                                             </div>
                                                             <div class="min-w-0">
-                                                                <div class="text-white font-medium truncate">${escapeHtml(quotaGroup.label)}</div>
-                                                                <div class="text-xs text-gray-500 truncate">${escapeHtml(quotaGroup.noticeText)}</div>
+                                                                <div class="text-white font-medium truncate">${escapeHtml(quotaGroup?.label || '默认分组')}</div>
+                                                                <div class="text-xs text-gray-500 truncate">${escapeHtml(quotaGroup?.noticeText || '')}</div>
                                                             </div>
                                                         </div>
                                                         <svg class="w-5 h-5 text-gray-400 group-hover:text-accent-purple transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -913,27 +1272,74 @@
                                                         </svg>
                                                     </button>
                                                     <div id="quota-group-dropdown" class="absolute z-50 w-full mt-2 glass-panel rounded-xl overflow-hidden shadow-2xl shadow-black/50 ${state.addModal.quotaDropdownOpen ? '' : 'hidden'}">
-                                                        <div class="max-h-64 overflow-y-auto">
-                                                            ${modal.quotaTab.groupOptions.map((item, index) => `
+                                                        <div class="max-h-80 overflow-y-auto p-2 space-y-2">
+                                                            ${(modal.quotaTab?.groupOptions || []).map((item) => {
+                                                                const isSelected = form.quotaGroup === item.value;
+                                                                const quotaType = item.quotaType || 'time';
+                                                                const isTimeCard = quotaType === 'time';
+                                                                const tone = isTimeCard ? 'cyan' : 'green';
+                                                                const tc = toneClasses(tone);
+                                                                const remainingValue = item.remainingValue || '0';
+                                                                const usedPercent = item.usedPercent || 0;
+                                                                const dailyUsed = item.dailyUsed || 0;
+                                                                const dailyLimit = item.dailyLimit || 0;
+                                                                const totalUsed = item.totalUsed || 0;
+                                                                const totalLimit = item.totalLimit || 0;
+                                                                return `
                                                                 <button type="button" data-action="select-quota-group" data-value="${escapeHtml(item.value)}"
-                                                                    class="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-white/5 transition-all ${form.quotaGroup === item.value ? 'bg-accent-purple/10 text-accent-purple' : 'text-gray-300'} ${index > 0 ? 'border-t border-dark-700/50' : ''}">
-                                                                    <div class="w-8 h-8 rounded-lg ${form.quotaGroup === item.value ? 'bg-accent-purple/20 text-accent-purple' : 'bg-dark-700 text-gray-400'} flex items-center justify-center flex-shrink-0">
-                                                                        ${form.quotaGroup === item.value ? svgIcon('check', 'w-4 h-4') : svgIcon('layers', 'w-4 h-4')}
+                                                                    class="w-full text-left rounded-xl p-3 transition-all ${isSelected ? 'bg-accent-purple/10 ring-1 ring-accent-purple/50' : 'hover:bg-white/5'}">
+                                                                    <div class="flex items-start justify-between mb-2">
+                                                                        <div class="flex items-center gap-2">
+                                                                            <div class="w-8 h-8 rounded-lg ${tc.icon} flex items-center justify-center flex-shrink-0">
+                                                                                ${isTimeCard ? svgIcon('clock', 'w-4 h-4') : svgIcon('document', 'w-4 h-4')}
+                                                                            </div>
+                                                                            <div>
+                                                                                <div class="text-white font-medium text-sm truncate">${escapeHtml(item.label)}</div>
+                                                                                <div class="text-xs ${tc.soft.split(' ')[1]}">${isTimeCard ? '时长卡' : '余额卡'}</div>
+                                                                            </div>
+                                                                        </div>
+                                                                        <span class="px-2 py-0.5 rounded-full ${isSelected ? 'bg-accent-purple/20 text-accent-purple' : 'bg-accent-green/10 text-accent-green'} text-xs font-medium flex items-center gap-1">
+                                                                            ${isSelected ? svgIcon('check', 'w-3 h-3') + '已选' : '可选'}
+                                                                        </span>
                                                                     </div>
-                                                                    <div class="min-w-0 flex-1">
-                                                                        <div class="font-medium truncate">${escapeHtml(item.label)}</div>
-                                                                        <div class="text-xs text-gray-500 truncate">${escapeHtml(item.noticeText)}</div>
+                                                                    ${isTimeCard ? `
+                                                                    <div class="flex items-end justify-between">
+                                                                        <div class="flex-1">
+                                                                            <div class="text-xs text-gray-500 mb-0.5">剩余天数</div>
+                                                                            <div class="text-lg font-bold text-white font-mono">${escapeHtml(remainingValue)}</div>
+                                                                        </div>
+                                                                        <div class="text-right">
+                                                                            <div class="text-xs text-gray-500 mb-0.5">今日已用</div>
+                                                                            <div class="text-sm font-medium ${tc.soft.split(' ')[1]}">${dailyUsed} / ${dailyLimit}</div>
+                                                                        </div>
                                                                     </div>
+                                                                    ` : `
+                                                                    <div class="flex items-end justify-between">
+                                                                        <div>
+                                                                            <div class="text-xs text-gray-500 mb-0.5">剩余篇数</div>
+                                                                            <div class="text-lg font-bold text-white font-mono">${escapeHtml(remainingValue)}</div>
+                                                                        </div>
+                                                                        <div class="w-28">
+                                                                            <div class="flex justify-between text-xs text-gray-500 mb-1">
+                                                                                <span>${usedPercent}% 已用</span>
+                                                                                <span>${totalUsed}/${totalLimit}</span>
+                                                                            </div>
+                                                                            <div class="w-full bg-dark-700 rounded-full h-1.5">
+                                                                                <div class="${isSelected ? 'bg-accent-purple' : 'bg-gradient-to-r from-accent-green to-accent-cyan'} h-1.5 rounded-full transition-all" style="width: ${usedPercent}%"></div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                    `}
                                                                 </button>
-                                                            `).join('')}
+                                                            `;}).join('')}
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
                                             <div class="space-y-3">
-                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.limitLabel)}</label>
+                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab?.limitLabel || '发布限制')}</label>
                                                 <div class="grid grid-cols-3 gap-3">
-                                                    ${modal.quotaTab.limitFields.map((field) => `
+                                                    ${(modal.quotaTab?.limitFields || []).map((field) => `
                                                         <div class="space-y-2">
                                                             <label class="text-xs text-gray-500">${escapeHtml(field.label)}</label>
                                                             <input data-form-field="${escapeHtml(field.id)}" type="number" min="0"
@@ -942,12 +1348,12 @@
                                                         </div>
                                                     `).join('')}
                                                 </div>
-                                                <p class="text-xs text-gray-500">${escapeHtml(modal.quotaTab.limitHelperText)}</p>
+                                                <p class="text-xs text-gray-500">${escapeHtml(modal.quotaTab?.limitHelperText || '设置为 0 表示不限制')}</p>
                                             </div>
                                             <div class="space-y-2">
-                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.priorityLabel)}</label>
+                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab?.priorityLabel || '优先级')}</label>
                                                 <div class="grid grid-cols-3 gap-2">
-                                                    ${modal.quotaTab.priorityOptions.map((option) => `
+                                                    ${(modal.quotaTab?.priorityOptions || []).map((option) => `
                                                         <label class="cursor-pointer">
                                                             <input type="radio" name="modal-priority" value="${escapeHtml(option.value)}" class="peer hidden" ${form.priority === option.value ? 'checked' : ''}>
                                                             <div class="px-3 py-2 rounded-lg border border-dark-600 bg-dark-700/50 text-center transition-all peer-checked:border-accent-purple peer-checked:bg-accent-purple/20 peer-checked:text-accent-purple">
@@ -959,13 +1365,13 @@
                                             </div>
                                             <div class="space-y-3">
                                                 <div class="flex items-center justify-between">
-                                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.expiryToggleLabel)}</label>
+                                                    <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab?.expiryToggleLabel || '到期设置')}</label>
                                                     <button type="button" data-action="toggle-expiry" class="toggle-switch ${form.expiryEnabled ? 'active' : ''}"></button>
                                                 </div>
                                                 ${form.expiryEnabled ? `
                                                     <div class="space-y-3 pl-4 border-l-2 border-dark-600">
                                                         <div class="grid grid-cols-4 gap-2">
-                                                            ${modal.quotaTab.expiryOptions.map((option) => `
+                                                            ${(modal.quotaTab?.expiryOptions || []).map((option) => `
                                                                 <button type="button" data-action="pick-expiry" data-expiry-value="${escapeHtml(option.value)}"
                                                                     class="px-3 py-2 rounded-lg border text-xs transition-all ${String(form.expiryValue) === String(option.value) ? 'border-accent-purple bg-accent-purple/20 text-accent-purple' : 'border-dark-600 bg-dark-700/30 text-gray-300 hover:border-accent-purple'}">
                                                                     ${escapeHtml(option.label)}
@@ -975,36 +1381,46 @@
                                                         ${String(form.expiryValue) === 'custom' ? `
                                                             <input id="modal-custom-expiry" type="date" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-white text-sm" value="${escapeHtml(form.customExpiry)}">
                                                         ` : ''}
-                                                        <p class="text-xs text-gray-500">${escapeHtml(modal.quotaTab.expiryHelperText)}</p>
+                                                        <p class="text-xs text-gray-500">${escapeHtml(modal.quotaTab?.expiryHelperText || '到期后账号将自动停用')}</p>
                                                     </div>
                                                 ` : ''}
                                             </div>
                                             <div class="space-y-2">
-                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab.templateLabel)}</label>
+                                                <label class="block text-sm font-medium text-gray-300">${escapeHtml(modal.quotaTab?.templateLabel || '风格模板')}</label>
                                                 <div class="flex gap-2">
                                                     <select id="modal-template-select" class="flex-1 bg-dark-700 border border-dark-600 rounded-lg px-3 py-2.5 text-white focus:outline-none focus:border-accent-purple transition-all">
-                                                        ${modal.quotaTab.templateOptions.map((item) => `
+                                                        ${templateOptions.length > 0 ? templateOptions.map((item) => `
                                                             <option value="${escapeHtml(item.value)}" ${form.templateId === item.value ? 'selected' : ''}>${escapeHtml(item.label)}</option>
-                                                        `).join('')}
+                                                        `).join('') : `
+                                                            <option value="">${state.addModal.styleTemplatesLoading ? '正在加载风格模板...' : '当前插件未提供风格模板'}</option>
+                                                        `}
                                                     </select>
-                                                    <button data-action="preview-template" class="px-4 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 text-sm transition-all flex items-center gap-2">
+                                                    <button data-action="preview-template" ${selectedTemplate ? '' : 'disabled'} class="px-4 py-2 bg-dark-600 hover:bg-dark-500 rounded-lg text-gray-300 text-sm transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                                         ${svgIcon('eye')}
-                                                        ${escapeHtml(modal.quotaTab.templatePreviewLabel)}
+                                                        ${escapeHtml(modal.quotaTab?.templatePreviewLabel || '预览')}
                                                     </button>
                                                 </div>
+                                                ${selectedTemplate ? `
+                                                    <div class="text-xs text-gray-500">
+                                                        当前已选择：<span class="text-gray-300">${escapeHtml(selectedTemplate.label)}</span>${selectedTemplate.description ? ` · ${escapeHtml(selectedTemplate.description)}` : ''}
+                                                    </div>
+                                                ` : ''}
+                                                ${state.addModal.styleTemplatesError ? `
+                                                    <div class="text-xs text-accent-red">${escapeHtml(state.addModal.styleTemplatesError)}</div>
+                                                ` : ''}
                                             </div>
                                         </div>
                                     ` : ''}
 
                                     ${form.activeTab === 'login' ? `
                                         <div class="space-y-4">
-                                            <p class="text-xs text-gray-500">${escapeHtml(modal.loginTab.description)}</p>
-                                            ${modal.loginTab.methods.map((method) => `
+                                            <p class="text-xs text-gray-500">${escapeHtml(modal.loginTab?.description || '选择至少一种登录方式进行配置')}</p>
+                                            ${(modal.loginTab?.methods || []).map((method) => `
                                                 <div class="bg-dark-700/30 rounded-xl p-4 border border-dark-600 space-y-3">
                                                     <div class="flex items-center justify-between gap-3">
                                                         <div class="flex items-center gap-3">
                                                             <button type="button" data-action="toggle-login-method" data-login-method="${escapeHtml(method.id)}"
-                                                                class="toggle-switch ${form.loginMethods[method.id] ? 'active' : ''}"></button>
+                                                                class="toggle-switch ${form.loginMethods?.[method.id] ? 'active' : ''}"></button>
                                                             <div>
                                                                 <div class="text-sm font-medium text-white">${escapeHtml(method.label)}</div>
                                                                 <div class="text-xs text-gray-500">${escapeHtml(method.description)}</div>
@@ -1012,14 +1428,15 @@
                                                         </div>
                                                         ${method.badgeLabel ? `<span class="text-xs ${toneClasses('cyan').soft} px-2 py-1 rounded">${escapeHtml(method.badgeLabel)}</span>` : ''}
                                                     </div>
-                                                    ${form.loginMethods[method.id] ? `
+                                                    ${form.loginMethods?.[method.id] ? `
                                                         ${method.buttonLabel ? `
-                                                            <button type="button" class="w-full py-2 bg-accent-purple/20 hover:bg-accent-purple/30 text-accent-purple rounded-lg text-sm transition-all flex items-center justify-center gap-2">
+                                                            <button type="button" data-action="start-qrcode-login" data-method-id="${escapeHtml(method.id)}"
+                                                                class="w-full py-2 bg-accent-purple/20 hover:bg-accent-purple/30 text-accent-purple rounded-lg text-sm transition-all flex items-center justify-center gap-2">
                                                                 ${svgIcon('bolt')}
                                                                 ${escapeHtml(method.buttonLabel)}
                                                             </button>
                                                         ` : ''}
-                                                        ${method.fields.map((field) => `
+                                                        ${(method.fields || []).map((field) => `
                                                             <div class="space-y-2">
                                                                 <label class="block text-xs text-gray-500">${escapeHtml(field.label)}</label>
                                                                 <input data-form-field="${escapeHtml(field.id)}" type="${escapeHtml(field.type)}"
@@ -1058,10 +1475,12 @@
                     </div>
 
                     <div class="flex justify-between items-center p-6 border-t border-dark-600/50 bg-dark-800/50 rounded-b-2xl">
+                        ${isEditMode ? '<div class="text-sm text-gray-500">编辑模式下仅保存当前账号配置</div>' : `
                         <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
                             <input id="modal-enable-after-create" type="checkbox" class="checkbox-custom" ${form.enableAfterCreate ? 'checked' : ''}>
                             <span>${escapeHtml(modal.footer.enableAfterCreateLabel)}</span>
                         </label>
+                        `}
                         <div class="flex gap-3">
                             <button data-action="close-add-modal"
                                 class="px-5 py-2.5 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all">
@@ -1096,6 +1515,16 @@
         }
     }
 
+    function rerenderAddModalPreservingTagInput() {
+        renderAddModal();
+
+        const input = document.getElementById('modal-tag-input');
+        if (input) {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
+    }
+
     function renderReauthModal() {
         const mount = document.getElementById('account-reauth-modal-mount');
         if (!mount) {
@@ -1127,6 +1556,240 @@
         `;
     }
 
+    // ===== QR Code Login Modal =====
+
+    function renderQrcodeModal() {
+        const mount = document.getElementById('qrcode-login-modal-mount');
+        if (!mount) {
+            return;
+        }
+
+        const qr = state.qrcodeLogin;
+        const statusConfig = getQrcodeStatusConfig(qr.status);
+
+        mount.innerHTML = `
+            <div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] ${qr.modalOpen ? 'flex' : 'hidden'} items-center justify-center p-4">
+                <div class="glass-panel rounded-2xl w-full max-w-lg p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-xl font-bold text-white">扫码登录</h3>
+                        <button data-action="close-qrcode-modal" class="text-gray-400 hover:text-white transition-colors">
+                            ${svgIcon('close', 'w-6 h-6')}
+                        </button>
+                    </div>
+
+                    <div class="text-center">
+                        ${renderQrcodeContent(qr, statusConfig)}
+                    </div>
+
+                    <div class="mt-6 flex gap-3">
+                        ${qr.status === 'logged_in' ? `
+                            <button data-action="confirm-qrcode-login" class="flex-1 px-4 py-3 rounded-lg bg-accent-purple text-white hover:bg-accent-purple/80 transition-all">
+                                完成
+                            </button>
+                        ` : `
+                            <button data-action="cancel-qrcode-login" class="flex-1 px-4 py-3 rounded-lg border border-dark-600 text-gray-400 hover:text-white hover:border-gray-500 transition-all">
+                                取消
+                            </button>
+                            ${(qr.status === 'waiting_scan' || qr.status === 'scanned') ? `
+                                <button data-action="refresh-qrcode" class="px-4 py-3 rounded-lg bg-dark-600 text-gray-300 hover:bg-dark-500 transition-all">
+                                    ${svgIcon('sync', 'w-4 h-4')}
+                                    刷新
+                                </button>
+                            ` : ''}
+                        `}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderQrcodeContent(qr, statusConfig) {
+        if (qr.status === 'logged_in') {
+            return `
+                <div class="mb-6">
+                    <div class="w-24 h-24 mx-auto mb-4 rounded-xl bg-accent-green/20 flex items-center justify-center">
+                        ${svgIcon('check', 'w-12 h-12 text-accent-green')}
+                    </div>
+                    <h4 class="text-lg font-semibold text-white mb-2">登录成功</h4>
+                    <p class="text-gray-400">账号「${escapeHtml(qr.displayName || '新账号')}」已保存</p>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="mb-6">
+                <div class="w-20 h-20 mx-auto mb-4 rounded-xl ${statusConfig.bgClass} flex items-center justify-center">
+                    <div class="${statusConfig.iconClass}">${svgIcon(statusConfig.icon, 'w-10 h-10')}</div>
+                </div>
+                <p class="text-gray-300 mb-2">${statusConfig.text}</p>
+                ${qr.statusText && qr.statusText !== statusConfig.text ? `<p class="text-sm text-gray-500">${escapeHtml(qr.statusText)}</p>` : ''}
+            </div>
+
+            ${qr.qrImageUrl ? `
+                <div class="relative inline-block">
+                    <img src="${qr.qrImageUrl}" alt="登录二维码" class="w-64 h-64 rounded-xl border border-dark-600 object-contain bg-white" />
+                </div>
+                <p class="text-xs text-gray-500 mt-3">请使用微信扫描二维码登录</p>
+            ` : `
+                <div class="w-64 h-64 mx-auto bg-dark-700 rounded-xl flex items-center justify-center">
+                    <div class="w-8 h-8 border-2 border-accent-purple border-t-transparent rounded-full animate-spin"></div>
+                </div>
+            `}
+        `;
+    }
+
+    function getQrcodeStatusConfig(status) {
+        const configs = {
+            'browser_opening': { icon: 'bolt', text: '正在打开浏览器...', bgClass: 'bg-accent-purple/20', iconClass: 'text-accent-purple' },
+            'waiting_scan': { icon: 'clock', text: '等待扫码', bgClass: 'bg-accent-yellow/20', iconClass: 'text-accent-yellow' },
+            'scanned': { icon: 'bolt', text: '已扫码，请在微信中确认', bgClass: 'bg-accent-cyan/20', iconClass: 'text-accent-cyan animate-pulse' },
+            'logged_in': { icon: 'check', text: '登录成功', bgClass: 'bg-accent-green/20', iconClass: 'text-accent-green' },
+            'expired': { icon: 'warning', text: '二维码已过期', bgClass: 'bg-accent-red/20', iconClass: 'text-accent-red' },
+            'error': { icon: 'close', text: '发生错误', bgClass: 'bg-accent-red/20', iconClass: 'text-accent-red' },
+            'cancelled': { icon: 'close', text: '已取消', bgClass: 'bg-gray-500/20', iconClass: 'text-gray-400' },
+        };
+        return configs[status] || configs['browser_opening'];
+    }
+
+    async function startQrcodeLogin(pluginId, displayName) {
+        const editingAccount = parseCompositeAccountId(state.addModal.editingAccountId);
+        // Open QR code modal
+        state.qrcodeLogin.modalOpen = true;
+        state.qrcodeLogin.active = true;
+        state.qrcodeLogin.status = 'browser_opening';
+        state.qrcodeLogin.statusText = '正在初始化...';
+        state.qrcodeLogin.qrImageUrl = null;
+        state.qrcodeLogin.accountId = editingAccount?.accountId || null;
+        state.qrcodeLogin.displayName = displayName || '';
+        renderQrcodeModal();
+
+        try {
+            // Start QR code login task
+            const response = await fetchJson(API.qrcodeLoginStart, {
+                method: 'POST',
+                body: JSON.stringify({
+                    plugin_id: pluginId,
+                    account_id: editingAccount?.accountId || null,
+                    display_name: displayName || '',
+                }),
+            });
+
+            const data = response.data || response;
+            state.qrcodeLogin.taskId = data.task_id;
+
+            // Start polling status
+            startQrcodePoll();
+
+        } catch (error) {
+            state.qrcodeLogin.status = 'error';
+            state.qrcodeLogin.statusText = error.message || '启动失败';
+            renderQrcodeModal();
+        }
+    }
+
+    function startQrcodePoll() {
+        // Clear existing timer
+        if (state.qrcodeLogin.pollInterval) {
+            clearInterval(state.qrcodeLogin.pollInterval);
+        }
+
+        // Poll status every 2 seconds
+        state.qrcodeLogin.pollInterval = setInterval(async () => {
+            await pollQrcodeStatus();
+        }, 2000);
+    }
+
+    async function pollQrcodeStatus() {
+        if (!state.qrcodeLogin.taskId) {
+            stopQrcodePoll();
+            return;
+        }
+
+        try {
+            const response = await fetchJson(API.qrcodeLoginStatus + state.qrcodeLogin.taskId);
+            const data = response.data || response;
+
+            // Update state
+            state.qrcodeLogin.status = data.status;
+            state.qrcodeLogin.statusText = data.status_text || '';
+            state.qrcodeLogin.qrImageUrl = data.qr_image_url || null;
+
+            if (data.account) {
+                state.qrcodeLogin.accountId = data.account.account_id;
+                state.qrcodeLogin.displayName = data.account.display_name || '';
+            }
+
+            // Re-render UI
+            renderQrcodeModal();
+
+            // Check if should stop polling
+            if (['logged_in', 'error', 'cancelled', 'expired'].includes(data.status)) {
+                stopQrcodePoll();
+
+                if (data.status === 'logged_in') {
+                    // Login successful, refresh account list
+                    await loadPageData();
+                }
+            }
+
+        } catch (error) {
+            console.error('Polling status failed:', error);
+        }
+    }
+
+    function stopQrcodePoll() {
+        if (state.qrcodeLogin.pollInterval) {
+            clearInterval(state.qrcodeLogin.pollInterval);
+            state.qrcodeLogin.pollInterval = null;
+        }
+    }
+
+    async function cancelQrcodeLogin() {
+        if (!state.qrcodeLogin.taskId) {
+            closeQrcodeModal();
+            return;
+        }
+
+        try {
+            await fetchJson(API.qrcodeLoginCancel + state.qrcodeLogin.taskId, {
+                method: 'POST',
+            });
+        } catch (error) {
+            console.error('Cancel failed:', error);
+        }
+
+        closeQrcodeModal();
+    }
+
+    function closeQrcodeModal() {
+        stopQrcodePoll();
+        state.qrcodeLogin.modalOpen = false;
+        state.qrcodeLogin.active = false;
+        state.qrcodeLogin.taskId = null;
+        state.qrcodeLogin.status = null;
+        state.qrcodeLogin.qrImageUrl = null;
+        renderQrcodeModal();
+    }
+
+    async function refreshQrcode() {
+        if (!state.qrcodeLogin.taskId) {
+            return;
+        }
+
+        state.qrcodeLogin.status = 'waiting_scan';
+        state.qrcodeLogin.statusText = '正在刷新二维码...';
+        state.qrcodeLogin.qrImageUrl = null;
+        renderQrcodeModal();
+
+        try {
+            await fetchJson(API.qrcodeLoginRefresh + state.qrcodeLogin.taskId, {
+                method: 'POST',
+            });
+        } catch (error) {
+            console.error('Refresh failed:', error);
+        }
+    }
+
     function renderPage() {
         renderShell();
         renderHeaderSummary();
@@ -1136,6 +1799,8 @@
         renderDrawer();
         renderAddModal();
         renderReauthModal();
+        renderQrcodeModal();
+        renderDropdown();
         renderToasts();
         syncControlValues();
         setupPlatformScroller();
@@ -1158,26 +1823,186 @@
         }
     }
 
-    function resetAddModalState() {
+    function resetAddModalState(mode = 'create') {
         state.addModal.open = false;
+        state.addModal.mode = mode;
+        state.addModal.editingAccountId = null;
         state.addModal.testing = false;
         state.addModal.submitting = false;
         state.addModal.isComposingPlatformSearch = false;
         state.addModal.quotaDropdownOpen = false;
+        state.addModal.tagSuggestions = [];
+        state.addModal.tagSuggestionsOpen = false;
+        state.addModal.tagInputValue = '';
+        state.addModal.styleTemplatesLoading = false;
+        state.addModal.styleTemplatesError = '';
         state.addModal.form = buildDefaultForm();
+    }
+
+    async function openEditModal(compositeAccountId) {
+        const parsed = parseCompositeAccountId(compositeAccountId);
+        if (!parsed) {
+            queueToast('无法识别账号标识', 'error');
+            return;
+        }
+
+        try {
+            const detailUrl = API.getAccount
+                .replace('<plugin_id>', encodeURIComponent(parsed.pluginId))
+                .replace('<account_id>', encodeURIComponent(parsed.accountId));
+            const response = await fetchJson(detailUrl);
+            const account = response.data || response;
+
+            resetAddModalState('edit');
+            state.addModal.open = true;
+            state.addModal.editingAccountId = compositeAccountId;
+            state.addModal.form = buildFormFromAccount(account);
+            renderAddModal();
+            await loadStyleTemplatesForPlugin(state.addModal.form.platformId, {
+                preferredTemplateId: state.addModal.form.templateId,
+            });
+        } catch (error) {
+            queueToast(error.message || '账号配置加载失败', 'error');
+        }
+    }
+
+    function buildCredentialsPayload(form, selectedMethods) {
+        const credentials = {};
+
+        if (
+            selectedMethods.includes('password')
+            && (form.passwordAccount?.trim() || form.passwordSecret?.trim())
+        ) {
+            credentials.username = form.passwordAccount?.trim() || '';
+            credentials.password = form.passwordSecret?.trim() || '';
+        }
+
+        if (
+            selectedMethods.includes('apiKey')
+            && (form.apiKey?.trim() || form.apiSecret?.trim())
+        ) {
+            credentials.api_key = form.apiKey?.trim() || '';
+            credentials.api_secret = form.apiSecret?.trim() || '';
+        }
+
+        return credentials;
+    }
+
+    async function deleteAccount(account) {
+        // Show confirmation dialog
+        const confirmMessage = state.data?.messages?.deleteConfirm || `确定要删除账号「${account.name}」吗？此操作不可恢复。`;
+        if (!window.confirm(confirmMessage)) {
+            return false;
+        }
+
+        try {
+            // Parse account id: "plugin_id/account_id"
+            const idParts = account.id.split('/');
+            if (idParts.length !== 2) {
+                throw new Error('无效的账号ID格式');
+            }
+            const [pluginId, accountId] = idParts;
+
+            // Call backend API
+            const url = API.delete
+                .replace('<plugin_id>', encodeURIComponent(pluginId))
+                .replace('<account_id>', encodeURIComponent(accountId));
+
+            const response = await fetchJson(url, { method: 'DELETE' });
+            const data = response.data || response;
+
+            // Update frontend state
+            state.data.table.accounts = state.data.table.accounts.filter((item) => item.id !== account.id);
+            state.selectedIds.delete(account.id);
+            if (state.drawerAccountId === account.id) {
+                state.drawerAccountId = null;
+            }
+
+            // Re-render UI
+            renderHeaderSummary();
+            renderPlatformCards();
+            renderAccountTable();
+            renderDrawer();
+
+            queueToast(data.message || `已删除账号「${account.name}」`, 'warning');
+            return true;
+        } catch (error) {
+            queueToast(error.message || '删除账号失败', 'error');
+            return false;
+        }
+    }
+
+    async function testAccountConnection(account) {
+        // Parse account id: "plugin_id/account_id"
+        const idParts = account.id.split('/');
+        if (idParts.length !== 2) {
+            queueToast('无效的账号ID格式', 'error');
+            return;
+        }
+        const [pluginId, accountId] = idParts;
+
+        queueToast(`正在测试「${account.name}」的连接...`, 'info');
+
+        try {
+            // Start test connection task
+            const startUrl = `/api/accounts/${encodeURIComponent(pluginId)}/${encodeURIComponent(accountId)}/test-connection`;
+            const startResponse = await fetchJson(startUrl, { method: 'POST' });
+            const taskId = startResponse.data?.task_id || startResponse.task_id;
+
+            if (!taskId) {
+                throw new Error('未能获取测试任务ID');
+            }
+
+            // Poll for status
+            const statusUrl = `/api/accounts/test-connection/${taskId}`;
+            let status = 'pending';
+            let attempts = 0;
+            const maxAttempts = 30; // 30 * 2s = 60s timeout
+
+            while (status === 'pending' || status === 'running') {
+                if (attempts >= maxAttempts) {
+                    queueToast('测试连接超时', 'error');
+                    return;
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+
+                const statusResponse = await fetchJson(statusUrl);
+                const taskData = statusResponse.data || statusResponse;
+                status = taskData.status;
+
+                if (taskData.status_text) {
+                    // Update toast with current status
+                    queueToast(taskData.status_text, 'info');
+                }
+
+                attempts++;
+            }
+
+            // Handle final status
+            if (status === 'success') {
+                queueToast(`连接测试成功：「${account.name}」登录状态有效`, 'success');
+            } else if (status === 'failed') {
+                const errorMsg = startResponse.data?.error_message || '登录状态已失效，请重新登录';
+                queueToast(`连接测试失败：「${account.name}」${errorMsg}`, 'error');
+            }
+
+        } catch (error) {
+            queueToast(error.message || '测试连接失败', 'error');
+        }
     }
 
     function handleAccountAction(command, accountId) {
         const account = getAllAccounts().find((item) => item.id === accountId);
         state.dropdownAccountId = null;
+        renderDropdown();
 
         if (!account) {
             return;
         }
 
-        if (command === 'detail') {
-            state.drawerAccountId = account.id;
-            renderDrawer();
+        if (command === 'detail' || command === 'edit') {
+            openEditModal(account.id);
             return;
         }
 
@@ -1188,16 +2013,8 @@
         }
 
         if (command === 'delete') {
-            state.data.table.accounts = state.data.table.accounts.filter((item) => item.id !== account.id);
-            state.selectedIds.delete(account.id);
-            if (state.drawerAccountId === account.id) {
-                state.drawerAccountId = null;
-            }
-            queueToast(`已删除账号「${account.name}」`, 'warning');
-            renderHeaderSummary();
-            renderPlatformCards();
-            renderAccountTable();
-            renderDrawer();
+            renderDropdown(); // Close dropdown menu before async operation
+            deleteAccount(account);
             return;
         }
 
@@ -1219,10 +2036,41 @@
         const actionLabels = {
             sync: '已触发同步',
             'cancel-sync': '已取消同步',
-            test: '已发送连接测试请求',
             copy: '已复制配置',
         };
+
+        if (command === 'test') {
+            // Start connection test
+            testAccountConnection(account);
+            return;
+        }
+
         queueToast(`${actionLabels[command] || '已执行操作'}：${account.name}`);
+        renderDropdown(); // Close dropdown menu after action
+    }
+
+    let tagSuggestionTimeout = null;
+
+    async function fetchTagSuggestions(query) {
+        // Debounce: clear previous timeout
+        if (tagSuggestionTimeout) {
+            clearTimeout(tagSuggestionTimeout);
+        }
+
+        // Set new timeout
+        tagSuggestionTimeout = setTimeout(async () => {
+            try {
+                const response = await fetchJson(`${API.listTags}?q=${encodeURIComponent(query)}`);
+                const tags = response.data?.tags || response.tags || [];
+                state.addModal.tagSuggestions = tags.slice(0, 8); // Limit to 8 suggestions
+                state.addModal.tagSuggestionsOpen = tags.length > 0;
+                rerenderAddModalPreservingTagInput();
+            } catch (error) {
+                // Silently fail for tag suggestions
+                state.addModal.tagSuggestions = [];
+                state.addModal.tagSuggestionsOpen = false;
+            }
+        }, 200); // 200ms debounce
     }
 
     async function testConnection() {
@@ -1258,13 +2106,79 @@
         }
     }
 
+    function formatAccountForTable(account, platformCatalog) {
+        // Format raw account record to frontend table format.
+        const platformId = account.plugin_id || '';
+        const platformInfo = platformCatalog?.items?.find(p => p.id === platformId) || {};
+        const config = account.config || {};
+        const statusCode = config.status || 'offline';
+        const priorityCode = config.priority_code || config.priority || 'normal';
+
+        const statusLabels = { online: '在线', offline: '离线', error: '异常', syncing: '同步中' };
+        const statusTones = { online: 'green', offline: 'gray', error: 'red', syncing: 'yellow' };
+        const priorityLabels = { high: '高', normal: '中', low: '低' };
+        const priorityClasses = {
+            high: 'text-accent-red bg-accent-red/10',
+            normal: 'text-accent-cyan bg-accent-cyan/10',
+            low: 'text-gray-400 bg-gray-500/10'
+        };
+
+        const tagsData = config.tags || [];
+        const tagsList = tagsData.map(tag => {
+            if (typeof tag === 'string') {
+                return { label: tag, className: 'bg-accent-purple/20 text-accent-purple' };
+            }
+            return tag;
+        });
+
+        return {
+            id: `${platformId}/${account.account_id}`,
+            name: account.display_name || '未命名账号',
+            handle: account.account_id || '',
+            avatarClass: platformInfo.avatarClass || 'bg-accent-purple text-white',
+            avatarText: (account.display_name || '未')[0],
+            platformId: platformId,
+            statusCode: statusCode,
+            statusLabel: statusLabels[statusCode] || '未知',
+            statusTone: statusTones[statusCode] || 'gray',
+            statusPulse: statusCode === 'online',
+            priorityCode: priorityCode,
+            priorityLabel: priorityLabels[priorityCode] || '中',
+            priorityClass: priorityClasses[priorityCode] || priorityClasses.normal,
+            tags: tagsList,
+            monthlyPublished: { text: '0', percent: 0, barClass: 'bg-accent-purple' },
+            quota: { typeLabel: '包月', typeTone: 'purple', valueText: '0/150', percent: 0, barClass: 'bg-accent-cyan' },
+            lastSyncText: '从未同步',
+            lastSyncClass: 'text-gray-400',
+            secondaryAction: { type: 'sync', label: '同步', icon: 'sync', toneClass: 'text-accent-cyan' },
+            menuActions: [
+                { type: 'detail', label: '查看详情', tone: 'default' },
+                { type: 'test', label: '测试连接', tone: 'default' },
+                { type: 'delete', label: '删除账号', tone: 'danger' }
+            ],
+            drawer: {
+                statusTone: statusTones[statusCode] || 'gray',
+                statusText: statusLabels[statusCode] || '未知',
+                stats: [
+                    { label: '累计发布', value: '0', hint: '篇文章' },
+                    { label: '成功率', value: '100%', hint: '最近30天' }
+                ]
+            }
+        };
+    }
+
     async function submitAccount() {
         if (state.addModal.submitting) {
             return;
         }
 
         const form = state.addModal.form;
-        if (!form.platformId || !form.accountName.trim()) {
+        if (!form) {
+            queueToast('表单未初始化，请刷新页面重试。', 'error');
+            return;
+        }
+
+        if (!form.platformId || !form.accountName?.trim()) {
             queueToast('请先填写平台和账号名称。', 'warning');
             return;
         }
@@ -1273,25 +2187,87 @@
         renderAddModal();
 
         try {
+            const isEditMode = state.addModal.mode === 'edit';
+            const editingAccount = parseCompositeAccountId(state.addModal.editingAccountId);
+            const loginMethodsValue = form.loginMethods
+                ? Object.keys(form.loginMethods).filter((key) => form.loginMethods[key])
+                : [];
+            let advancedConfig = {};
+
+            if (form.advancedJson?.trim()) {
+                try {
+                    advancedConfig = JSON.parse(form.advancedJson);
+                } catch (error) {
+                    throw new Error('高级配置必须是合法 JSON');
+                }
+                if (advancedConfig === null || Array.isArray(advancedConfig) || typeof advancedConfig !== 'object') {
+                    throw new Error('高级配置必须是 JSON 对象');
+                }
+            }
+
+            const configPayload = {
+                author_name: form.authorName?.trim() || '',
+                tags: form.tags || [],
+                quota_group_id: form.quotaGroup || '',
+                priority_code: form.priority || 'high',
+                template_id: form.templateId || 'default',
+                marktrans_style_id: Number(form.templateId || 0),
+                daily_limit: Number(form.daily || 0),
+                weekly_limit: Number(form.weekly || 0),
+                monthly_limit: Number(form.monthly || 0),
+                advanced: advancedConfig,
+                login_methods: loginMethodsValue,
+            };
+
+            if (form.expiryEnabled) {
+                configPayload.expires_at = form.customExpiry || null;
+                configPayload.expires_after_days = form.customExpiry ? null : Number(form.expiryValue || 0);
+            } else {
+                configPayload.expires_at = null;
+                configPayload.expires_after_days = null;
+            }
+
+            const credentialsPayload = buildCredentialsPayload(form, loginMethodsValue);
+
             const response = await fetchJson(API.create, {
                 method: 'POST',
                 body: JSON.stringify({
+                    accountId: isEditMode ? editingAccount?.accountId || '' : '',
                     platformId: form.platformId,
                     accountName: form.accountName.trim(),
-                    authorName: form.authorName.trim(),
-                    tags: form.tags,
-                    quotaGroup: form.quotaGroup,
-                    priority: form.priority,
-                    templateId: form.templateId,
-                    loginMethods: Object.keys(form.loginMethods).filter((key) => form.loginMethods[key]),
-                    enableAfterCreate: form.enableAfterCreate,
+                    accountDescription: form.accountDescription?.trim() || '',
+                    authorName: form.authorName?.trim() || '',
+                    tags: form.tags || [],
+                    quotaGroup: form.quotaGroup || '',
+                    priority: form.priority || 'high',
+                    templateId: form.templateId || 'default',
+                    loginMethods: loginMethodsValue,
+                    enableAfterCreate: form.enableAfterCreate ?? true,
+                    daily: Number(form.daily || 0),
+                    weekly: Number(form.weekly || 0),
+                    monthly: Number(form.monthly || 0),
+                    expiryEnabled: form.expiryEnabled,
+                    expiryValue: form.expiryValue,
+                    customExpiry: form.customExpiry || '',
+                    advancedJson: advancedConfig,
+                    config: configPayload,
+                    credentials: Object.keys(credentialsPayload).length > 0 ? credentialsPayload : undefined,
                 }),
             });
 
-            state.data.table.accounts = [response.account, ...state.data.table.accounts];
+            // Handle API response format: { ok: true, data: { message, account } }
+            const data = response.data || response;
+            const account = data.account;
+            const message = data.message || '账号添加成功';
+
+            if (!account) {
+                throw new Error('服务器返回数据格式错误');
+            }
+
+            // Format account for frontend table display
             resetAddModalState();
-            queueToast(response.message);
-            renderPage();
+            await loadPageData();
+            queueToast(isEditMode ? '账号保存成功' : message);
         } catch (error) {
             state.addModal.submitting = false;
             renderAddModal();
@@ -1353,6 +2329,11 @@
                 return;
             }
             tableWrapper.scrollTop = startScrollTop - (event.pageY - startY);
+            // Close dropdown when scrolling via drag
+            if (state.dropdownAccountId) {
+                state.dropdownAccountId = null;
+                renderDropdown();
+            }
         });
 
         document.addEventListener('mouseup', () => {
@@ -1360,8 +2341,24 @@
             tableWrapper.style.cursor = 'grab';
         });
 
+        // Close dropdown when scrolling via wheel
+        tableWrapper.addEventListener('scroll', () => {
+            if (state.dropdownAccountId) {
+                state.dropdownAccountId = null;
+                renderDropdown();
+            }
+        }, { passive: true });
+
         tableWrapper.dataset.bound = 'true';
     }
+
+    // Close dropdown on window scroll
+    window.addEventListener('scroll', () => {
+        if (state.dropdownAccountId) {
+            state.dropdownAccountId = null;
+            renderDropdown();
+        }
+    }, { passive: true });
 
     async function loadPageData() {
         renderLoading();
@@ -1403,8 +2400,12 @@
         }
 
         if (action === 'open-add-modal') {
+            resetAddModalState('create');
             state.addModal.open = true;
             renderAddModal();
+            loadStyleTemplatesForPlugin(state.addModal.form?.platformId, {
+                preferredTemplateId: state.addModal.form?.templateId,
+            });
             return;
         }
 
@@ -1443,7 +2444,16 @@
             return;
         }
 
+        if (action === 'open-edit-modal') {
+            openEditModal(accountId);
+            return;
+        }
+
         if (action === 'open-drawer') {
+            if (actionTarget.tagName === 'BUTTON' && actionTarget.classList.contains('p-2')) {
+                openEditModal(accountId);
+                return;
+            }
             state.drawerAccountId = accountId || null;
             renderDrawer();
             return;
@@ -1457,7 +2467,7 @@
 
         if (action === 'toggle-dropdown') {
             state.dropdownAccountId = state.dropdownAccountId === accountId ? null : accountId;
-            renderAccountTable();
+            renderDropdown();
             return;
         }
 
@@ -1473,15 +2483,38 @@
 
         if (action === 'select-modal-platform') {
             state.addModal.form.platformId = actionTarget.dataset.platformId || state.addModal.form.platformId;
+            state.addModal.form.templateId = '';
             renderAddModal();
+            loadStyleTemplatesForPlugin(state.addModal.form.platformId);
             return;
         }
 
         if (action === 'add-tag') {
             const input = document.getElementById('modal-tag-input');
             const value = input?.value.trim();
-            if (value && !state.addModal.form.tags.includes(value)) {
-                state.addModal.form.tags.push(value);
+            if (value) {
+                if (state.addModal.form.tags.includes(value)) {
+                    queueToast(`标签「${value}」已存在，请勿重复添加`, 'warning');
+                } else {
+                    state.addModal.form.tags.push(value);
+                    state.addModal.tagInputValue = '';
+                    state.addModal.tagSuggestionsOpen = false;
+                    renderAddModal();
+                }
+            }
+            return;
+        }
+
+        if (action === 'select-tag-suggestion') {
+            const tag = actionTarget.dataset.tag;
+            if (tag) {
+                if (state.addModal.form.tags.includes(tag)) {
+                    queueToast(`标签「${tag}」已存在，请勿重复添加`, 'warning');
+                } else {
+                    state.addModal.form.tags.push(tag);
+                }
+                state.addModal.tagInputValue = '';
+                state.addModal.tagSuggestionsOpen = false;
                 renderAddModal();
             }
             return;
@@ -1536,6 +2569,18 @@
             return;
         }
 
+        if (action === 'preview-template' && state.addModal.form?.platformId) {
+            const selectedTemplate = getStyleTemplateState(state.addModal.form.platformId)
+                .items
+                .find((item) => item.value === String(state.addModal.form?.templateId || ''));
+            if (!selectedTemplate) {
+                queueToast('请先选择一个风格模板', 'warning');
+                return;
+            }
+            queueToast(`当前风格模板：${selectedTemplate.label}`, 'info');
+            return;
+        }
+
         if (action === 'preview-template') {
             queueToast('当前为伪后端场景，模板预览入口已预留。');
             return;
@@ -1548,6 +2593,17 @@
 
         if (action === 'submit-account') {
             submitAccount();
+            return;
+        }
+
+        if (action === 'start-qrcode-login') {
+            const form = state.addModal.form;
+            if (!form) {
+                queueToast('请先选择平台', 'warning');
+                return;
+            }
+            const methodId = actionTarget.dataset.methodId;
+            startQrcodeLogin(form.platformId, form.accountName);
             return;
         }
 
@@ -1668,8 +2724,27 @@
             return;
         }
 
+        if (target.id === 'modal-account-description') {
+            state.addModal.form.accountDescription = target.value;
+            return;
+        }
+
         if (target.id === 'modal-advanced-json') {
             state.addModal.form.advancedJson = target.value;
+            return;
+        }
+
+        if (target.id === 'modal-tag-input') {
+            state.addModal.tagInputValue = target.value;
+            // Fetch tag suggestions with debounce
+            const value = target.value.trim();
+            if (value.length > 0) {
+                fetchTagSuggestions(value);
+            } else {
+                state.addModal.tagSuggestions = [];
+                state.addModal.tagSuggestionsOpen = false;
+                rerenderAddModalPreservingTagInput();
+            }
             return;
         }
 
@@ -1730,16 +2805,58 @@
     });
 
     document.addEventListener('click', (event) => {
-        if (!event.target.closest('[data-dropdown-container]') && state.dropdownAccountId) {
+        // Close dropdown when clicking outside (but not on the dropdown menu itself)
+        const isClickOnDropdown = event.target.closest('#account-dropdown-mount');
+        const isClickOnTrigger = event.target.closest('[data-dropdown-container]');
+        if (!isClickOnTrigger && !isClickOnDropdown && state.dropdownAccountId) {
             state.dropdownAccountId = null;
-            renderAccountTable();
+            renderDropdown();
         }
         // Close quota group dropdown when clicking outside
         if (!event.target.closest('#quota-group-dropdown-container') && state.addModal.quotaDropdownOpen) {
             state.addModal.quotaDropdownOpen = false;
             renderAddModal();
         }
+        // Close tag suggestions dropdown when clicking outside
+        if (!event.target.closest('#tag-input-container') && state.addModal.tagSuggestionsOpen) {
+            state.addModal.tagSuggestionsOpen = false;
+            renderAddModal();
+        }
     });
+
+    // QR code modal click handler (separate from root because it's outside the main container)
+    const qrcodeModalMount = document.getElementById('qrcode-login-modal-mount');
+    if (qrcodeModalMount) {
+        qrcodeModalMount.addEventListener('click', (event) => {
+            const actionTarget = event.target.closest('[data-action]');
+            if (!actionTarget) {
+                return;
+            }
+
+            const action = actionTarget.dataset.action;
+
+            if (action === 'close-qrcode-modal') {
+                closeQrcodeModal();
+                return;
+            }
+
+            if (action === 'cancel-qrcode-login') {
+                cancelQrcodeLogin();
+                return;
+            }
+
+            if (action === 'confirm-qrcode-login') {
+                closeQrcodeModal();
+                queueToast('账号添加成功');
+                return;
+            }
+
+            if (action === 'refresh-qrcode') {
+                refreshQrcode();
+                return;
+            }
+        });
+    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', loadPageData);

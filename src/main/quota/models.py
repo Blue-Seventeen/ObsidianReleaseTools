@@ -145,6 +145,7 @@ class Subscription:
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE
     total_quota: int = 0
     used_quota: int = 0
+    daily_quota: int = 0  # 每日可发布篇数
     expires_at: str | None = None
     reset_cycle: str = "none"
     reset_at: str | None = None
@@ -163,6 +164,7 @@ class Subscription:
             "status": self.status.value,
             "total_quota": self.total_quota,
             "used_quota": self.used_quota,
+            "daily_quota": self.daily_quota,
             "remaining_quota": self.total_quota - self.used_quota,
             "expires_at": self.expires_at,
             "reset_cycle": self.reset_cycle,
@@ -184,6 +186,7 @@ class Subscription:
             status=SubscriptionStatus(data.get("status", "active")),
             total_quota=int(data.get("total_quota", 0)),
             used_quota=int(data.get("used_quota", 0)),
+            daily_quota=int(data.get("daily_quota", 0)),
             expires_at=data.get("expires_at"),
             reset_cycle=str(data.get("reset_cycle", "none")),
             reset_at=data.get("reset_at"),

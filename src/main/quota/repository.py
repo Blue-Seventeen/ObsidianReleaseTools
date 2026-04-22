@@ -160,6 +160,27 @@ class QuotaRepository:
         self._db.execute("DELETE FROM quota_groups WHERE group_id = ?", (group_id,))
         return True
 
+    def update_group_subscription(self, group_id: str, subscription_id: str, quota_type: str | None = None) -> bool:
+        """Update the subscription for a quota group.
+
+        Args:
+            group_id: Group identifier
+            subscription_id: New subscription ID
+            quota_type: Optional quota type to update (should match subscription type)
+        """
+        now = utc_now_iso()
+        if quota_type:
+            self._db.execute(
+                "UPDATE quota_groups SET subscription_id = ?, quota_type = ?, updated_at = ? WHERE group_id = ?",
+                (subscription_id, quota_type, now, group_id)
+            )
+        else:
+            self._db.execute(
+                "UPDATE quota_groups SET subscription_id = ?, updated_at = ? WHERE group_id = ?",
+                (subscription_id, now, group_id)
+            )
+        return True
+
     def create_subscription(self, subscription: Subscription) -> Subscription:
         """Create a new subscription."""
         self._db.execute(
@@ -167,9 +188,9 @@ class QuotaRepository:
             INSERT INTO subscriptions (
                 subscription_id, subscription_name, plan_code, provider, provider_order_id,
                 owner_type, owner_id, quota_type, total_quota, used_quota,
-                remaining_quota, period_unit, started_at, expires_at,
+                remaining_quota, daily_quota, period_unit, started_at, expires_at,
                 auto_renew, status, is_valid, invalidated_at, meta_json, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 subscription.subscription_id,
@@ -183,6 +204,7 @@ class QuotaRepository:
                 subscription.total_quota,
                 subscription.used_quota,
                 subscription.total_quota - subscription.used_quota,
+                subscription.daily_quota,
                 "day" if subscription.quota_type == QuotaType.TIME else "article",
                 subscription.created_at,
                 subscription.expires_at,
@@ -214,6 +236,7 @@ class QuotaRepository:
             status=SubscriptionStatus(row.get("status", "active")),
             total_quota=row.get("total_quota", 0),
             used_quota=row.get("used_quota", 0),
+            daily_quota=row.get("daily_quota", 0),
             expires_at=row.get("expires_at"),
             reset_cycle="none",
             reset_at=None,
@@ -255,6 +278,7 @@ class QuotaRepository:
                 status=SubscriptionStatus(row.get("status", "active")),
                 total_quota=row.get("total_quota", 0),
                 used_quota=row.get("used_quota", 0),
+                daily_quota=row.get("daily_quota", 0),
                 expires_at=row.get("expires_at"),
                 reset_cycle="none",
                 reset_at=None,
@@ -273,7 +297,7 @@ class QuotaRepository:
             """
             UPDATE subscriptions SET
                 subscription_name = ?, plan_code = ?, total_quota = ?, used_quota = ?,
-                remaining_quota = ?, expires_at = ?, status = ?,
+                remaining_quota = ?, daily_quota = ?, expires_at = ?, status = ?,
                 is_valid = ?, invalidated_at = ?,
                 meta_json = ?, updated_at = ?
             WHERE subscription_id = ?
@@ -284,6 +308,7 @@ class QuotaRepository:
                 subscription.total_quota,
                 subscription.used_quota,
                 subscription.total_quota - subscription.used_quota,
+                subscription.daily_quota,
                 subscription.expires_at,
                 subscription.status.value,
                 1 if subscription.is_valid else 0,

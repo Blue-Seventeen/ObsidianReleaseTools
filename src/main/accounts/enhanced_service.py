@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from dataclasses import replace
 from typing import Any
 
-from src.main.accounts.models import AccountRecord, utc_now_iso
+from src.main.accounts.models import AccountRecord
 from src.main.accounts.privacy_repository import AccountPrivacyRepository
 from src.main.accounts.repository import AccountRepository
 from src.main.accounts.service import AccountService as BaseAccountService
-from src.main.accounts.validator import (
-    validate_account_id,
-    validate_display_name,
-    validate_json_mapping,
-    validate_plugin_id,
-)
-from src.main.config.merger import deep_merge_dicts
 from src.main.config.service import ConfigService
 
 
@@ -39,60 +32,124 @@ class EnhancedAccountService(BaseAccountService):
         account_id: str,
         *,
         display_name: str | None = None,
+        description: str | None = None,
         is_default: bool | None = None,
         config: Any | None = None,
         credentials: Any | None = None,
         session_summary: Any | None = None,
     ) -> dict[str, Any]:
-        """Upsert account to both legacy and privacy database."""
-        # First, upsert to legacy repository for compatibility
+        """Upsert account to both legacy and privacy database.
+
+        Note: Credentials are stored ONLY in encrypted database (privacy.db),
+        NOT in the JSON file for security reasons.
+        """
+        # First, upsert to legacy repository (JSON file without credentials)
         result = super().upsert_account(
             plugin_id,
             account_id,
             display_name=display_name,
+            description=description,
             is_default=is_default,
             config=config,
-            credentials=credentials,
+            credentials=credentials,  # Will be excluded by to_dict_for_json()
             session_summary=session_summary,
         )
 
-        # Also save to privacy database if enabled
+        # Save to privacy database with full credentials (encrypted)
         if self.use_privacy_db:
             try:
-                # Get the updated record
+                # Get the record from JSON (without credentials)
                 record = self._get_record(plugin_id, account_id)
+
+                # Create a new record with credentials for database storage
+                # (credentials are passed directly, not from JSON)
+                if credentials or session_summary:
+                    record = replace(
+                        record,
+                        credentials=dict(credentials) if credentials else record.credentials,
+                        session_summary=dict(session_summary) if session_summary else record.session_summary,
+                    )
+
                 self.privacy_repository.save_account(record)
             except Exception as e:
                 # Log error but don't fail the operation
-                print(f"Warning: Failed to save to privacy database: {e}")
+                import logging
+                logging.getLogger(__name__).warning(f"Failed to save to privacy database: {e}")
+
+        # Return with credentials from database (if available)
+        if self.use_privacy_db:
+            try:
+                return self.get_account(plugin_id, account_id)
+            except Exception:
+                pass
 
         return result
 
     def get_account(self, plugin_id: str, account_id: str) -> dict[str, Any]:
-        """Get account from privacy database if available, fallback to legacy."""
+        """Get account from privacy database if available, fallback to legacy.
+
+        Note: Credentials are loaded from encrypted database only,
+        they are NOT stored in the JSON file for security.
+        """
         if self.use_privacy_db:
             try:
-                record = self.privacy_repository.get_account(plugin_id, account_id)
+                # Use get_account_with_credentials to load encrypted credentials
+                record = self.privacy_repository.get_account_with_credentials(plugin_id, account_id)
                 if record:
-                    return record.to_dict()
+                    return self._merge_privacy_record(record).to_dict()
             except Exception:
                 pass  # Fallback to legacy
 
-        # Fallback to legacy repository
+        # Fallback to legacy repository (credentials will be empty from JSON)
         return super().get_account(plugin_id, account_id)
 
     def list_accounts_by_plugin(self, plugin_id: str) -> list[dict[str, Any]]:
-        """List accounts from privacy database if available, fallback to legacy."""
+        """List accounts from privacy database if available, fallback to legacy.
+
+        Note: This returns accounts WITHOUT credentials for listing purposes.
+        Use get_account() to load full credentials when needed.
+        """
         if self.use_privacy_db:
             try:
                 records = self.privacy_repository.list_accounts_by_plugin(plugin_id)
                 if records:
-                    return [record.to_dict() for record in records]
+                    active_pointer = self.repository.get_active(plugin_id)
+                    results: list[dict[str, Any]] = []
+                    for record in records:
+                        merged_record = self._merge_privacy_record(record)
+                        payload = merged_record.to_dict()
+                        payload["active"] = (
+                            active_pointer is not None
+                            and active_pointer.account_id == merged_record.account_id
+                        )
+                        results.append(payload)
+                    return results
             except Exception:
                 pass  # Fallback to legacy
 
         # Fallback to legacy repository
         return super().list_accounts_by_plugin(plugin_id)
+
+    def _merge_privacy_record(self, record: AccountRecord) -> AccountRecord:
+        """Combine privacy DB data with legacy JSON-only fields such as description."""
+        legacy_record = self.repository.get(record.plugin_id, record.account_id)
+        if legacy_record is None:
+            return record
+
+        merged_config = dict(legacy_record.config)
+        merged_config.update(record.config)
+
+        merged_session_summary = dict(legacy_record.session_summary)
+        merged_session_summary.update(record.session_summary)
+
+        return replace(
+            record,
+            description=legacy_record.description or record.description,
+            config=merged_config,
+            session_summary=merged_session_summary,
+            created_at=legacy_record.created_at or record.created_at,
+            updated_at=record.updated_at or legacy_record.updated_at,
+        )
 
     def delete_account(self, plugin_id: str, account_id: str) -> dict[str, Any]:
         """Delete account from both legacy and privacy database."""

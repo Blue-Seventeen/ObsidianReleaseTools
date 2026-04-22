@@ -93,6 +93,11 @@ def validate_plugin_instance(plugin: Any, *, manifest: PluginManifest) -> Plugin
         method_name="get_account_schema",
         plugin_id=manifest.plugin_id,
     )
+    style_templates = _validate_dict_payload(
+        _call_plugin_method(plugin, "get_style_templates", manifest.plugin_id),
+        method_name="get_style_templates",
+        plugin_id=manifest.plugin_id,
+    )
     publish_schema = _validate_dict_payload(
         _call_plugin_method(plugin, "get_publish_schema", manifest.plugin_id),
         method_name="get_publish_schema",
@@ -104,6 +109,7 @@ def validate_plugin_instance(plugin: Any, *, manifest: PluginManifest) -> Plugin
         capabilities=capabilities,
         config_schema=config_schema,
         account_schema=account_schema,
+        style_templates=style_templates,
         publish_schema=publish_schema,
     )
 

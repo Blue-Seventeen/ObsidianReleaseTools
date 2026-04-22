@@ -69,13 +69,16 @@ class AccountRepository:
     def upsert(self, record: AccountRecord) -> AccountRecord:
         data = self.load()
         data["accounts"].setdefault(record.plugin_id, {})
-        data["accounts"][record.plugin_id][record.account_id] = record.to_dict()
+        # Use to_dict_for_json() to exclude sensitive credentials
+        # Credentials are stored only in encrypted database (privacy.db)
+        data["accounts"][record.plugin_id][record.account_id] = record.to_dict_for_json()
         self.save(data)
         return record
 
     def replace_plugin_accounts(self, plugin_id: str, records: Iterable[AccountRecord]) -> None:
         data = self.load()
-        bucket = {record.account_id: record.to_dict() for record in records}
+        # Use to_dict_for_json() to exclude sensitive credentials
+        bucket = {record.account_id: record.to_dict_for_json() for record in records}
         if bucket:
             data["accounts"][plugin_id] = bucket
         else:

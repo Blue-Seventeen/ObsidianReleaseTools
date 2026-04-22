@@ -68,6 +68,7 @@ def dummy_registration() -> PluginRegistration:
         capabilities={"login": True},
         config_schema={},
         account_schema={},
+        style_templates={"items": [], "active": None, "default_style_id": 0},
         publish_schema={},
     )
 
@@ -222,6 +223,16 @@ def test_get_publish_schema_returns_schema_dict(empty_registry: PluginRegistry, 
     assert isinstance(schema, dict)
 
 
+def test_get_style_templates_returns_dict(empty_registry: PluginRegistry, dummy_bundle: LoadedPluginBundle) -> None:
+    """get_style_templates returns the plugin's style template payload."""
+    empty_registry.register(dummy_bundle)
+
+    payload = empty_registry.get_style_templates("plugin-test.example")
+
+    assert isinstance(payload, dict)
+    assert "items" in payload
+
+
 def test_get_capability_index_groups_plugins_by_capability(empty_registry: PluginRegistry) -> None:
     """get_capability_index returns a mapping of capability names to plugin_ids."""
     bundle1 = _create_bundle_with_capability("plugin-one.example", ["login", "publish"])
@@ -336,6 +347,7 @@ def _create_bundle_with_capability(plugin_id: str, capabilities: list[str]) -> L
         capabilities={cap: True for cap in capabilities},
         config_schema={},
         account_schema={},
+        style_templates={"items": [], "active": None, "default_style_id": 0},
         publish_schema={},
     )
     plugin = type("Plugin", (), {

@@ -132,27 +132,13 @@
 
                     <!-- 标签列表容器 -->
                     <div id="tagContainer" class="flex flex-wrap gap-2 overflow-y-auto custom-scrollbar flex-1 content-start">
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-purple\20 text-accent-purple text-xs cursor-pointer hover:bg-accent-purple/30 transition-all"
-                            data-tag="React">React</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-cyan\20 text-accent-cyan text-xs cursor-pointer hover:bg-accent-cyan/30 transition-all"
-                            data-tag="JavaScript">JavaScript</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-pink\20 text-accent-pink text-xs cursor-pointer hover:bg-accent-pink/30 transition-all"
-                            data-tag="前端">前端</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-yellow\20 text-accent-yellow text-xs cursor-pointer hover:bg-accent-yellow/30 transition-all"
-                            data-tag="TypeScript">TypeScript</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-green\20 text-accent-green text-xs cursor-pointer hover:bg-accent-green/30 transition-all"
-                            data-tag="Node.js">Node.js</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-accent-orange\20 text-accent-orange text-xs cursor-pointer hover:bg-accent-orange/30 transition-all"
-                            data-tag="Docker">Docker</span>
-                        <span
-                            class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500 transition-all"
-                            data-tag="more">+ 更多</span>
+                        <span class="tag-card purple" data-tag="React">React</span>
+                        <span class="tag-card cyan" data-tag="JavaScript">JavaScript</span>
+                        <span class="tag-card pink" data-tag="前端">前端</span>
+                        <span class="tag-card purple" data-tag="TypeScript">TypeScript</span>
+                        <span class="tag-card green" data-tag="Node.js">Node.js</span>
+                        <span class="tag-card orange" data-tag="Docker">Docker</span>
+                        <span class="tag-card default" data-tag="more"><span class="opacity-60">+</span> 更多</span>
                     </div>
 
                     <!-- 无搜索结果提示 -->
@@ -329,18 +315,10 @@
                             <span class="text-[10px] text-gray-600">（单选）</span>
                         </h4>
                         <div id="previewResourceTagContainer" class="flex flex-wrap gap-2">
-                            <span class="resource-tag px-2.5 py-1 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs cursor-pointer hover:bg-accent-cyan/30 border border-accent-cyan/30" data-resource="local">
-                                本地资源
-                            </span>
-                            <span class="resource-tag px-2.5 py-1 rounded-full bg-dark-700 text-gray-400 text-xs cursor-pointer hover:bg-dark-600" data-resource="public">
-                                公开资源
-                            </span>
-                            <span class="resource-tag px-2.5 py-1 rounded-full bg-dark-700 text-gray-400 text-xs cursor-pointer hover:bg-dark-600" data-resource="private">
-                                私密资源
-                            </span>
-                            <span class="resource-tag px-2.5 py-1 rounded-full bg-dark-700 text-gray-400 text-xs cursor-pointer hover:bg-dark-600" data-resource="paid">
-                                付费资源
-                            </span>
+                            <span class="tag-card cyan active" data-resource="local">本地资源</span>
+                            <span class="tag-card green" data-resource="public">公开资源</span>
+                            <span class="tag-card red" data-resource="private">私密资源</span>
+                            <span class="tag-card orange" data-resource="paid">付费资源</span>
                         </div>
                     </div>
 
@@ -353,10 +331,10 @@
                             自定义标签
                         </h4>
                         <div id="previewTagsContainer" class="flex flex-wrap gap-2">
-                            <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-purple/20 text-accent-purple text-xs cursor-pointer hover:bg-accent-purple/30">React</span>
-                            <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-cyan/20 text-accent-cyan text-xs cursor-pointer hover:bg-accent-cyan/30">JavaScript</span>
-                            <span class="tag-pill px-2.5 py-1 rounded-full bg-accent-pink/20 text-accent-pink text-xs cursor-pointer hover:bg-accent-pink/30">前端</span>
-                            <span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500">+</span>
+                            <span class="tag-card purple">React</span>
+                            <span class="tag-card cyan">JavaScript</span>
+                            <span class="tag-card pink">前端</span>
+                            <span class="tag-card default" style="opacity: 0.6;">+</span>
                         </div>
                     </div>
                 </div>
@@ -772,14 +750,10 @@
                         <label class="text-sm font-medium text-gray-300 mb-3 block">默认分类标签</label>
                         <p class="text-xs text-gray-500 mb-2">该文件夹下所有文件的默认分类</p>
                         <div class="flex flex-wrap gap-2 mb-3">
-                            <span
-                                class="px-3 py-1.5 rounded-lg bg-accent-purple/20 text-accent-purple text-sm cursor-pointer hover:bg-accent-purple/30 border border-accent-purple/30">网络安全类</span>
-                            <span
-                                class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm cursor-pointer hover:bg-dark-600">前端开发</span>
-                            <span
-                                class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm cursor-pointer hover:bg-dark-600">后端架构</span>
-                            <span
-                                class="px-3 py-1.5 rounded-lg bg-dark-700 text-gray-400 text-sm cursor-pointer hover:bg-dark-600">DevOps</span>
+                            <span class="tag-card purple active">网络安全类</span>
+                            <span class="tag-card default">前端开发</span>
+                            <span class="tag-card default">后端架构</span>
+                            <span class="tag-card default">DevOps</span>
                         </div>
                         <div class="flex gap-2">
                             <input type="text" placeholder="添加自定义分类..."
@@ -952,6 +926,180 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                         </svg>
                         确认删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 发布模态框 -->
+    <div id="publishModal" class="fixed inset-0 z-50 hidden">
+        <!-- 遮罩层 -->
+        <div class="modal-overlay absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closePublishModal()"></div>
+
+        <!-- 弹窗内容 -->
+        <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[720px] max-h-[85vh]">
+            <div class="glass-panel rounded-2xl shadow-2xl border border-accent-purple/30 overflow-hidden flex flex-col max-h-[85vh]">
+                <!-- 头部 -->
+                <div class="flex items-center justify-between p-4 border-b border-dark-600 flex-shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-accent-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">发布到平台</h3>
+                            <p id="publishFileCount" class="text-sm text-gray-400">选择目标平台发布内容</p>
+                        </div>
+                    </div>
+                    <button onclick="closePublishModal()" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 内容区域 -->
+                <div class="flex-1 overflow-y-auto p-4">
+                    <!-- 加载中状态 -->
+                    <div id="publishLoading" class="flex flex-col items-center justify-center py-12">
+                        <div class="animate-spin w-8 h-8 border-2 border-accent-purple border-t-transparent rounded-full mb-3"></div>
+                        <p class="text-gray-400 text-sm">正在加载可用插件...</p>
+                    </div>
+
+                    <!-- 无插件状态 -->
+                    <div id="publishNoPlugins" class="hidden flex-col items-center justify-center py-12">
+                        <div class="w-16 h-16 rounded-full bg-dark-700 flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                            </svg>
+                        </div>
+                        <h4 class="text-white font-medium mb-2">暂无可用插件</h4>
+                        <p class="text-gray-400 text-sm text-center mb-4">请先安装发布插件以使用发布功能</p>
+                        <button onclick="goToPluginManagement()" class="px-4 py-2 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white text-sm font-medium transition-all">
+                            前往插件管理
+                        </button>
+                    </div>
+
+                    <!-- 插件列表 -->
+                    <div id="publishPluginList" class="hidden">
+                        <!-- 平台导航 -->
+                        <div id="publish-plugins-container" class="flex items-center gap-2 mb-4 overflow-x-auto pb-2">
+                            <!-- 动态生成插件标签 -->
+                        </div>
+
+                        <!-- 发布表单容器 -->
+                        <div id="publish-form-container" class="bg-dark-700/50 rounded-xl p-4 min-h-[300px] max-h-[400px] overflow-y-auto">
+                            <!-- 动态生成表单内容 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 发布结果提示 -->
+                <div id="publish-result" class="hidden mx-4 mb-2"></div>
+
+                <!-- 底部按钮 -->
+                <div class="flex items-center justify-between p-4 border-t border-dark-600 flex-shrink-0">
+                    <!-- 左侧：取消按钮 -->
+                    <button onclick="closePublishModal()" class="px-4 py-2.5 rounded-xl bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm font-medium transition-all">
+                        取消
+                    </button>
+
+                    <!-- 右侧：发布选项按钮组 -->
+                    <div class="flex items-center gap-2">
+                        <!-- 发布到草稿箱 -->
+                        <button id="publishDraftBtn" onclick="confirmPublishToDraft()" class="px-4 py-2.5 rounded-xl bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm font-medium transition-all flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                            存草稿
+                        </button>
+
+                        <!-- 定时发布 -->
+                        <button id="publishScheduledBtn" onclick="openScheduledPublish()" class="px-4 py-2.5 rounded-xl bg-dark-600 hover:bg-dark-500 text-accent-cyan text-sm font-medium transition-all flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            定时发布
+                        </button>
+
+                        <!-- 立即发布（主按钮） -->
+                        <button id="publishConfirmBtn" onclick="confirmPublish()" class="px-6 py-2.5 rounded-xl bg-accent-purple hover:bg-accent-purple/80 text-white text-sm font-medium transition-all flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                            立即发布
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 定时发布模态框 -->
+    <div id="scheduledPublishModal" class="fixed inset-0 z-[60] hidden">
+        <!-- 遮罩层 -->
+        <div class="modal-overlay absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeScheduledPublishModal()"></div>
+
+        <!-- 弹窗内容 -->
+        <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[400px]">
+            <div class="glass-panel rounded-2xl shadow-2xl border border-accent-cyan/30 overflow-hidden">
+                <!-- 头部 -->
+                <div class="flex items-center justify-between p-4 border-b border-dark-600">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-accent-cyan/20 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-accent-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">定时发布</h3>
+                            <p class="text-sm text-gray-400">设置发布时间</p>
+                        </div>
+                    </div>
+                    <button onclick="closeScheduledPublishModal()" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 内容区域 -->
+                <div class="p-4">
+                    <!-- 日期时间选择 -->
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1.5">发布日期</label>
+                            <input type="date" id="scheduledDate" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-cyan focus:outline-none transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1.5">发布时间</label>
+                            <input type="time" id="scheduledTime" class="w-full bg-dark-700 border border-dark-600 rounded-lg px-3 py-2 text-sm text-white focus:border-accent-cyan focus:outline-none transition-colors">
+                        </div>
+                        <div class="bg-dark-700/50 rounded-lg p-3">
+                            <p class="text-xs text-gray-500">
+                                <svg class="w-4 h-4 inline-block mr-1 text-accent-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                定时发布将在指定时间自动发布文章，请确保应用保持运行状态
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 底部按钮 -->
+                <div class="flex items-center justify-end gap-3 p-4 border-t border-dark-600">
+                    <button onclick="closeScheduledPublishModal()" class="px-4 py-2.5 rounded-xl bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm font-medium transition-all">
+                        取消
+                    </button>
+                    <button id="scheduledPublishConfirmBtn" onclick="confirmScheduledPublish()" class="px-6 py-2.5 rounded-xl bg-accent-cyan hover:bg-accent-cyan/80 text-white text-sm font-medium transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        确认定时
                     </button>
                 </div>
             </div>

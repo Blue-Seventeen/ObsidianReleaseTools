@@ -86,7 +86,19 @@
       "Bash(findstr -E \"5000 5001 5002 8080 3000\")",
       "Bash(tasklist)",
       "Bash(findstr -i \"python node electron\")",
-      "Bash(tasklist:*)"
+      "Bash(tasklist:*)",
+      "Bash(find G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/plugins/plugin-mp.weixin.qq.com/src -name *.py)",
+      "Bash(echo \"Exit code: $?\")",
+      "Bash(echo \"PATH: $PATH\")",
+      "Bash(where claude:*)",
+      "Read(//g/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/$LOCALAPPDATA/Programs/**)",
+      "Read(//g/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/Local/Programs/**)",
+      "Bash(npm list:*)",
+      "Bash(powershell.exe -Command \"[Environment]::GetEnvironmentVariable\\('PATH', 'User'\\)\" 2>/dev/null)",
+      "Bash(powershell.exe -Command \"[Environment]::SetEnvironmentVariable\\('PATH', [Environment]::GetEnvironmentVariable\\('PATH', 'User'\\) + ';C:\\\\Users\\\\cy\\\\AppData\\\\Roaming\\\\npm', 'User'\\)\")",
+      "Bash(powershell.exe -Command \"[Environment]::GetEnvironmentVariable\\('PATH', 'User'\\)\")",
+      "Bash(git diff:*)",
+      "Bash(python -c \":*)"
     ]
   }
 }

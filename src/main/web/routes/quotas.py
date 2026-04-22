@@ -285,6 +285,132 @@ def register_quota_routes(app) -> None:
         quota_service._repository.delete_quota_group(group_id)
         return api_success({"message": f"已删除配额分组 {group_id}"})
 
+    @app.put("/api/quotas/groups/<group_id>/subscription")
+    @handle_route_errors(
+        default_error_code="quota_group_update_error",
+        exception_map={
+            ValueError: ("group_not_found", 404),
+        },
+    )
+    def api_update_group_subscription(group_id: str):
+        """Update the subscription for a quota group.
+
+        Args:
+            group_id: Quota group identifier
+
+        Request Body:
+            subscriptionId: str - New subscription ID
+
+        Returns:
+            Updated group information.
+        """
+        services = get_services()
+        quota_service: QuotaService = services.quotas
+        payload = get_json_payload()
+
+        new_subscription_id = payload.get("subscriptionId")
+        if not new_subscription_id:
+            raise BadRequest("subscriptionId is required")
+
+        # Verify subscription exists and get its type
+        subscription = quota_service._repository.get_subscription(new_subscription_id)
+        if not subscription:
+            raise ValueError(f"Subscription not found: {new_subscription_id}")
+
+        # Update the group with subscription and quota_type
+        quota_service._repository.update_group_subscription(
+            group_id, new_subscription_id, subscription.quota_type.value
+        )
+
+        # Return updated group
+        group_dict = quota_service.get_quota_group(group_id)
+        formatted_groups = _format_quota_groups_for_frontend([group_dict])
+        formatted_group = formatted_groups[0] if formatted_groups else {}
+
+        return api_success({
+            "group": formatted_group,
+            "message": "已切换订阅"
+        })
+
+    @app.put("/api/quotas/groups/<group_id>")
+    @handle_route_errors(
+        default_error_code="quota_group_update_error",
+        exception_map={
+            ValueError: ("group_not_found", 404),
+        },
+    )
+    def api_update_quota_group(group_id: str):
+        """Update quota group information.
+
+        Args:
+            group_id: Quota group identifier
+
+        Request Body:
+            groupName: str - Group name
+            groupDesc: str - Group description
+            subscriptionId: str - Subscription ID
+            quotaLimitEnabled: bool - Whether quota limits are enabled
+            daily: int - Daily limit
+            weekly: int - Weekly limit
+            monthly: int - Monthly limit
+            validityEnabled: bool - Whether validity period is enabled
+            validity: int | str - Validity days or 'custom'
+            customExpiryDate: str - Custom expiry date (if validity is 'custom')
+
+        Returns:
+            Updated group information.
+        """
+        services = get_services()
+        quota_service: QuotaService = services.quotas
+        payload = get_json_payload()
+
+        # Get existing group
+        group = quota_service._repository.get_quota_group(group_id)
+        if not group:
+            raise ValueError(f"Group not found: {group_id}")
+
+        # Update group fields
+        group.group_name = payload.get("groupName", group.group_name)
+        group.group_desc = payload.get("groupDesc", group.group_desc)
+
+        # Update subscription if changed
+        new_subscription_id = payload.get("subscriptionId")
+        if new_subscription_id and new_subscription_id != group.subscription_id:
+            subscription = quota_service._repository.get_subscription(new_subscription_id)
+            if not subscription:
+                raise ValueError(f"Subscription not found: {new_subscription_id}")
+            group.subscription_id = new_subscription_id
+            group.quota_type = subscription.quota_type
+
+        # Update quota limits
+        group.quota_limit_enabled = payload.get("quotaLimitEnabled", False)
+        group.daily_limit = int(payload.get("daily", 0))
+        group.weekly_limit = int(payload.get("weekly", 0))
+        group.monthly_limit = int(payload.get("monthly", 0))
+
+        # Update expiry if validity is enabled
+        if payload.get("validityEnabled"):
+            validity = payload.get("validity")
+            if validity == "custom" and payload.get("customExpiryDate"):
+                group.expires_at = payload.get("customExpiryDate")
+            elif isinstance(validity, (int, float)):
+                from datetime import datetime, timezone, timedelta
+                expires = datetime.now(timezone.utc) + timedelta(days=int(validity))
+                group.expires_at = expires.isoformat()
+
+        # Save changes
+        quota_service._repository.update_quota_group(group)
+
+        # Return updated group
+        group_dict = quota_service.get_quota_group(group_id)
+        formatted_groups = _format_quota_groups_for_frontend([group_dict])
+        formatted_group = formatted_groups[0] if formatted_groups else {}
+
+        return api_success({
+            "group": formatted_group,
+            "message": f"已更新配额分组「{group.group_name}」"
+        })
+
     @app.post("/api/mock/quotas/renew")
     @app.post("/api/quotas/renew")
     @handle_route_errors(
@@ -522,6 +648,10 @@ def _format_quota_groups_for_frontend(groups: list[dict[str, Any]]) -> list[dict
         is_time = quota_type == "time"
         progress_percent = group.get("progress_percent", 0)
         status = group.get("status", "active")
+        subscription_id = group.get("subscription_id", "")
+
+        # 先格式化账号列表，过滤无效账号
+        formatted_accounts = _format_accounts_for_group(group.get("accounts", []))
 
         formatted_group = {
             "id": group.get("group_id", ""),
@@ -529,6 +659,8 @@ def _format_quota_groups_for_frontend(groups: list[dict[str, Any]]) -> list[dict
             "description": group.get("group_desc", ""),
             "quotaType": quota_type,
             "quotaTypeLabel": group.get("quota_type_label", "时长卡"),
+            "subscriptionId": subscription_id,
+            "subscriptionName": group.get("subscription_name", ""),
             "icon": "clock" if is_time else "document",
             "tone": group.get("tone", "cyan" if is_time else "green"),
             "status": status,
@@ -542,11 +674,16 @@ def _format_quota_groups_for_frontend(groups: list[dict[str, Any]]) -> list[dict
             "progressTone": "yellow" if progress_percent > 80 else ("cyan" if is_time else "green"),
             "expiryDate": group.get("expires_at", ""),
             "expiryLabel": _get_expiry_label(group.get("expires_at")),
-            "accounts": _format_accounts_for_group(group.get("accounts", [])),
-            "extraAccountCount": max(0, len(group.get("accounts", [])) - 3),
-            "totalAccounts": len(group.get("accounts", [])),
+            "accounts": formatted_accounts,
+            "extraAccountCount": max(0, len(formatted_accounts) - 3),
+            "totalAccounts": len(formatted_accounts),
             "warningLevel": _get_warning_level(group),
             "warningLevelTone": _get_warning_level_tone(group),
+            # Quota limit fields for editing
+            "quotaLimitEnabled": group.get("quota_limit_enabled", False),
+            "dailyLimit": group.get("daily_limit", 0),
+            "weeklyLimit": group.get("weekly_limit", 0),
+            "monthlyLimit": group.get("monthly_limit", 0),
             "quickAction": {
                 "type": "renew" if is_time else "recharge",
                 "label": "续期" if is_time else "充值",
@@ -563,16 +700,28 @@ def _format_quota_groups_for_frontend(groups: list[dict[str, Any]]) -> list[dict
 
 
 def _format_accounts_for_group(accounts: list) -> list[dict[str, Any]]:
-    """Format accounts associated with a quota group."""
+    """Format accounts associated with a quota group.
+
+    Only returns accounts with valid names (not empty or placeholder values).
+    """
     formatted = []
-    for account in accounts[:3]:  # Only show first 3
+    for account in accounts:
+        # 检查账号是否有有效的名称（非空且不是占位符）
+        name = account.get("account_name", "")
+        if not name or name in ("未命名", "未知"):
+            continue  # 跳过无效账号
+
         formatted.append({
             "id": account.get("account_id", ""),
-            "name": account.get("account_name", "未命名"),
+            "name": name,
             "platform": account.get("platform_name", "未知平台"),
-            "avatar": account.get("account_name", "未")[0],
+            "avatar": name[0] if name else "?",
             "tone": "green",
         })
+
+        if len(formatted) >= 3:  # Only show first 3 valid accounts
+            break
+
     return formatted
 
 
@@ -581,6 +730,8 @@ def _format_subscriptions_for_frontend(subscriptions: list[dict[str, Any]]) -> l
 
     Only returns valid subscriptions (is_valid=True).
     """
+    from datetime import datetime, timezone, timedelta
+
     formatted = []
     for sub in subscriptions:
         # Skip invalid subscriptions
@@ -590,7 +741,39 @@ def _format_subscriptions_for_frontend(subscriptions: list[dict[str, Any]]) -> l
         quota_type = sub.get("quota_type", "time")
         is_time = quota_type == "time"
         progress_percent = sub.get("progress_percent", 0)
-        remaining = sub.get("remaining_value", "--")
+        remaining_value = sub.get("remaining_value", 0)
+        remaining_display = f"{remaining_value} 天" if is_time else f"{remaining_value} 篇"
+        used = sub.get('used_quota', 0)
+        total = sub.get('total_quota', 0)
+
+        # 计算每日限额（假设时长卡每日限额 = 总篇数 / 有效期天数）
+        daily_limit = sub.get("daily_limit", 0)
+        today_used = sub.get("today_used", 0)
+
+        # 时长卡今日进度
+        if is_time and daily_limit > 0:
+            today_percent = min(100, int((today_used / daily_limit) * 100))
+        else:
+            today_percent = 0
+
+        # 计算距离下一次重置的时间（基于卡片创建时间）
+        reset_hint = "长期有效"
+        if is_time:
+            created_at_str = sub.get("created_at")
+            if created_at_str:
+                try:
+                    created_at = datetime.fromisoformat(created_at_str)
+                    now = datetime.now(timezone.utc)
+                    # 计算下一次重置时间：创建时间 + 24小时的整数倍，且大于当前时间
+                    hours_since_created = (now - created_at).total_seconds() / 3600
+                    periods_passed = int(hours_since_created // 24)
+                    next_reset = created_at + timedelta(hours=24 * (periods_passed + 1))
+                    time_to_reset = next_reset - now
+                    hours = int(time_to_reset.total_seconds() // 3600)
+                    minutes = int((time_to_reset.total_seconds() % 3600) // 60)
+                    reset_hint = f"下次重置: {hours}h {minutes}m"
+                except (ValueError, TypeError):
+                    reset_hint = "下次重置: --"
 
         formatted_sub = {
             "id": sub.get("subscription_id", ""),
@@ -601,16 +784,20 @@ def _format_subscriptions_for_frontend(subscriptions: list[dict[str, Any]]) -> l
             "statusLabel": "生效中",
             "statusTone": "green",
             "remainingLabel": "剩余天数" if is_time else "剩余篇数",
-            "remainingValue": str(remaining),
-            "metricLabel": "已用 / 总量",
-            "metricValue": f"{sub.get('used_quota', 0)} / {sub.get('total_quota', 0)} {'篇' if not is_time else '天'}",
-            "progressPercent": progress_percent,
-            "progressTone": "yellow" if progress_percent > 80 else ("cyan" if is_time else "green"),
-            "progressLeftText": f"{progress_percent}% 已用",
-            "progressRightText": f"{sub.get('total_quota', 0) - sub.get('used_quota', 0)} {'篇' if not is_time else '天'}剩余",
-            "footerHint": "长期有效" if not is_time else "即将到期",
-            "footerActionLabel": "续期 →" if is_time else "详情 →",
-            "footerActionType": "renew" if is_time else "detail",
+            "remainingValue": remaining_display,
+            # 进度区域：今日已用 / 每日限额（时长卡）或 已用 / 总量（余额卡）
+            "metricLabel": "今日已用 / 每日限额" if is_time else "已用 / 总量",
+            "metricValue": f"{today_used} / {daily_limit} 篇" if is_time else f"{used} / {total} 篇",
+            "progressPercent": today_percent if is_time else progress_percent,
+            "progressTone": "yellow" if (today_percent if is_time else progress_percent) > 80 else ("cyan" if is_time else "green"),
+            "progressLeftText": f"{today_percent if is_time else progress_percent}% 已用",
+            "progressRightText": f"{daily_limit - today_used} 篇剩余" if is_time else f"{total - used} 篇剩余",
+            # 底部信息
+            "footerHint": reset_hint,
+            "footerActionLabel": "详情 →",
+            "footerActionType": "detail",
+            # 用于客户端实时更新重置时间
+            "createdAt": sub.get("created_at"),
         }
         formatted.append(formatted_sub)
     return formatted
@@ -630,8 +817,10 @@ def _build_overview_cards(overview: dict, groups: list) -> list[dict[str, Any]]:
 
     # Time card statistics
     time_card_count = overview.get("time_card_count", 0)
-    total_time_days = overview.get("total_time_days", 0)
+    max_time_remaining = overview.get("max_time_remaining", 0)  # 最长剩余天数
     avg_time_remaining = overview.get("avg_time_remaining", 0)
+    total_daily_limit = overview.get("total_daily_limit", 0)  # 每日可发布篇数总和
+    today_published = overview.get("today_published", 0)  # 今日已发布篇数
 
     # Balance card statistics
     balance_card_count = overview.get("balance_card_count", 0)
@@ -644,18 +833,11 @@ def _build_overview_cards(overview: dict, groups: list) -> list[dict[str, Any]]:
     active_subscriptions = overview.get("active_subscriptions", 0)
     expiring_count = overview.get("alert_count", 0)
 
-    # Calculate time card progress
-    # 进度条显示 xx% 已用（已用天数/总天数），总天数为 0 时显示 100%
-    if time_card_count > 0 and total_time_days > 0:
-        # Assume average validity is 30 days for calculation
-        avg_total_days = 30
-        used_days = avg_total_days - avg_time_remaining
-        time_used_percent = int((used_days / avg_total_days) * 100) if avg_total_days > 0 else 100
-        time_used_percent = min(100, max(0, time_used_percent))
+    # Time card progress: 今日已发布篇数 / 每日可发布篇数总和
+    if total_daily_limit > 0:
+        time_progress_percent = min(100, int((today_published / total_daily_limit) * 100))
     else:
-        time_used_percent = 100  # No time cards or 0 days, show 100% used
-
-    # Balance card progress already calculated in service
+        time_progress_percent = 0
 
     return [
         {
@@ -674,14 +856,14 @@ def _build_overview_cards(overview: dict, groups: list) -> list[dict[str, Any]]:
         {
             "id": "time_card_total",
             "title": "时长卡总量",
-            "value": f"{total_time_days} 天",
+            "value": f"{max_time_remaining} 天",
             "icon": "clock",
             "tone": "cyan",
             "sideLabel": "即将到期",
             "sideValue": f"{expiring_count} 组",
-            "progressPercent": time_used_percent,
-            "progressLeftText": f"平均剩余 {avg_time_remaining} 天",
-            "progressRightText": f"{time_used_percent}% 已用"
+            "progressPercent": time_progress_percent,
+            "progressLeftText": f"每日共 {total_daily_limit} 篇",
+            "progressRightText": f"{time_progress_percent}% 已用"
         },
         {
             "id": "balance_card_total",
@@ -802,6 +984,7 @@ def _build_create_modal_config(subscriptions: list[dict[str, Any]] | None = None
         "quotaLimitEnabledLabel": "启用限制",
         "quotaLimitHint": "设置为 0 表示该维度不限制发布数量",
         "validityLabel": "有效期",
+        "validityEnabledLabel": "设置有效期",
         "expiryNoticeTitle": "有效期说明：",
         "expiryNoticeBody": "选择预设天数后，配额将在指定天数后过期。选择自定义日期可精确设置过期时间。",
         "cancelLabel": "取消",
@@ -811,6 +994,7 @@ def _build_create_modal_config(subscriptions: list[dict[str, Any]] | None = None
             {"id": "acc_001", "name": "示例账号", "platform": "微信公众号", "avatar": "示", "tone": "purple"}
         ],
         "defaultQuotaLimit": {"enabled": False, "daily": 0, "weekly": 0, "monthly": 0},
+        "defaultValidity": {"enabled": False, "value": 30},
         "validityOptions": [
             {"value": 7, "label": "7天", "description": "短期试用"},
             {"value": 30, "label": "30天", "description": "标准月卡"},

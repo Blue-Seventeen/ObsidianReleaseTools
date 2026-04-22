@@ -18,15 +18,34 @@ class WechatMpLoginService:
         browser: Any | None = None,
         home_tab: Any | None = None,
     ) -> None:
-        """初始化登录服务、浏览器实例和主页标签页。"""
+        """初始化登录服务、浏览器实例和主页标签页。
+
+        Args:
+            settings: 插件配置
+            browser: 外部提供的浏览器实例（由平台侧创建和管理）
+            home_tab: 外部提供的标签页实例（由平台侧分配）
+        """
         self.settings = settings or load_settings()
         self.browser = browser
         self.home_tab = home_tab
         self._opened = False
+        # Track whether browser was provided externally (don't close if so)
+        self._external_browser = browser is not None
         TMP_DIR.mkdir(parents=True, exist_ok=True)
 
-    def ensure_session(self) -> Any:
-        """确保浏览器会话和主页标签页已准备好。"""
+    def ensure_session(self, tab: Any | None = None) -> Any:
+        """确保浏览器会话和主页标签页已准备好。
+
+        Args:
+            tab: 可选的外部标签页实例（由平台侧分配）
+
+        Returns:
+            当前使用的标签页实例
+        """
+        # Use provided tab if available
+        if tab is not None:
+            self.home_tab = tab
+
         if self.browser is None:
             self.browser = create_browser(self.settings)
         if self.home_tab is None:
@@ -145,11 +164,21 @@ class WechatMpLoginService:
         return self.screenshot_qr(file_name=file_name, tab=tab)
 
     def close(self) -> None:
-        """关闭当前浏览器实例并清理引用。"""
-        if self.browser is not None:
+        """关闭当前浏览器实例并清理引用。
+
+        注意：如果浏览器是由平台侧提供的外部实例，则不会关闭它，
+        只清理本地引用。浏览器生命周期由平台侧的 BrowserManager 管理。
+        """
+        # Don't close externally-provided browsers - they are managed by platform
+        if not self._external_browser and self.browser is not None:
             try:
                 self.browser.quit()
             finally:
                 self.browser = None
                 self.home_tab = None
                 self._opened = False
+        else:
+            # Just clear references for external browser
+            self.browser = None
+            self.home_tab = None
+            self._opened = False

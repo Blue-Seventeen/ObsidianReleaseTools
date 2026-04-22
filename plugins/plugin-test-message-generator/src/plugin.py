@@ -70,6 +70,14 @@ class TestMessageGeneratorPlugin:
             },
         }
 
+    def get_style_templates(self) -> dict[str, Any]:
+        """Return supported style templates."""
+        return {
+            "items": [],
+            "active": None,
+            "default_style_id": 0,
+        }
+
     def validate_config(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Validate plugin configuration."""
         return {"valid": True}

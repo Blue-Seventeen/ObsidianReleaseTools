@@ -162,13 +162,18 @@ class TestPluginsAPIIntegration:
         response = client.get("/api/plugins/non-existent-plugin")
         assert response.status_code == 404
 
-    def test_install_endpoint_accepts_post(self, client):
-        """Test POST /api/plugins/install accepts request."""
+    def test_plugin_style_templates_invalid_returns_404(self, client):
+        """Test GET /api/plugins/<invalid>/style-templates returns 404."""
+        response = client.get("/api/plugins/non-existent-plugin/style-templates")
+        assert response.status_code == 404
+
+    def test_install_endpoint_requires_uploaded_file(self, client):
+        """Test POST /api/plugins/install validates missing upload payload."""
         response = client.post(
             "/api/plugins/install",
             json={"pluginId": "test-plugin"},
         )
-        assert response.status_code == 200
+        assert response.status_code == 400
 
     def test_uninstall_endpoint_accepts_post(self, client):
         """Test POST /api/plugins/uninstall accepts request."""

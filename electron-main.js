@@ -3,6 +3,11 @@ const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
 
+// 忽略 SSL 证书错误（仅开发环境，解决 DevTools 连接 Google 服务失败的问题）
+app.commandLine.appendSwitch('ignore-certificate-errors');
+// 禁用 GPU 硬件加速（可选，解决某些渲染问题）
+// app.disableHardwareAcceleration();
+
 let mainWindow = null;
 let pythonProcess = null;
 let isQuitting = false;

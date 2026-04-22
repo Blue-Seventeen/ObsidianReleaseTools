@@ -1,8 +1,10 @@
 {
   "id": "plugin-mp.weixin.qq.com",
-  "name": "WeChat MP Plugin",
+  "name": "WeChat Official Account",
   "version": "0.1.0",
   "platform": "mp.weixin.qq.com",
+  "description": "Publish articles to the WeChat Official Account draft box and support OpenAPI quota queries.",
+  "short_description": "Publish content to WeChat with web login and API support.",
   "entry": "src/plugin.py",
   "capabilities": [
     "login",
@@ -11,5 +13,169 @@
     "query_api_quota",
     "collect_metrics",
     "web_console"
-  ]
+  ],
+  "interface_version": "1.0",
+  "min_platform_version": "0.1.0",
+  "category": "publisher",
+  "tags": [
+    "wechat",
+    "publish",
+    "article",
+    "openapi"
+  ],
+  "vendor": "ObsidianReleaseTools",
+  "logo": {
+    "type": "preset",
+    "key": "wechat",
+    "tone": "green"
+  },
+  "auth_modes": [
+    "cookie",
+    "password",
+    "qrcode"
+  ],
+  "api_credentials_schema": {
+    "enabled": true,
+    "doc_url": "https://developers.weixin.qq.com/doc/offiaccount/Basic_Information/Get_access_token.html",
+    "fields": [
+      {
+        "key": "appid",
+        "label": "AppID",
+        "type": "text",
+        "required": true,
+        "secret": false,
+        "description": "WeChat Official Account AppID used to obtain an access token.",
+        "placeholder": "Enter AppID",
+        "obtain_url": "https://mp.weixin.qq.com/"
+      },
+      {
+        "key": "appsecret",
+        "label": "AppSecret",
+        "type": "password",
+        "required": true,
+        "secret": true,
+        "description": "WeChat Official Account AppSecret used to obtain an access token.",
+        "placeholder": "Enter AppSecret",
+        "obtain_url": "https://mp.weixin.qq.com/"
+      }
+    ]
+  },
+  "supports_multi_account": true,
+  "supported_content_types": [
+    "article",
+    "image_text",
+    "attachment"
+  ],
+  "content_type_configs": {
+    "article": {
+      "label": "Article",
+      "enabled": true,
+      "default_publish_mode": "draft"
+    },
+    "image_text": {
+      "label": "Image Text",
+      "enabled": true,
+      "default_publish_mode": "draft"
+    },
+    "attachment": {
+      "label": "Attachment",
+      "enabled": true,
+      "default_publish_mode": "draft"
+    }
+  },
+  "supported_asset_types": [
+    "image",
+    "cover",
+    "file"
+  ],
+  "publish_modes": [
+    "draft",
+    "direct_publish"
+  ],
+  "runtime_requirements": {
+    "python": ">=3.11",
+    "browser": [
+      "chromium"
+    ],
+    "os": [
+      "windows",
+      "macos"
+    ]
+  },
+  "publishConfig": {
+    "defaultContentType": "article",
+    "standardFields": [
+      "title",
+      "cover",
+      "digest"
+    ],
+    "extendedFields": [
+      {
+        "key": "author",
+        "label": "Author",
+        "type": "text",
+        "placeholder": "Enter author name",
+        "description": "Author name displayed on the article page."
+      },
+      {
+        "key": "attachment_directory_path",
+        "label": "Attachment Directory",
+        "type": "text",
+        "placeholder": "Leave empty to use the article directory",
+        "description": "Directory used to resolve local images or attachments."
+      },
+      {
+        "key": "marktrans_style_id",
+        "label": "Layout Style",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Default Style"
+          },
+          {
+            "value": "1",
+            "label": "Minimal Style"
+          },
+          {
+            "value": "2",
+            "label": "Tech Style"
+          }
+        ],
+        "default": "0",
+        "description": "Layout style used when converting Markdown to HTML."
+      }
+    ],
+    "platformExtensions": {
+      "contentPrefix": {
+        "enabled": true,
+        "type": "textarea",
+        "label": "Content Prefix",
+        "description": "This content is inserted before the published content.",
+        "placeholder": "For example: First published on my official account\\n\\n"
+      },
+      "contentSuffix": {
+        "enabled": true,
+        "type": "textarea",
+        "label": "Content Suffix",
+        "description": "This content is inserted after the published content.",
+        "placeholder": "For example:\\n\\n---\\n> Follow my official account for more content"
+      }
+    },
+    "fieldMapping": {
+      "title": "title",
+      "cover": "thumb_image",
+      "digest": "digest",
+      "author": "author",
+      "attachment_directory_path": "attachment_directory_path",
+      "marktrans_style_id": "marktrans_style_id"
+    },
+    "requiredFields": [
+      "cover"
+    ],
+    "hints": {
+      "cover": "A cover image is required for publishing.",
+      "title": "The title can be extracted from the Markdown file automatically."
+    }
+  }
 }

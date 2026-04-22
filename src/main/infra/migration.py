@@ -141,6 +141,17 @@ def initialize_privacy_db(
     migration = create_migration_from_schema(
         db, "privacy", PRIVACY_SCHEMA_PATH, fs
     )
+
+    # Migration: Add daily_quota column to subscriptions if not exists
+    try:
+        db.execute(
+            """
+            ALTER TABLE subscriptions ADD COLUMN daily_quota INTEGER NOT NULL DEFAULT 0
+            """
+        )
+    except Exception:
+        pass  # Column already exists, ignore error
+
     return db
 
 

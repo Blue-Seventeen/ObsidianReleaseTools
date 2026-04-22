@@ -21,6 +21,7 @@ REQUIRED_PLUGIN_METHODS = (
     "get_capabilities",
     "get_config_schema",
     "get_account_schema",
+    "get_style_templates",
     "validate_config",
     "validate_account_context",
     "activate_account",
@@ -52,6 +53,8 @@ class PluginEntryProtocol(Protocol):
     def get_config_schema(self) -> dict[str, Any]: ...
 
     def get_account_schema(self) -> dict[str, Any]: ...
+
+    def get_style_templates(self) -> dict[str, Any]: ...
 
     def validate_config(self, payload: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -151,6 +154,7 @@ class PluginValidationSnapshot(SerializableModel):
     capabilities: dict[str, Any]
     config_schema: dict[str, Any]
     account_schema: dict[str, Any]
+    style_templates: dict[str, Any]
     publish_schema: dict[str, Any]
 
 
@@ -166,6 +170,7 @@ class PluginRegistration(SerializableModel):
     capabilities: dict[str, Any] = field(default_factory=dict)
     config_schema: dict[str, Any] = field(default_factory=dict)
     account_schema: dict[str, Any] = field(default_factory=dict)
+    style_templates: dict[str, Any] = field(default_factory=dict)
     publish_schema: dict[str, Any] = field(default_factory=dict)
 
     def to_summary(self) -> dict[str, Any]:
@@ -191,6 +196,7 @@ class PluginRegistration(SerializableModel):
                 "runtime_manifest": dict(self.runtime_manifest),
                 "config_schema": dict(self.config_schema),
                 "account_schema": dict(self.account_schema),
+                "style_templates": dict(self.style_templates),
                 "publish_schema": dict(self.publish_schema),
             }
         )

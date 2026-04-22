@@ -42,7 +42,32 @@
     async function init() {
         cacheElements();
         bindEvents();
+        await loadStandardFieldsConfig();
         await loadData();
+    }
+
+    // 加载标准字段配置
+    async function loadStandardFieldsConfig() {
+        try {
+            const response = await fetch('/api/publish/standard-fields');
+            const result = await response.json();
+            if (result.ok) {
+                window.STANDARD_FIELDS_CONFIG = result.data;
+            }
+        } catch (error) {
+            console.warn('[发布] 加载标准字段配置失败，使用默认配置:', error);
+            // 使用默认配置
+            window.STANDARD_FIELDS_CONFIG = {
+                title: { key: 'title', label: '标题', type: 'text', required: true },
+                cover: { key: 'cover', label: '封面图片', type: 'image' },
+                digest: { key: 'digest', label: '摘要', type: 'textarea', rows: 3 },
+                category: { key: 'category', label: '分类', type: 'select', dynamic: true },
+                tags: { key: 'tags', label: '标签', type: 'tag-input', maxTags: 5 },
+                comments: { key: 'comments', label: '开启评论', type: 'toggle', default: true },
+                visibility: { key: 'visibility', label: '可见性', type: 'radio', options: [{ value: 'public', label: '公开' }, { value: 'private', label: '私密' }], default: 'public' },
+                original_url: { key: 'original_url', label: '原文链接', type: 'text' }
+            };
+        }
     }
 
     function cacheElements() {
@@ -419,21 +444,21 @@
 
         // 系统标签（常驻在前）
         filteredSystemTags.forEach(tag => {
-            const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
-            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
-            html += `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+            const active = tag.id === state.activeTagId ? ' active' : '';
+            const countBadge = tag.count > 0 ? `<span class="tag-count">${tag.count}</span>` : '';
+            html += `<span class="tag-card ${tagCardClass(tag.tone)}${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
         });
 
         // 用户标签
         displayUserTags.forEach(tag => {
-            const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
-            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
-            html += `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+            const active = tag.id === state.activeTagId ? ' active' : '';
+            const countBadge = tag.count > 0 ? `<span class="tag-count">${tag.count}</span>` : '';
+            html += `<span class="tag-card ${tagCardClass(tag.tone)}${active}" data-tag="${escapeAttr(tag.name)}" onclick="toggleTag('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
         });
 
         // 更多按钮
         if (showMore) {
-            html += '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500 transition-all" data-tag="more" onclick="showMoreTags()">+ 更多</span>';
+            html += '<span class="tag-card default" data-tag="more" onclick="showMoreTags()"><span class="opacity-60">+</span> 更多</span>';
         }
 
         els.tagContainer.innerHTML = html;
@@ -448,9 +473,9 @@
 
         // 创建弹窗
         let tagsHtml = userTags.map(tag => {
-            const active = tag.id === state.activeTagId ? ' ring-2 ring-white/40' : '';
-            const countBadge = tag.count > 0 ? `<span class="ml-1 opacity-60">${tag.count}</span>` : '';
-            return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tag.tone)} text-xs cursor-pointer hover:brightness-110 transition-all${active}" onclick="selectTagFromModal('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
+            const active = tag.id === state.activeTagId ? ' active' : '';
+            const countBadge = tag.count > 0 ? `<span class="tag-count">${tag.count}</span>` : '';
+            return `<span class="tag-card ${tagCardClass(tag.tone)}${active}" onclick="selectTagFromModal('${escapeAttr(tag.id)}')">${escapeHtml(tag.name)}${countBadge}</span>`;
         }).join('');
 
         const modalHtml = `
@@ -505,7 +530,7 @@
             // 用户自定义标签渲染（逗号分隔，带图标）
             const customTags = (file.tags || []).map(t => typeof t === 'string' ? t : t.name).join(', ');
             const customTagsHtml = customTags ? `<span>•</span><span class="flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>${escapeHtml(customTags)}</span>` : '';
-            return `<div class="file-item${selected} flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" data-file-id="${escapeAttr(file.id)}" onclick="selectFileById('${escapeAttr(file.id)}')"><input type="checkbox" class="checkbox-custom file-checkbox"${checked} onchange="updateFileSelection('${escapeAttr(file.id)}', event)" onclick="event.stopPropagation()"><div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">${fileIcon('w-5 h-5', fileExt)}</div><div class="flex-1 min-w-0"><div class="flex items-center gap-2 mb-1 flex-wrap"><h4 class="text-sm font-medium text-white truncate">${escapeHtml(displayName)}</h4>${renderBadges(file)}</div><div class="flex items-center gap-3 text-xs text-gray-500"><span>${escapeHtml(dateStr)}</span><span>•</span><span>${escapeHtml(file.size)}</span>${customTagsHtml}</div></div><div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><button onclick="openPreviewModal(event, '${escapeAttr(file.id)}')" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">${eyeIcon('w-4 h-4')}</button><button onclick="editFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">${editIcon('w-4 h-4')}</button><button onclick="deleteFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">${deleteIcon('w-4 h-4')}</button></div></div>`;
+            return `<div class="file-item${selected} flex items-center gap-3 p-3 rounded-xl border border-dark-600/50 cursor-pointer group" data-file-id="${escapeAttr(file.id)}" onclick="selectFileById('${escapeAttr(file.id)}')"><input type="checkbox" class="checkbox-custom file-checkbox"${checked} onchange="updateFileSelection('${escapeAttr(file.id)}', event)" onclick="event.stopPropagation()"><div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purple flex-shrink-0">${fileIcon('w-5 h-5', fileExt)}</div><div class="flex-1 min-w-0"><div class="flex items-center gap-2 mb-1 flex-wrap"><h4 class="text-sm font-medium text-white truncate">${escapeHtml(displayName)}</h4>${renderBadges(file)}</div><div class="flex items-center gap-3 text-xs text-gray-500"><span>${escapeHtml(dateStr)}</span><span>•</span><span>${escapeHtml(file.size)}</span>${customTagsHtml}</div></div><div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"><button onclick="quickPublish('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-green transition-all" title="发布">${uploadIcon('w-4 h-4')}</button><button onclick="openPreviewModal(event, '${escapeAttr(file.id)}')" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-cyan transition-all" title="预览">${eyeIcon('w-4 h-4')}</button><button onclick="editFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-purple transition-all" title="编辑">${editIcon('w-4 h-4')}</button><button onclick="deleteFileById('${escapeAttr(file.id)}', event)" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-accent-pink transition-all" title="删除">${deleteIcon('w-4 h-4')}</button></div></div>`;
         }).join('');
     }
 
@@ -584,7 +609,7 @@
             if (els.previewResourceTagContainer) {
                 els.previewResourceTagContainer.innerHTML = renderResourceTags(null);
             }
-            els.previewTagsContainer.innerHTML = '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+            els.previewTagsContainer.innerHTML = '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
             els.platformStatusSection.classList.add('hidden');
             els.platformStatusList.innerHTML = '';
             els.publishHistoryList.innerHTML = '';
@@ -610,8 +635,8 @@
         els.previewTagsContainer.innerHTML = fileTags.map((tag, index) => {
             const tones = ['purple', 'cyan', 'pink', 'default'];
             const tagName = typeof tag === 'string' ? tag : tag.name;
-            return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tones[index % 4])} text-xs cursor-pointer hover:brightness-110">${escapeHtml(tagName)}</span>`;
-        }).join('') + '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+            return `<span class="tag-card ${tagCardClass(tones[index % 4])}">${escapeHtml(tagName)}</span>`;
+        }).join('') + '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
 
         els.platformStatusSection.classList.toggle('hidden', file.status !== 'published');
         els.platformStatusList.innerHTML = (file.platformTargets || []).map((item) => renderPlatformStatus(item)).join('');
@@ -632,12 +657,10 @@
 
         return resourceTypes.map(type => {
             const isSelected = type.key === selectedType;
-            const activeClass = isSelected
-                ? `bg-accent-${type.tone}/20 text-accent-${type.tone} border border-accent-${type.tone}/30`
-                : 'bg-dark-700 text-gray-400';
+            const activeClass = isSelected ? ' active' : '';
             // 付费资源显示金额
             const priceDisplay = type.key === 'paid' && paidPrice ? ` ¥${paidPrice}` : '';
-            return `<span class="resource-tag px-2.5 py-1 rounded-full ${activeClass} text-xs cursor-pointer hover:brightness-110 transition-all" data-resource="${type.key}" onclick="selectResourceTag('${type.key}')">${type.label}${priceDisplay}</span>`;
+            return `<span class="tag-card ${tagCardClass(type.tone)}${activeClass}" data-resource="${type.key}" onclick="selectResourceTag('${type.key}')">${type.label}${priceDisplay}</span>`;
         }).join('');
     }
 
@@ -826,9 +849,9 @@
                                 <label class="text-xs text-gray-500 mb-2 block">已有标签</label>
                                 <div class="flex flex-wrap gap-1.5">
                                     ${existingTags.map((tag, index) => `
-                                        <span class="tag-pill px-2 py-0.5 rounded-full ${tagToneClass(['purple', 'cyan', 'pink', 'default'][index % 4])} text-xs flex items-center gap-1">
+                                        <span class="tag-card ${tagCardClass(['purple', 'cyan', 'pink', 'default'][index % 4])} flex items-center gap-1">
                                             ${escapeHtml(tag.name || tag)}
-                                            <button onclick="removeCustomTag(${index})" class="hover:text-accent-red transition-colors">×</button>
+                                            <button onclick="removeCustomTag(${index})" class="hover:opacity-100 opacity-60 transition-opacity" style="margin-left: 2px;">×</button>
                                         </span>
                                     `).join('')}
                                 </div>
@@ -905,8 +928,8 @@
                 els.previewTagsContainer.innerHTML = fileTags.map((tag, index) => {
                     const tones = ['purple', 'cyan', 'pink', 'default'];
                     const tagName = typeof tag === 'string' ? tag : tag.name;
-                    return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tones[index % 4])} text-xs cursor-pointer hover:brightness-110">${escapeHtml(tagName)}</span>`;
-                }).join('') + '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+                    return `<span class="tag-card ${tagCardClass(tones[index % 4])}">${escapeHtml(tagName)}</span>`;
+                }).join('') + '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
 
                 // 更新文件列表中的标签显示
                 renderFiles();
@@ -954,8 +977,8 @@
                 els.previewTagsContainer.innerHTML = fileTags.map((tag, idx) => {
                     const tones = ['purple', 'cyan', 'pink', 'default'];
                     const tagName = typeof tag === 'string' ? tag : tag.name;
-                    return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tones[idx % 4])} text-xs cursor-pointer hover:brightness-110">${escapeHtml(tagName)}</span>`;
-                }).join('') + '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+                    return `<span class="tag-card ${tagCardClass(tones[idx % 4])}">${escapeHtml(tagName)}</span>`;
+                }).join('') + '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
 
                 renderFiles();
                 showNotification(result.data?.message || `已移除标签: ${removedTag}`, 'info');
@@ -1117,8 +1140,8 @@
                     els.previewTagsContainer.innerHTML = fileTags.map((tag, index) => {
                         const tones = ['purple', 'cyan', 'pink', 'default'];
                         const tagName = typeof tag === 'string' ? tag : tag.name;
-                        return `<span class="tag-pill px-2.5 py-1 rounded-full ${tagToneClass(tones[index % 4])} text-xs cursor-pointer hover:brightness-110">${escapeHtml(tagName)}</span>`;
-                    }).join('') + '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+                        return `<span class="tag-card ${tagCardClass(tones[index % 4])}">${escapeHtml(tagName)}</span>`;
+                    }).join('') + '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
 
                     // 更新文件列表
                     renderFiles();
@@ -1134,7 +1157,7 @@
                     if (els.previewResourceTagContainer) {
                         els.previewResourceTagContainer.innerHTML = renderResourceTags('local', null);
                     }
-                    els.previewTagsContainer.innerHTML = '<span class="tag-pill px-2.5 py-1 rounded-full bg-dark-600 text-gray-400 text-xs cursor-pointer hover:bg-dark-500" onclick="addCustomTag()">+</span>';
+                    els.previewTagsContainer.innerHTML = '<span class="tag-card default" onclick="addCustomTag()" style="opacity: 0.6;">+</span>';
                 }
             }
         } catch (error) {
@@ -1783,6 +1806,20 @@
     window.goToMessageCenter = (messageId) => showNotification(`已模拟跳转到消息中心：${messageId}`, 'info');
     window.runQuickAction = (label) => showNotification(`${state.payload.notifications.quickActionPrefix}${label}`, 'info');
 
+    // 快速发布（从文件列表按钮调用）
+    window.quickPublish = (fileId, event) => {
+        event?.stopPropagation();
+        const file = fileId ? resolveFile(fileId) : null;
+        if (!file) {
+            showNotification('文件不存在', 'error');
+            return;
+        }
+        // 设置当前活动文件
+        state.activeFileId = file.id;
+        // 打开发布模态框
+        openPublishModal();
+    };
+
     // 编辑指定文件（供文件列表按钮调用）
     window.editFileById = async (fileId, event) => {
         event?.stopPropagation();
@@ -1868,8 +1905,8 @@
             showNotification('请先选择一个文件', 'warning');
             return;
         }
-        // TODO: 实现发布逻辑，跳转到发布页面或打开发布对话框
-        showNotification(`即将发布: ${file.name}`, 'info');
+        // 打开发布模态框
+        openPublishModal();
     }
 
     async function handleDeleteFile() {
@@ -1971,6 +2008,920 @@
         openDeleteFileModal(file);
     };
 
+    // ============================================================
+    // 发布功能
+    // ============================================================
+
+    // 发布状态
+    const publishState = {
+        plugins: [],
+        selectedPluginId: null,
+        selectedAccountId: null,
+        selectedAccountIds: [], // 支持多选
+        pluginConfig: null,
+        isPublishing: false,
+    };
+
+    // 打开发布模态框
+    window.openPublishModal = async () => {
+        const file = resolveFile(state.activeFileId);
+        if (!file) {
+            showNotification('请先选择要发布的文件', 'warning');
+            return;
+        }
+
+        // 重置状态
+        publishState.plugins = [];
+        publishState.selectedPluginId = null;
+        publishState.selectedAccountId = null;
+        publishState.selectedAccountIds = [];
+        publishState.pluginConfig = null;
+        publishState.isPublishing = false;
+
+        // 显示模态框
+        const modal = document.getElementById('publishModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+
+        // 更新文件名显示
+        const fileCountEl = document.getElementById('publishFileCount');
+        if (fileCountEl) {
+            fileCountEl.textContent = `准备发布「${file.name}」`;
+        }
+
+        // 显示加载状态
+        document.getElementById('publishLoading')?.classList.remove('hidden');
+        document.getElementById('publishNoPlugins')?.classList.add('hidden');
+        document.getElementById('publishNoPlugins')?.classList.remove('flex');
+        document.getElementById('publishPluginList')?.classList.add('hidden');
+
+        // 加载插件列表
+        await loadPublishPlugins();
+    };
+
+    // 关闭发布模态框
+    window.closePublishModal = () => {
+        const modal = document.getElementById('publishModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
+    // 加载可用插件
+    async function loadPublishPlugins() {
+        try {
+            const response = await fetch('/api/publish/plugins');
+            const result = await response.json();
+
+            if (result.ok) {
+                publishState.plugins = result.data || [];
+
+                if (publishState.plugins.length === 0) {
+                    // 无可用插件
+                    document.getElementById('publishLoading')?.classList.add('hidden');
+                    document.getElementById('publishNoPlugins')?.classList.remove('hidden');
+                    document.getElementById('publishNoPlugins')?.classList.add('flex');
+                } else {
+                    // 有插件，显示列表
+                    document.getElementById('publishLoading')?.classList.add('hidden');
+                    document.getElementById('publishPluginList')?.classList.remove('hidden');
+                    renderPublishPluginTabs();
+                }
+            } else {
+                console.error('[发布] 加载插件失败:', result.error);
+                showNoPlugins();
+            }
+        } catch (error) {
+            console.error('[发布] 加载插件异常:', error);
+            showNoPlugins();
+        }
+    }
+
+    // 显示无插件状态
+    function showNoPlugins() {
+        document.getElementById('publishLoading')?.classList.add('hidden');
+        document.getElementById('publishNoPlugins')?.classList.remove('hidden');
+        document.getElementById('publishNoPlugins')?.classList.add('flex');
+    }
+
+    // 渲染插件标签
+    function renderPublishPluginTabs() {
+        const container = document.getElementById('publish-plugins-container');
+        if (!container) return;
+
+        const iconMap = {
+            'mp.weixin.qq.com': { tone: 'green', label: '微信公众号' },
+            'zhihu': { tone: 'blue', label: '知乎' },
+            'juejin': { tone: 'blue', label: '掘金' },
+            'csdn': { tone: 'red', label: 'CSDN' },
+            'blog.csdn.net': { tone: 'red', label: 'CSDN 博客' },
+        };
+
+        container.innerHTML = publishState.plugins.map((plugin, index) => {
+            const platformInfo = iconMap[plugin.platform] || { tone: 'purple', label: plugin.name };
+            const isActive = index === 0 && !publishState.selectedPluginId || publishState.selectedPluginId === plugin.id;
+
+            if (isActive && !publishState.selectedPluginId) {
+                publishState.selectedPluginId = plugin.id;
+            }
+
+            return `
+                <button onclick="selectPublishPlugin('${plugin.id}')"
+                    class="publish-plugin-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap
+                    ${isActive ? 'bg-accent-purple/20 text-accent-purple border border-accent-purple/30' : 'bg-dark-700 text-gray-400 hover:bg-dark-600 hover:text-white'}"
+                    data-plugin-id="${plugin.id}">
+                    <span class="w-2 h-2 rounded-full bg-accent-${platformInfo.tone}"></span>
+                    ${platformInfo.label}
+                </button>
+            `;
+        }).join('');
+
+        // 渲染第一个插件的内容
+        if (publishState.selectedPluginId) {
+            loadPluginConfig(publishState.selectedPluginId);
+        }
+    }
+
+    // 选择插件
+    window.selectPublishPlugin = (pluginId) => {
+        publishState.selectedPluginId = pluginId;
+
+        // 更新标签样式
+        document.querySelectorAll('.publish-plugin-tab').forEach(tab => {
+            const isActive = tab.dataset.pluginId === pluginId;
+            tab.classList.toggle('bg-accent-purple/20', isActive);
+            tab.classList.toggle('text-accent-purple', isActive);
+            tab.classList.toggle('border', isActive);
+            tab.classList.toggle('border-accent-purple/30', isActive);
+            tab.classList.toggle('bg-dark-700', !isActive);
+            tab.classList.toggle('text-gray-400', !isActive);
+        });
+
+        // 加载插件配置
+        loadPluginConfig(pluginId);
+    };
+
+    // 加载插件配置
+    async function loadPluginConfig(pluginId) {
+        const container = document.getElementById('publish-form-container');
+        if (!container) return;
+
+        // 首先加载账号列表
+        container.innerHTML = '<div class="text-center py-8 text-gray-400">加载账号列表中...</div>';
+
+        try {
+            // 获取该插件的账号列表
+            const accountsResponse = await fetch(`/api/publish/plugins/${pluginId}/accounts`);
+            const accountsResult = await accountsResponse.json();
+
+            if (!accountsResult.ok) {
+                container.innerHTML = `<div class="text-center py-8 text-red-400">加载账号失败</div>`;
+                return;
+            }
+
+            const accounts = accountsResult.data || [];
+
+            if (accounts.length === 0) {
+                // 无可用账号，提示用户添加
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 rounded-full bg-dark-700 flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                            </svg>
+                        </div>
+                        <h4 class="text-white font-medium mb-2">暂无可用账号</h4>
+                        <p class="text-gray-400 text-sm mb-4">请先在账号管理中添加该平台的账号</p>
+                        <button onclick="goToAccountManagement()" class="px-4 py-2 rounded-lg bg-accent-purple hover:bg-accent-purple/80 text-white text-sm font-medium transition-all">
+                            前往添加账号
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            // 找到默认账号或第一个账号
+            const defaultAccount = accounts.find(a => a.is_default) || accounts[0];
+            publishState.selectedAccountId = defaultAccount.account_id;
+            publishState.selectedAccountIds = [defaultAccount.account_id];
+
+            // 只要接口返回了账号，就始终渲染账号选择区。
+            // 这样单账号场景也能明确展示当前发布账号，且保持选中状态与提交流程一致。
+            renderAccountSelection(pluginId, accounts, defaultAccount.account_id);
+
+            // 加载配置（账号选择会显示在表单上方）
+            await loadAndRenderPluginConfig(pluginId, true);
+        } catch (error) {
+            console.error('[发布] 加载账号列表失败:', error);
+            container.innerHTML = `<div class="text-center py-8 text-red-400">加载账号列表失败</div>`;
+        }
+    }
+
+    // 渲染账号选择界面
+    function renderAccountSelection(pluginId, accounts, selectedAccountId) {
+        // 保存账号选择数据
+        publishState.accounts = accounts;
+        publishState.selectedAccountIds = [selectedAccountId]; // 改为数组，支持多选
+
+        // 获取每个账号名称的首字用于头像
+        const getAvatarChar = (name) => {
+            if (!name) return '?';
+            return name.charAt(0).toUpperCase();
+        };
+
+        // 生成渐变颜色
+        const gradients = [
+            'from-accent-purple to-accent-cyan',
+            'from-accent-cyan to-accent-green',
+            'from-accent-green to-accent-yellow',
+            'from-accent-yellow to-accent-orange',
+            'from-accent-orange to-accent-pink',
+            'from-accent-pink to-accent-purple'
+        ];
+        const getGradient = (index) => gradients[index % gradients.length];
+
+        publishState.accountSelectionHtml = `
+            <div id="account-selection-section" class="mb-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h4 class="text-sm font-medium text-gray-300">选择发布账号</h4>
+                    <div class="flex items-center gap-3">
+                        <span id="selected-account-count" class="text-xs text-accent-purple font-medium">已选 1 个</span>
+                        <button type="button" onclick="toggleSelectAllAccounts()" class="text-xs text-gray-400 hover:text-white transition-colors">
+                            全选
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 搜索框 -->
+                <div class="relative mb-3">
+                    <svg class="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <input type="text"
+                        id="account-search-input"
+                        placeholder="搜索账号名称或 ID..."
+                        oninput="filterAccounts(this.value)"
+                        class="w-full bg-dark-700/80 border border-dark-600 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-accent-purple/50 focus:ring-1 focus:ring-accent-purple/30 transition-all">
+                </div>
+
+                <!-- 账号列表 -->
+                <div id="account-list" class="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
+                    ${accounts.map((account, index) => `
+                        <label class="account-item flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all
+                            ${account.account_id === selectedAccountId
+                                ? 'bg-accent-purple/10 border border-accent-purple/30'
+                                : 'bg-dark-700/30 border border-transparent hover:bg-dark-700/50 hover:border-dark-600'}"
+                            data-account-id="${account.account_id}"
+                            data-account-search="${(account.display_name || '').toLowerCase()} ${(account.account_id || '').toLowerCase()}">
+
+                            <!-- 自定义复选框 -->
+                            <input type="checkbox"
+                                name="selected_accounts"
+                                value="${account.account_id}"
+                                ${account.account_id === selectedAccountId ? 'checked' : ''}
+                                onchange="toggleAccountSelection('${account.account_id}')"
+                                class="checkbox-custom">
+
+                            <!-- 渐变头像 -->
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br ${getGradient(index)} flex items-center justify-center text-white font-bold text-sm flex-shrink-0 account-avatar">
+                                ${getAvatarChar(account.display_name)}
+                            </div>
+
+                            <!-- 账号信息 -->
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-white font-medium truncate">${account.display_name || '未命名账号'}</span>
+                                    ${account.is_default ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-accent-cyan/20 text-accent-cyan flex-shrink-0">默认</span>' : ''}
+                                </div>
+                                <div class="text-xs text-gray-500 font-mono truncate mt-0.5">${account.account_id}</div>
+                            </div>
+
+                            <!-- 状态指示器 -->
+                            ${account.active ? `
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <span class="w-2 h-2 rounded-full bg-accent-green shadow-[0_0_6px_rgba(34,197,94,0.5)]"></span>
+                                    <span class="text-xs text-accent-green/80">在线</span>
+                                </div>
+                            ` : `
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <span class="w-2 h-2 rounded-full bg-gray-500"></span>
+                                    <span class="text-xs text-gray-500">离线</span>
+                                </div>
+                            `}
+                        </label>
+                    `).join('')}
+                </div>
+
+                <!-- 隐藏域存储选中的账号 -->
+                <input type="hidden" id="selected-accounts-input" name="selected_accounts_json" value='${JSON.stringify([selectedAccountId])}'>
+            </div>
+        `;
+    }
+
+    // 切换单个账号选择
+    window.toggleAccountSelection = (accountId) => {
+        const index = publishState.selectedAccountIds.indexOf(accountId);
+        if (index > -1) {
+            publishState.selectedAccountIds.splice(index, 1);
+        } else {
+            publishState.selectedAccountIds.push(accountId);
+        }
+
+        updateAccountSelectionUI();
+    };
+
+    // 全选/取消全选
+    window.toggleSelectAllAccounts = () => {
+        const allIds = publishState.accounts.map(a => a.account_id);
+        const allSelected = publishState.selectedAccountIds.length === allIds.length;
+
+        if (allSelected) {
+            publishState.selectedAccountIds = [];
+        } else {
+            publishState.selectedAccountIds = [...allIds];
+        }
+
+        // 更新复选框状态
+        document.querySelectorAll('.account-item input[type="checkbox"]').forEach(checkbox => {
+            checkbox.checked = !allSelected;
+        });
+
+        updateAccountSelectionUI();
+    };
+
+    // 搜索过滤账号
+    window.filterAccounts = (searchTerm) => {
+        const term = searchTerm.toLowerCase().trim();
+        const items = document.querySelectorAll('.account-item');
+
+        items.forEach(item => {
+            const searchText = item.dataset.accountSearch || '';
+            if (!term || searchText.includes(term)) {
+                item.style.display = '';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    };
+
+    // 更新账号选择 UI
+    function updateAccountSelectionUI() {
+        // 更新计数显示
+        const countEl = document.getElementById('selected-account-count');
+        if (countEl) {
+            countEl.textContent = `已选择 ${publishState.selectedAccountIds.length} 个`;
+        }
+
+        // 更新隐藏域
+        const inputEl = document.getElementById('selected-accounts-input');
+        if (inputEl) {
+            inputEl.value = JSON.stringify(publishState.selectedAccountIds);
+        }
+
+        // 更新账号项样式
+        document.querySelectorAll('.account-item').forEach(item => {
+            const accountId = item.dataset.accountId;
+            const isSelected = publishState.selectedAccountIds.includes(accountId);
+
+            item.classList.toggle('bg-accent-purple/10', isSelected);
+            item.classList.toggle('border-accent-purple/30', isSelected);
+            item.classList.toggle('bg-dark-700/50', !isSelected);
+            item.classList.toggle('border-transparent', !isSelected);
+        });
+
+        // 更新第一个选中账号作为主账号
+        if (publishState.selectedAccountIds.length > 0) {
+            publishState.selectedAccountId = publishState.selectedAccountIds[0];
+        }
+    }
+
+    // 加载并渲染插件配置
+    async function loadAndRenderPluginConfig(pluginId, withAccountSelection = false) {
+        const container = document.getElementById('publish-form-container');
+        if (!container) return;
+
+        // 清空容器并显示加载状态（如果不是账号选择模式）
+        if (!withAccountSelection) {
+            container.innerHTML = '<div class="text-center py-8 text-gray-400">加载配置中...</div>';
+        }
+
+        try {
+            const response = await fetch(`/api/publish/plugins/${pluginId}/config`);
+            const result = await response.json();
+
+            if (!result.ok) {
+                container.innerHTML = `<div class="text-center py-8 text-red-400">加载配置失败: ${result.error?.message || '未知错误'}</div>`;
+                return;
+            }
+
+            publishState.pluginConfig = result.data;
+
+            // 使用 PublishTemplates 渲染表单
+            if (typeof PublishTemplates !== 'undefined') {
+                renderPublishForm(result.data, withAccountSelection);
+            } else {
+                container.innerHTML = '<div class="text-center py-8 text-red-400">模板模块未加载</div>';
+            }
+        } catch (error) {
+            console.error('[发布] 加载插件配置失败:', error);
+            container.innerHTML = `<div class="text-center py-8 text-red-400">加载配置失败</div>`;
+        }
+    }
+
+    // 前往账号管理
+    window.goToAccountManagement = () => {
+        closePublishModal();
+        if (window.electronAPI?.navigate) {
+            window.electronAPI.navigate('/account-management');
+        } else {
+            window.location.href = '/account-management';
+        }
+    };
+
+    // 渲染发布表单
+    function renderPublishForm(config, withAccountSelection = false) {
+        const container = document.getElementById('publish-form-container');
+        if (!container) return;
+
+        // 获取当前文件信息，用于填充默认值
+        const file = resolveFile(state.activeFileId);
+        const selectedAccount = (publishState.accounts || []).find(account => account.account_id === publishState.selectedAccountId)
+            || (publishState.accounts || []).find(account => account.is_default)
+            || null;
+        const accountConfig = selectedAccount?.config || {};
+        const defaultValues = {
+            title: file?.preview?.title || file?.name?.replace(/\.[^/.]+$/, '') || '',
+            // 封面图片可以从文件的 frontmatter 中获取（如果有的话）
+            cover: file?.preview?.cover || ''
+        };
+        const extendedDefaultValues = {
+            author: accountConfig.author_name || '',
+            attachment_directory_path: accountConfig.attachment_directory_path || '',
+            marktrans_style_id: String(
+                accountConfig.marktrans_style_id
+                ?? accountConfig.template_id
+                ?? ''
+            ),
+        };
+
+        let formHtml = '';
+
+        // 如果有账号选择，先添加账号选择区域
+        if (withAccountSelection && publishState.accountSelectionHtml) {
+            formHtml += publishState.accountSelectionHtml;
+        }
+
+        formHtml += '<form id="publish-form" class="space-y-4">';
+
+        // 标准字段
+        if (config.standardFields && config.standardFields.length > 0) {
+            // 先获取标准字段配置
+            const standardConfig = window.STANDARD_FIELDS_CONFIG || {};
+
+            formHtml += `
+                <div class="space-y-4">
+                    <h4 class="text-sm font-medium text-gray-300">基本信息</h4>
+                    ${config.standardFields.map(key => {
+                        const fieldConfig = standardConfig[key];
+                        if (fieldConfig) {
+                            // 使用文件默认值（标题、封面等）
+                            const defaultValue = defaultValues[key];
+                            return PublishTemplates.renderField(fieldConfig, defaultValue);
+                        }
+                        return '';
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // 扩展字段
+        if (config.extendedFields && config.extendedFields.length > 0) {
+            formHtml += `
+                <div class="border-t border-dark-600 pt-4 mt-4">
+                    <h4 class="text-sm font-medium text-gray-300 mb-3">平台设置</h4>
+                    ${PublishTemplates.renderFields(config.extendedFields, extendedDefaultValues)}
+                </div>
+            `;
+        }
+
+        // 平台扩展设置
+        if (config.platformExtensions) {
+            formHtml += PublishTemplates.renderPlatformExtensions(config.platformExtensions, {});
+        }
+
+        formHtml += '</form>';
+        container.innerHTML = formHtml;
+
+        // 如果有封面图片默认值，加载预览
+        if (defaultValues.cover) {
+            loadCoverPreview(defaultValues.cover);
+        }
+
+        // 加载动态选项
+        loadDynamicOptions(config);
+    }
+
+    // 加载封面图片预览
+    async function loadCoverPreview(coverPath) {
+        if (!coverPath) return;
+
+        // 检查是否是本地路径
+        const isLocalPath = !coverPath.startsWith('http') && !coverPath.startsWith('data:');
+        if (isLocalPath) {
+            // 请求后端读取本地图片
+            try {
+                const response = await fetch(`/api/fs/file/image?path=${encodeURIComponent(coverPath)}`);
+                const result = await response.json();
+                if (result.ok) {
+                    // 更新预览（保持本地路径作为值）
+                    const preview = document.querySelector('[data-preview="cover"]');
+                    if (preview) {
+                        preview.innerHTML = `<img src="${result.data.data_url}" class="w-full h-full object-cover" alt="预览">`;
+                    }
+                    // 添加清除按钮
+                    const buttonContainer = preview?.parentElement?.querySelector('.flex.gap-2');
+                    if (buttonContainer && !buttonContainer.querySelector('[data-clear-btn]')) {
+                        const clearBtn = document.createElement('button');
+                        clearBtn.type = 'button';
+                        clearBtn.setAttribute('data-clear-btn', 'true');
+                        clearBtn.className = 'px-3 py-1.5 rounded-lg bg-dark-700 hover:bg-red-500/20 text-sm text-gray-300 hover:text-red-400 transition-colors';
+                        clearBtn.textContent = '清除';
+                        clearBtn.onclick = () => PublishTemplates.clearImage('cover');
+                        buttonContainer.appendChild(clearBtn);
+                    }
+                }
+            } catch (error) {
+                console.warn('加载封面预览失败:', error);
+            }
+        }
+    }
+
+    // 加载动态选项
+    async function loadDynamicOptions(config) {
+        const fields = [...(config.extendedFields || [])];
+
+        for (const field of fields) {
+            if (field.dynamic && field.source) {
+                try {
+                    const response = await fetch(`/api/publish/plugins/${publishState.selectedPluginId}/options?field=${field.key}`);
+                    const result = await response.json();
+
+                    if (result.ok) {
+                        field.options = result.data?.options || [];
+                        field._loaded = true;
+
+                        // 重新渲染该字段
+                        const fieldContainer = document.querySelector(`[data-field-key="${field.key}"]`);
+                        if (fieldContainer) {
+                            const tempDiv = document.createElement('div');
+                            tempDiv.innerHTML = PublishTemplates.renderField(field, null);
+                            fieldContainer.replaceWith(tempDiv.firstElementChild);
+                        }
+                    }
+                } catch (error) {
+                    console.error('[发布] 加载动态选项失败:', field.key, error);
+                }
+            }
+        }
+    }
+
+    // 跳转到插件管理
+    window.goToPluginManagement = () => {
+        closePublishModal();
+        // 使用 Electron API 打开插件管理页面
+        if (window.electronAPI?.navigate) {
+            window.electronAPI.navigate('/plugins');
+        } else {
+            // 回退：使用浏览器导航
+            window.location.href = '/plugins';
+        }
+    };
+
+    // 确认发布
+    window.confirmPublish = async () => {
+        if (publishState.isPublishing) {
+            return;
+        }
+
+        const file = resolveFile(state.activeFileId);
+        if (!file) {
+            showNotification('请先选择要发布的文件', 'warning');
+            return;
+        }
+
+        if (!publishState.selectedPluginId) {
+            showNotification('请选择发布平台', 'warning');
+            return;
+        }
+
+        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
+            showNotification('请至少选择一个发布账号', 'warning');
+            return;
+        }
+
+        // 收集表单数据
+        const form = document.getElementById('publish-form');
+        let formData = {};
+        if (form && typeof PublishTemplates !== 'undefined') {
+            formData = PublishTemplates.collectFormData(form);
+        }
+
+        publishState.isPublishing = true;
+
+        // 更新按钮状态
+        const btn = document.getElementById('publishConfirmBtn');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `
+                <div class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></div>
+                发布中...
+            `;
+        }
+
+        try {
+            const response = await fetch('/api/publish/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plugin_id: publishState.selectedPluginId,
+                    account_ids: publishState.selectedAccountIds, // 支持多账号
+                    file_paths: [file.full_path],
+                    config: formData,
+                }),
+            });
+
+            const result = await response.json();
+
+            if (result.ok) {
+                const plugin = publishState.plugins.find(p => p.id === publishState.selectedPluginId);
+                const accountCount = publishState.selectedAccountIds.length;
+
+                if (result.data?.scheduled) {
+                    showNotification(`已设置定时发布到 ${plugin?.name || '平台'} 的 ${accountCount} 个账号`, 'success');
+                } else {
+                    const successCount = result.data?.success_count || accountCount;
+                    showNotification(`已发布到 ${plugin?.name || '平台'} (${successCount}/${accountCount} 个账号)`, 'success');
+                }
+                closePublishModal();
+            } else {
+                showNotification(result.error?.message || result.error || '发布失败，请重试', 'error');
+            }
+        } catch (error) {
+            console.error('[发布] 发布失败:', error);
+            showNotification('发布失败，请重试', 'error');
+        } finally {
+            publishState.isPublishing = false;
+
+            // 恢复按钮状态
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                    </svg>
+                    立即发布
+                `;
+            }
+        }
+    };
+
+    // 发布到草稿箱
+    window.confirmPublishToDraft = async () => {
+        if (publishState.isPublishing) {
+            return;
+        }
+
+        const file = resolveFile(state.activeFileId);
+        if (!file) {
+            showNotification('请先选择要发布的文件', 'warning');
+            return;
+        }
+
+        if (!publishState.selectedPluginId) {
+            showNotification('请选择发布平台', 'warning');
+            return;
+        }
+
+        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
+            showNotification('请至少选择一个发布账号', 'warning');
+            return;
+        }
+
+        // 收集表单数据
+        const form = document.getElementById('publish-form');
+        let formData = {};
+        if (form && typeof PublishTemplates !== 'undefined') {
+            formData = PublishTemplates.collectFormData(form);
+        }
+
+        publishState.isPublishing = true;
+
+        // 更新按钮状态
+        const btn = document.getElementById('publishDraftBtn');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `
+                <div class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></div>
+                保存中...
+            `;
+        }
+
+        try {
+            const response = await fetch('/api/publish/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plugin_id: publishState.selectedPluginId,
+                    account_ids: publishState.selectedAccountIds,
+                    file_paths: [file.full_path],
+                    config: formData,
+                    publish_type: 'draft' // 标记为草稿发布
+                }),
+            });
+
+            const result = await response.json();
+
+            if (result.ok) {
+                const plugin = publishState.plugins.find(p => p.id === publishState.selectedPluginId);
+                const accountCount = publishState.selectedAccountIds.length;
+                const successCount = result.data?.success_count ?? accountCount;
+                const failedCount = result.data?.failed_count ?? 0;
+
+                if (successCount > 0 && failedCount === 0) {
+                    showNotification(`已保存到 ${plugin?.name || '平台'} 草稿箱 (${successCount}/${accountCount} 个账号)`, 'success');
+                    closePublishModal();
+                } else if (successCount > 0) {
+                    showNotification(`${plugin?.name || '平台'} 草稿箱保存部分成功 (${successCount}/${accountCount})`, 'warning');
+                } else {
+                    const firstError = result.data?.results?.find(item => item && item.success === false)?.error;
+                    showNotification(firstError || '保存草稿失败，请重试', 'error');
+                }
+            } else {
+                showNotification(result.error?.message || result.error || '保存草稿失败，请重试', 'error');
+            }
+        } catch (error) {
+            console.error('[发布] 保存草稿失败:', error);
+            showNotification('保存草稿失败，请重试', 'error');
+        } finally {
+            publishState.isPublishing = false;
+
+            // 恢复按钮状态
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                    </svg>
+                    存草稿
+                `;
+            }
+        }
+    };
+
+    // 打开定时发布模态框
+    window.openScheduledPublish = () => {
+        if (!publishState.selectedPluginId) {
+            showNotification('请选择发布平台', 'warning');
+            return;
+        }
+
+        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
+            showNotification('请至少选择一个发布账号', 'warning');
+            return;
+        }
+
+        const modal = document.getElementById('scheduledPublishModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+
+            // 设置默认时间为当前时间 + 1小时
+            const now = new Date();
+            now.setHours(now.getHours() + 1);
+            now.setMinutes(0);
+
+            const dateInput = document.getElementById('scheduledDate');
+            const timeInput = document.getElementById('scheduledTime');
+
+            if (dateInput) {
+                dateInput.value = now.toISOString().split('T')[0];
+                // 设置最小日期为今天
+                dateInput.min = new Date().toISOString().split('T')[0];
+            }
+            if (timeInput) {
+                timeInput.value = now.toTimeString().slice(0, 5);
+            }
+        }
+    };
+
+    // 关闭定时发布模态框
+    window.closeScheduledPublishModal = () => {
+        const modal = document.getElementById('scheduledPublishModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    };
+
+    // 确认定时发布
+    window.confirmScheduledPublish = async () => {
+        if (publishState.isPublishing) {
+            return;
+        }
+
+        const file = resolveFile(state.activeFileId);
+        if (!file) {
+            showNotification('请先选择要发布的文件', 'warning');
+            return;
+        }
+
+        const dateInput = document.getElementById('scheduledDate');
+        const timeInput = document.getElementById('scheduledTime');
+
+        if (!dateInput?.value || !timeInput?.value) {
+            showNotification('请选择发布日期和时间', 'warning');
+            return;
+        }
+
+        // 组合日期时间
+        const scheduledTime = new Date(`${dateInput.value}T${timeInput.value}`);
+
+        // 检查时间是否有效（必须是将来的时间）
+        if (scheduledTime <= new Date()) {
+            showNotification('发布时间必须是将来的时间', 'warning');
+            return;
+        }
+
+        // 收集表单数据
+        const form = document.getElementById('publish-form');
+        let formData = {};
+        if (form && typeof PublishTemplates !== 'undefined') {
+            formData = PublishTemplates.collectFormData(form);
+        }
+
+        publishState.isPublishing = true;
+
+        // 更新按钮状态
+        const btn = document.getElementById('scheduledPublishConfirmBtn');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `
+                <div class="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></div>
+                设置中...
+            `;
+        }
+
+        try {
+            const response = await fetch('/api/publish/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plugin_id: publishState.selectedPluginId,
+                    account_ids: publishState.selectedAccountIds,
+                    file_paths: [file.full_path],
+                    config: formData,
+                    publish_type: 'scheduled',
+                    scheduled_time: scheduledTime.toISOString()
+                }),
+            });
+
+            const result = await response.json();
+
+            if (result.ok) {
+                const plugin = publishState.plugins.find(p => p.id === publishState.selectedPluginId);
+                const formattedTime = scheduledTime.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                showNotification(`已设置定时发布到 ${plugin?.name || '平台'}，时间：${formattedTime}`, 'success');
+                closeScheduledPublishModal();
+                closePublishModal();
+            } else {
+                showNotification(result.error?.message || result.error || '设置定时发布失败，请重试', 'error');
+            }
+        } catch (error) {
+            console.error('[发布] 设置定时发布失败:', error);
+            showNotification('设置定时发布失败，请重试', 'error');
+        } finally {
+            publishState.isPublishing = false;
+
+            // 恢复按钮状态
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    确认定时
+                `;
+            }
+        }
+    };
+
     function updateSelectAllState() {
         const files = getVisibleFiles();
         els.selectAll.checked = files.length > 0 && files.every((file) => state.selectedFileIds.has(file.id));
@@ -2014,6 +2965,7 @@
     function badge(label, tone) { return `<span class="px-2 py-0.5 rounded-full ${badgeToneClass(tone)} text-xs">${escapeHtml(label)}</span>`; }
     function badgeToneClass(tone) { return tone === 'green' ? 'bg-accent-green/20 text-accent-green' : tone === 'yellow' ? 'bg-accent-yellow/20 text-accent-yellow' : tone === 'cyan' ? 'bg-accent-cyan/20 text-accent-cyan' : tone === 'red' ? 'bg-accent-red/20 text-accent-red' : tone === 'orange' ? 'bg-accent-orange/20 text-accent-orange' : 'bg-accent-purple/20 text-accent-purple'; }
     function tagToneClass(tone) { return tone === 'default' ? 'bg-dark-600 text-gray-400' : `${badgeToneClass(tone)} border border-white/0`; }
+    function tagCardClass(tone) { return tone === 'default' ? 'default' : tone; }
     function statusPanelToneClass(tone) { return tone === 'green' ? 'bg-accent-green/20 text-accent-green' : tone === 'yellow' ? 'bg-accent-yellow/20 text-accent-yellow' : tone === 'red' ? 'bg-accent-red/20 text-accent-red' : 'bg-dark-700 text-gray-400'; }
     function statusTextToneClass(tone) { return tone === 'green' ? 'text-accent-green' : tone === 'yellow' ? 'text-accent-yellow' : tone === 'red' ? 'text-accent-red' : 'text-gray-400'; }
     function escapeHtml(value) { return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }

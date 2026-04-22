@@ -725,3 +725,74 @@ def register_fs_monitor_routes(app: Flask) -> None:
 
         except Exception as e:
             return api_error(f"读取文件失败: {str(e)}", code="file_read_error", status_code=500)
+
+    @app.get("/api/fs/file/image")
+    @handle_route_errors(
+        default_error_code="image_read_error",
+        exception_map={
+            FileNotFoundError: ("file_not_found", 404),
+            ValueError: ("invalid_path", 400),
+        },
+    )
+    def get_image_file():
+        """读取图片文件并返回 base64 数据用于预览
+
+        Query Parameters:
+            path: 图片文件路径（必填）
+
+        Returns:
+            data_url: base64 编码的 Data URL (data:image/xxx;base64,...)
+            mime_type: MIME 类型
+            size: 文件大小（字节）
+        """
+        import base64
+        from pathlib import Path
+        import mimetypes
+
+        file_path = request.args.get("path")
+        if not file_path:
+            return api_error("path is required", code="missing_path", status_code=400)
+
+        path = Path(file_path)
+        if not path.exists():
+            return api_error(f"文件不存在: {file_path}", code="file_not_found", status_code=404)
+
+        if not path.is_file():
+            return api_error(f"不是文件: {file_path}", code="not_a_file", status_code=400)
+
+        # 支持的图片格式
+        supported_exts = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.ico'}
+        ext = path.suffix.lower()
+
+        if ext not in supported_exts:
+            return api_error(f"不支持的图片格式: {ext}", code="unsupported_format", status_code=400)
+
+        # 限制文件大小（最大 10MB）
+        max_size = 10 * 1024 * 1024
+        file_size = path.stat().st_size
+        if file_size > max_size:
+            return api_error(f"图片文件过大，最大支持 10MB", code="file_too_large", status_code=400)
+
+        try:
+            # 读取文件并编码为 base64
+            with open(path, 'rb') as f:
+                image_data = f.read()
+
+            # 获取 MIME 类型
+            mime_type, _ = mimetypes.guess_type(str(path))
+            if not mime_type:
+                mime_type = 'application/octet-stream'
+
+            # 生成 Data URL
+            base64_data = base64.b64encode(image_data).decode('utf-8')
+            data_url = f"data:{mime_type};base64,{base64_data}"
+
+            return api_success({
+                "data_url": data_url,
+                "mime_type": mime_type,
+                "size": file_size,
+                "path": str(path)
+            })
+
+        except Exception as e:
+            return api_error(f"读取图片失败: {str(e)}", code="image_read_error", status_code=500)

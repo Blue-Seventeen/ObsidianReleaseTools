@@ -1,17 +1,22 @@
-"""Platform-side publishing orchestration package."""
+"""
+发布模块
 
-from .db_repository import PublishDBRepository
-from .message_store import PluginMessageDBStore
-from .orchestrator import PublishOrchestrator
-from .repository import PublishRepository, PublishTaskRecord, PublishRecord
-from .service import PublishService
+提供发布功能的配置解析、模板渲染、内容处理等核心能力。
+"""
+
+from src.main.publish.template_types import TemplateType, FieldType
+from src.main.publish.config_schema import (
+    StandardField,
+    ExtendedField,
+    PlatformExtension,
+    PublishConfig,
+)
 
 __all__ = [
-    "PublishService",
-    "PublishOrchestrator",
-    "PublishRepository",
-    "PublishDBRepository",
-    "PublishTaskRecord",
-    "PublishRecord",
-    "PluginMessageDBStore",
+    "TemplateType",
+    "FieldType",
+    "StandardField",
+    "ExtendedField",
+    "PlatformExtension",
+    "PublishConfig",
 ]

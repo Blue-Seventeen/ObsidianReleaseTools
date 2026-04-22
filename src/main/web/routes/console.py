@@ -101,6 +101,10 @@ def register_console_routes(app: Flask) -> None:
     def plugins():
         return render_template("plugin_management_page.html", page_key="plugins")
 
+    @app.get("/plugin-management")  # 别名路由
+    def plugin_management_alias():
+        return render_template("plugin_management_page.html", page_key="plugins")
+
     @app.get("/plugins/<plugin_id>")
     def plugin_detail(plugin_id: str):
         return render_template("plugin_management_page.html", page_key="plugins", plugin_id=plugin_id)

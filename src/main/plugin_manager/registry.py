@@ -83,6 +83,9 @@ class PluginRegistry:
     def get_account_schema(self, plugin_id: str) -> dict[str, object]:
         return dict(self.get_registration(plugin_id).account_schema)
 
+    def get_style_templates(self, plugin_id: str) -> dict[str, object]:
+        return dict(self.get_registration(plugin_id).style_templates)
+
     def get_publish_schema(self, plugin_id: str) -> dict[str, object]:
         return dict(self.get_registration(plugin_id).publish_schema)
 

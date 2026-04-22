@@ -1,0 +1,114 @@
+{
+  "id": "plugin-test-publish",
+  "name": "发布配置测试插件",
+  "version": "1.0.0",
+  "platform": "test.example.com",
+  "description": "用于测试平台发布配置渲染的示例插件",
+  "entry": "src/plugin.py",
+  "capabilities": [
+    "publish_draft",
+    "publish_one_click"
+  ],
+  "publishConfig": {
+    "standardFields": [
+      "title",
+      "cover",
+      "digest",
+      "tags"
+    ],
+    "extendedFields": [
+      {
+        "key": "article_type",
+        "label": "文章类型",
+        "type": "radio",
+        "required": true,
+        "options": [
+          { "value": "original", "label": "原创" },
+          { "value": "repost", "label": "转载" },
+          { "value": "translated", "label": "翻译" }
+        ],
+        "default": "original"
+      },
+      {
+        "key": "category",
+        "label": "文章分类",
+        "type": "select",
+        "dynamic": true,
+        "source": { "endpoint": "/categories" },
+        "placeholder": "选择文章分类"
+      },
+      {
+        "key": "activities",
+        "label": "参与活动",
+        "type": "multi-select",
+        "dynamic": true,
+        "source": { "endpoint": "/activities" },
+        "description": "选择要参与的平台活动"
+      },
+      {
+        "key": "allow_reprint",
+        "label": "允许转载",
+        "type": "toggle",
+        "default": false,
+        "children": [
+          {
+            "key": "reprint_price",
+            "label": "转载费用（元）",
+            "type": "number",
+            "min": 0,
+            "max": 1000,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "key": "reward",
+        "label": "开启赞赏",
+        "type": "toggle",
+        "default": false
+      },
+      {
+        "key": "original_url",
+        "label": "原文链接",
+        "type": "text",
+        "placeholder": "转载文章请填写原文链接"
+      },
+      {
+        "key": "keywords",
+        "label": "关键词",
+        "type": "tag-input",
+        "maxTags": 5,
+        "placeholder": "输入关键词后按回车"
+      },
+      {
+        "key": "word_count_info",
+        "label": "字数统计",
+        "type": "info-block",
+        "variant": "info",
+        "content": "平台建议文章字数在 1000-5000 字之间"
+      }
+    ],
+    "platformExtensions": {
+      "scheduledPublish": {
+        "enabled": true,
+        "type": "datetime",
+        "label": "定时发布",
+        "description": "设置在指定时间自动发布"
+      },
+      "contentPrefix": {
+        "enabled": true,
+        "type": "textarea",
+        "label": "内容前缀",
+        "description": "此内容会原样插入到发布内容之前",
+        "placeholder": "例如：> 本文首发于我的博客\n\n"
+      },
+      "contentSuffix": {
+        "enabled": true,
+        "type": "textarea",
+        "label": "内容后缀",
+        "description": "此内容会原样插入到发布内容之后",
+        "placeholder": "例如：\n\n---\n> 关注我获取更多内容"
+      }
+    }
+  }
+}

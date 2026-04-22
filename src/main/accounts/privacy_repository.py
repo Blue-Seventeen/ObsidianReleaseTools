@@ -8,6 +8,14 @@ from typing import Any
 from uuid import uuid4
 
 from src.main.accounts.models import AccountRecord
+from src.main.common.crypto import (
+    ENCRYPTION_SCHEME,
+    KEY_VERSION,
+    decrypt_to_json,
+    encrypt,
+    generate_masked_summary,
+    is_encrypted,
+)
 from src.main.infra.db import SQLiteDatabase
 from src.main.config.schema import get_resource_root
 
@@ -209,6 +217,8 @@ class AccountPrivacyRepository:
         """Determine primary login method from credentials."""
         if "password" in credentials:
             return "password"
+        elif "api_key" in credentials or "api_secret" in credentials:
+            return "api_key"
         elif "access_token" in credentials or "token" in credentials:
             return "token"
         elif "oauth" in credentials:
@@ -232,12 +242,20 @@ class AccountPrivacyRepository:
         return extracted
 
     def _save_credentials(self, account_id: str, credentials: dict) -> None:
-        """Save credentials to privacy database."""
+        """Save credentials to privacy database with AES-256-GCM encryption."""
         # Determine credential type
         credential_type = self._determine_login_method(credentials)
 
-        # For now, store as plaintext (in production, encrypt)
+        # Encrypt credentials using AES-256-GCM
+        encrypted_payload = encrypt(credentials)
         credential_id = f"{account_id}_cred_{credential_type}"
+
+        # Generate masked summary for display (shows field names only)
+        masked_summary = generate_masked_summary(credentials)
+
+        # Get current timestamp
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
 
         self._db.execute(
             """
@@ -251,24 +269,31 @@ class AccountPrivacyRepository:
                 credential_id,
                 account_id,
                 credential_type,
-                json.dumps(credentials).encode('utf-8'),
-                "plaintext",
+                encrypted_payload.to_bytes(),
+                ENCRYPTION_SCHEME,
+                KEY_VERSION,
+                masked_summary,
                 1,
-                "MIGRATED_UNENCRYPTED",
-                1,
-                "now",
-                "now",
+                now,
+                now,
             ),
         )
 
     def _save_session(self, account_id: str, session_summary: dict, credentials: dict) -> None:
-        """Save session to privacy database."""
+        """Save session to privacy database with AES-256-GCM encryption."""
         session_id = f"{account_id}_session"
 
         # Combine session summary with browser state if available
         session_data = dict(session_summary)
         if "browser_state" in credentials:
             session_data["browser_state"] = credentials["browser_state"]
+
+        # Encrypt session data using AES-256-GCM
+        encrypted_payload = encrypt(session_data)
+
+        # Get current timestamp
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
 
         self._db.execute(
             """
@@ -281,13 +306,130 @@ class AccountPrivacyRepository:
             (
                 session_id,
                 account_id,
-                "legacy",
-                json.dumps(session_data).encode('utf-8'),
-                "plaintext",
-                1,
+                "browser",
+                encrypted_payload.to_bytes(),
+                ENCRYPTION_SCHEME,
+                KEY_VERSION,
                 json.dumps(session_summary),
                 "active",
-                "now",
-                "now",
+                now,
+                now,
             ),
+        )
+
+    def get_credentials(self, account_id: str) -> dict[str, Any]:
+        """Get and decrypt credentials for an account.
+
+        Args:
+            account_id: Account identifier
+
+        Returns:
+            Decrypted credentials dictionary
+        """
+        rows = self._db.fetch_all(
+            """
+            SELECT *
+            FROM account_credentials
+            WHERE account_id = ? AND is_primary = 1
+            ORDER BY updated_at ASC, credential_id ASC
+            """,
+            (account_id,)
+        )
+
+        if not rows:
+            return {}
+
+        merged_credentials: dict[str, Any] = {}
+        for row in rows:
+            encrypted_payload = row.get("encrypted_payload")
+            encryption_scheme = row.get("encryption_scheme", "plaintext")
+
+            if not encrypted_payload:
+                continue
+
+            decrypted: dict[str, Any] = {}
+
+            # Handle legacy plaintext data
+            if encryption_scheme == "plaintext":
+                try:
+                    decrypted = json.loads(encrypted_payload.decode("utf-8"))
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    continue
+            elif is_encrypted(encryption_scheme):
+                try:
+                    decrypted = decrypt_to_json(encrypted_payload)
+                except Exception:
+                    continue
+
+            if isinstance(decrypted, dict):
+                merged_credentials.update(decrypted)
+
+        return merged_credentials
+
+    def get_session(self, account_id: str) -> dict[str, Any]:
+        """Get and decrypt session data for an account.
+
+        Args:
+            account_id: Account identifier
+
+        Returns:
+            Decrypted session dictionary
+        """
+        row = self._db.fetch_one(
+            "SELECT * FROM account_sessions WHERE account_id = ?",
+            (account_id,)
+        )
+
+        if not row:
+            return {}
+
+        encrypted_payload = row.get("encrypted_payload")
+        encryption_scheme = row.get("encryption_scheme", "plaintext")
+
+        if not encrypted_payload:
+            return {}
+
+        # Handle legacy plaintext data
+        if encryption_scheme == "plaintext":
+            try:
+                return json.loads(encrypted_payload.decode('utf-8'))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                return {}
+
+        # Decrypt using AES-256-GCM
+        if is_encrypted(encryption_scheme):
+            try:
+                return decrypt_to_json(encrypted_payload)
+            except Exception:
+                # Decryption failed, return empty
+                return {}
+
+        return {}
+
+    def get_account_with_credentials(self, plugin_id: str, account_id: str) -> AccountRecord | None:
+        """Get account with decrypted credentials and session.
+
+        Args:
+            plugin_id: Plugin identifier
+            account_id: Account identifier
+
+        Returns:
+            AccountRecord with credentials and session populated
+        """
+        account = self.get_account(plugin_id, account_id)
+        if not account:
+            return None
+
+        # Load decrypted credentials
+        credentials = self.get_credentials(account_id)
+
+        # Load decrypted session
+        session = self.get_session(account_id)
+
+        # Return new record with credentials populated
+        from dataclasses import replace
+        return replace(
+            account,
+            credentials=credentials,
+            session_summary=session,
         )

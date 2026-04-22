@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Any
 
 from flask import Flask, request
@@ -24,6 +25,7 @@ def register_account_routes(app: Flask) -> None:
     Routes:
         GET    /api/accounts              - List all accounts or by plugin
         GET    /api/accounts/page-data   - Get complete page data for account management UI
+        GET    /api/accounts/tags        - List all existing tags with optional filter
         POST   /api/accounts              - Create or update account
         POST   /api/accounts/test-connection - Test account connection
         GET    /api/accounts/<pid>/<aid> - Get account details
@@ -191,17 +193,21 @@ def register_account_routes(app: Flask) -> None:
             plugin_id = payload.get("plugin_id") or payload.get("platformId", "")
             account_id = payload.get("account_id") or payload.get("accountId") or ""
             display_name = payload.get("display_name") or payload.get("accountName", "")
+            description = payload.get("description") or payload.get("accountDescription", "")
             author_name = payload.get("author_name") or payload.get("authorName", "")
+            tags = payload.get("tags", [])
             quota_group_id = payload.get("quota_group") or payload.get("quotaGroup") or ""
 
             # 如果没有提供 account_id，自动生成一个
             if not account_id:
                 account_id = f"acct_{uuid.uuid4().hex[:12]}"
 
-            # 构建 config，包含 author_name
+            # 构建 config，包含 author_name 和 tags
             config = payload.get("config") or {}
             if author_name:
                 config["author_name"] = author_name
+            if tags:
+                config["tags"] = tags
             if quota_group_id and quota_group_id != "default":
                 config["quota_group_id"] = quota_group_id
 
@@ -209,6 +215,7 @@ def register_account_routes(app: Flask) -> None:
                 plugin_id,
                 account_id,
                 display_name=display_name,
+                description=description,
                 is_default=payload.get("is_default"),
                 config=config,
                 credentials=payload.get("credentials"),
@@ -412,6 +419,334 @@ def register_account_routes(app: Flask) -> None:
         except Exception as exc:
             return api_error(str(exc), status_code=400, code="account_session_refresh_failed")
 
+    @app.get("/api/accounts/tags")
+    @handle_route_errors(
+        default_error_code="tags_list_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+        },
+    )
+    def api_list_account_tags():
+        """List all existing tags from accounts.
+
+        Query Parameters:
+            q: Filter tags by prefix (optional)
+
+        Returns:
+            List of unique tags with usage count.
+        """
+        import json
+        from collections import Counter
+
+        services = get_services()
+        accounts: AccountService = services.accounts
+
+        query = str(request.args.get("q", "")).strip().lower()
+
+        try:
+            # Get all accounts
+            all_accounts = accounts.list_all_accounts()
+
+            # Extract all tags from config
+            all_tags: list[str] = []
+            for account in all_accounts:
+                config = account.get("config", {})
+                tags = config.get("tags", [])
+                if isinstance(tags, list):
+                    all_tags.extend([str(tag) for tag in tags if tag])
+
+            # Count tag usage
+            tag_counts = Counter(all_tags)
+
+            # Filter by query if provided
+            if query:
+                filtered_tags = [
+                    {"tag": tag, "count": count}
+                    for tag, count in tag_counts.items()
+                    if query in tag.lower()
+                ]
+            else:
+                filtered_tags = [
+                    {"tag": tag, "count": count}
+                    for tag, count in tag_counts.items()
+                ]
+
+            # Sort by count (descending) then by name
+            filtered_tags.sort(key=lambda x: (-x["count"], x["tag"]))
+
+            return api_success({
+                "tags": filtered_tags,
+                "total": len(filtered_tags)
+            })
+        except Exception as exc:
+            return api_error(str(exc), status_code=400, code="tags_list_failed")
+
+    # ===== QR Code Login Routes =====
+
+    @app.post("/api/accounts/qrcode-login/start")
+    @handle_route_errors(
+        default_error_code="qrcode_login_start_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+        },
+    )
+    def api_start_qrcode_login():
+        """Start a QR code login flow.
+
+        Request Body:
+            plugin_id: str - Plugin identifier (e.g., "plugin-mp.weixin.qq.com")
+            account_id: str - Optional account ID to update
+            display_name: str - Optional display name for new account
+
+        Returns:
+            Task info with task_id for polling status.
+        """
+        from src.main.accounts.qrcode_login_service import get_qrcode_login_service
+        from src.main.accounts.qrcode_worker import QrcodeLoginWorker
+
+        services = get_services()
+        payload = get_json_payload()
+
+        plugin_id = (payload.get("plugin_id") or "").strip()
+        if not plugin_id:
+            return api_error("缺少 plugin_id", status_code=400, code="missing_plugin_id")
+
+        account_id = (payload.get("account_id") or "").strip() or None
+        display_name = (payload.get("display_name") or "").strip() or None
+
+        # Verify plugin exists and supports QR code login
+        plugin = services.plugin_manager.get_plugin(plugin_id)
+        if plugin is None:
+            return api_error(f"插件未找到: {plugin_id}", status_code=404, code="plugin_not_found")
+
+        capabilities = plugin.get_capabilities()
+        if "qrcode" not in capabilities.get("challenge_types", []):
+            return api_error("该插件不支持扫码登录", status_code=400, code="qrcode_not_supported")
+
+        # Create task
+        qrcode_service = get_qrcode_login_service()
+        task = qrcode_service.create_task(
+            plugin_id=plugin_id,
+            account_id=account_id,
+            display_name=display_name,
+        )
+
+        # Start background worker
+        worker = QrcodeLoginWorker(
+            plugin_manager=services.plugin_manager,
+            account_service=services.accounts,
+            qrcode_service=qrcode_service,
+        )
+        worker.start_task(task.task_id)
+
+        return api_success(task.to_dict(), status_code=202)
+
+    @app.get("/api/accounts/qrcode-login/status/<task_id>")
+    @handle_route_errors(
+        default_error_code="qrcode_login_status_error",
+    )
+    def api_get_qrcode_login_status(task_id: str):
+        """Get QR code login task status.
+
+        Args:
+            task_id: Task identifier
+
+        Returns:
+            Current task status with QR image URL if available.
+        """
+        from src.main.accounts.qrcode_login_service import get_qrcode_login_service
+
+        qrcode_service = get_qrcode_login_service()
+        task = qrcode_service.get_task(task_id)
+
+        if task is None:
+            return api_error("任务不存在或已过期", status_code=404, code="task_not_found")
+
+        result = task.to_dict()
+
+        # Add QR image URL if available
+        if task.qr_image_path:
+            result["qr_image_url"] = f"/api/accounts/qrcode-login/qr/{task_id}"
+
+        return api_success(result)
+
+    @app.get("/api/accounts/qrcode-login/qr/<task_id>")
+    def api_get_qrcode_image(task_id: str):
+        """Get QR code image.
+
+        Args:
+            task_id: Task identifier
+
+        Returns:
+            PNG image of QR code.
+        """
+        from flask import send_file
+        from werkzeug.exceptions import NotFound
+
+        from src.main.accounts.qrcode_login_service import get_qrcode_login_service
+
+        qrcode_service = get_qrcode_login_service()
+        task = qrcode_service.get_task(task_id)
+
+        if task is None:
+            raise NotFound("任务不存在或已过期")
+
+        if not task.qr_image_path:
+            raise NotFound("二维码图片不存在")
+
+        qr_path = Path(task.qr_image_path)
+        if not qr_path.exists():
+            raise NotFound("二维码图片文件不存在")
+
+        return send_file(str(qr_path), mimetype="image/png")
+
+    @app.post("/api/accounts/qrcode-login/cancel/<task_id>")
+    @handle_route_errors(
+        default_error_code="qrcode_login_cancel_error",
+    )
+    def api_cancel_qrcode_login(task_id: str):
+        """Cancel a QR code login task.
+
+        Args:
+            task_id: Task identifier
+
+        Returns:
+            Cancellation confirmation.
+        """
+        from src.main.accounts.qrcode_login_service import get_qrcode_login_service, QrcodeLoginStatus
+
+        qrcode_service = get_qrcode_login_service()
+        task = qrcode_service.get_task(task_id)
+
+        if task is None:
+            return api_error("任务不存在或已过期", status_code=404, code="task_not_found")
+
+        # Only cancel if task is in a cancellable state
+        if task.status in (QrcodeLoginStatus.BROWSER_OPENING, QrcodeLoginStatus.WAITING_SCAN, QrcodeLoginStatus.SCANNED):
+            qrcode_service.cancel_task(task_id)
+
+        return api_success({"cancelled": True, "task_id": task_id})
+
+    @app.post("/api/accounts/qrcode-login/refresh/<task_id>")
+    @handle_route_errors(
+        default_error_code="qrcode_login_refresh_error",
+    )
+    def api_refresh_qrcode(task_id: str):
+        """Refresh QR code for a login task.
+
+        Args:
+            task_id: Task identifier
+
+        Returns:
+            Updated task status.
+        """
+        from src.main.accounts.qrcode_login_service import get_qrcode_login_service, QrcodeLoginStatus
+
+        qrcode_service = get_qrcode_login_service()
+        task = qrcode_service.get_task(task_id)
+
+        if task is None:
+            return api_error("任务不存在或已过期", status_code=404, code="task_not_found")
+
+        # Only refresh if waiting for scan
+        if task.status == QrcodeLoginStatus.WAITING_SCAN:
+            qrcode_service.update_task(
+                task_id,
+                status_text="正在刷新二维码...",
+            )
+            # The worker thread will handle the actual refresh
+
+        return api_success(task.to_dict())
+
+    # ===== Test Connection Routes =====
+
+    @app.post("/api/accounts/<plugin_id>/<account_id>/test-connection")
+    @handle_route_errors(
+        default_error_code="test_connection_error",
+    )
+    def api_test_account_connection(plugin_id: str, account_id: str):
+        """Test account connection by injecting credentials into browser.
+
+        This endpoint starts a background task that:
+        1. Loads credentials from encrypted database
+        2. Creates a clean browser instance
+        3. Injects cookies and navigates to platform
+        4. Verifies login status
+
+        Args:
+            plugin_id: Plugin identifier
+            account_id: Account identifier
+
+        Returns:
+            Task info with task_id for polling status.
+        """
+        from src.main.accounts.test_service import get_account_test_service
+
+        services = get_services()
+
+        # Verify account exists
+        try:
+            account = services.accounts.get_account(plugin_id, account_id)
+            if not account:
+                return api_error("账号不存在", status_code=404, code="account_not_found")
+        except Exception:
+            return api_error("账号不存在", status_code=404, code="account_not_found")
+
+        # Create test task
+        test_service = get_account_test_service()
+        task = test_service.create_task(
+            plugin_id=plugin_id,
+            account_id=account_id,
+        )
+
+        # Run test in background thread
+        import threading
+        thread = threading.Thread(
+            target=test_service.run_test,
+            args=(task.task_id, services.plugin_manager, services.accounts),
+            name=f"test-connection-{task.task_id}",
+            daemon=True,
+        )
+        thread.start()
+
+        return api_success({
+            "task_id": task.task_id,
+            "status": task.status,
+            "status_text": task.status_text,
+        }, status_code=202)
+
+    @app.get("/api/accounts/test-connection/<task_id>")
+    @handle_route_errors(
+        default_error_code="test_connection_status_error",
+    )
+    def api_get_test_connection_status(task_id: str):
+        """Get test connection task status.
+
+        Args:
+            task_id: Task identifier
+
+        Returns:
+            Current task status.
+        """
+        from src.main.accounts.test_service import get_account_test_service
+
+        test_service = get_account_test_service()
+        task = test_service.get_task(task_id)
+
+        if task is None:
+            return api_error("任务不存在或已过期", status_code=404, code="task_not_found")
+
+        return api_success({
+            "task_id": task.task_id,
+            "plugin_id": task.plugin_id,
+            "account_id": task.account_id,
+            "status": task.status,
+            "status_text": task.status_text,
+            "error_message": task.error_message,
+            "created_at": task.created_at.isoformat() if task.created_at else None,
+            "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        })
+
 
 # Helper functions
 
@@ -471,20 +806,34 @@ def _build_account_table_data(accounts: list, platform_catalog: dict) -> dict[st
         platform_id = acc.get("plugin_id", "")
         platform_info = platform_map.get(platform_id, {})
 
-        status_code = acc.get("status", "offline")
+        # Extract config fields for status, priority, tags
+        config = acc.get("config", {}) or {}
+        status_code = config.get("status", "offline")
         status_label = _get_account_status_label(status_code)
         status_tone = _get_account_status_tone(status_code)
 
-        priority_code = acc.get("priority", "normal")
+        priority_code = config.get("priority_code", "normal")
         priority_label = _get_priority_label(priority_code)
         priority_class = _get_priority_class(priority_code)
+
+        # Handle tags - they can be in config.tags or directly in acc.tags
+        tags_data = config.get("tags", [])
+        if not tags_data and acc.get("tags"):
+            tags_data = acc.get("tags", [])
+        # Convert string tags to object format expected by frontend
+        tags_list = []
+        for tag in (tags_data or []):
+            if isinstance(tag, str):
+                tags_list.append({"label": tag, "className": "bg-accent-purple/20 text-accent-purple"})
+            else:
+                tags_list.append(tag)
 
         formatted_accounts.append({
             "id": f"{acc.get('plugin_id', '')}/{acc.get('account_id', '')}",
             "name": acc.get("display_name", "未命名账号"),
             "handle": acc.get("account_id", ""),
             "avatarClass": platform_info.get("avatarClass", "bg-accent-purple text-white"),
-            "avatarText": (acc.get("display_name", "未"))[0],
+            "avatarText": (acc.get("display_name", "未") or "未")[0],
             "platformId": platform_id,
             "statusCode": status_code,
             "statusLabel": status_label,
@@ -493,7 +842,7 @@ def _build_account_table_data(accounts: list, platform_catalog: dict) -> dict[st
             "priorityCode": priority_code,
             "priorityLabel": priority_label,
             "priorityClass": priority_class,
-            "tags": acc.get("tags", []),
+            "tags": tags_list,
             "monthlyPublished": {
                 "text": "0",
                 "percent": 0,
@@ -534,9 +883,13 @@ def _build_account_table_data(accounts: list, platform_catalog: dict) -> dict[st
 
 def _build_header_summary(accounts: list) -> dict[str, Any]:
     """Build header summary from account list."""
-    online_count = sum(1 for acc in accounts if acc.get("status") == "online")
-    offline_count = sum(1 for acc in accounts if acc.get("status") == "offline")
-    error_count = sum(1 for acc in accounts if acc.get("status") == "error")
+    def get_status(acc):
+        config = acc.get("config", {}) or {}
+        return config.get("status", "offline")
+
+    online_count = sum(1 for acc in accounts if get_status(acc) == "online")
+    offline_count = sum(1 for acc in accounts if get_status(acc) == "offline")
+    error_count = sum(1 for acc in accounts if get_status(acc) == "error")
     total_count = len(accounts)
 
     return {
@@ -550,19 +903,54 @@ def _build_header_summary(accounts: list) -> dict[str, Any]:
 
 def _build_add_modal_config(platform_catalog: dict, quota_groups: list[dict[str, Any]]) -> dict[str, Any]:
     """Build add account modal configuration."""
-    # Build quota group options from database
+    # Build quota group options from database with full display info
     group_options = []
     if quota_groups:
         for group in quota_groups:
+            quota_type = group.get("quota_type", "time")
+            is_time_card = quota_type == "time"
+
+            # Get usage summary for daily used/limit
+            usage_summary = group.get("usage_summary", {})
+
             group_options.append({
-                "value": group["group_id"],
-                "label": group["group_name"],
-                "noticeText": group.get("remaining_value", "无限制"),
-                "noticeTone": "muted" if group.get("status") == "active" else "warning"
+                "value": group.get("group_id", ""),
+                "label": group.get("group_name", "未命名"),
+                "quotaType": quota_type,
+                "remainingValue": group.get("remaining_value", "0"),
+                "remainingHint": group.get("remaining_hint", ""),
+                "usedPercent": group.get("progress_percent", 0),
+                "progressText": group.get("progress_text", ""),
+                "status": group.get("status", "active"),
+                "statusTone": group.get("status_tone", "green"),
+                "quotaTypeLabel": group.get("quota_type_label", "时长卡"),
+                "tone": group.get("tone", "cyan"),
+                # Time card fields
+                "dailyUsed": usage_summary.get("daily_used", usage_summary.get("net_consumption", 0)),
+                "dailyLimit": group.get("daily_limit", 10),
+                # Balance card fields
+                "totalUsed": group.get("used_quota", usage_summary.get("net_consumption", 0)),
+                "totalLimit": group.get("total_quota", 10),
             })
     # Fallback to default if no groups exist
     if not group_options:
-        group_options = [{"value": "default", "label": "默认分组", "noticeText": "默认分组无限制", "noticeTone": "muted"}]
+        group_options = [{
+            "value": "default",
+            "label": "默认分组",
+            "quotaType": "time",
+            "remainingValue": "无限制",
+            "remainingHint": "默认分组",
+            "usedPercent": 0,
+            "progressText": "",
+            "status": "active",
+            "statusTone": "gray",
+            "quotaTypeLabel": "默认",
+            "tone": "gray",
+            "dailyUsed": 0,
+            "dailyLimit": 0,
+            "totalUsed": 0,
+            "totalLimit": 0,
+        }]
 
     return {
         "title": "添加新账号",
@@ -576,7 +964,7 @@ def _build_add_modal_config(platform_catalog: dict, quota_groups: list[dict[str,
         "tagInputPlaceholder": "输入标签后按回车添加",
         "selectedAccountsLabel": "已选择",
         "tabs": [
-            {"id": "quota", "label": "配额设置"},
+            {"id": "quota", "label": "基础设置"},
             {"id": "login", "label": "登录方式"},
             {"id": "advanced", "label": "高级设置"}
         ],
@@ -604,7 +992,7 @@ def _build_add_modal_config(platform_catalog: dict, quota_groups: list[dict[str,
                 {"value": 90, "label": "90天"},
                 {"value": "custom", "label": "自定义"}
             ],
-            "templateLabel": "配额模板",
+            "templateLabel": "风格模板",
             "templatePreviewLabel": "预览",
             "templateOptions": [
                 {"value": "default", "label": "默认模板"}
@@ -615,10 +1003,19 @@ def _build_add_modal_config(platform_catalog: dict, quota_groups: list[dict[str,
             "testButtonLabel": "测试连接",
             "methods": [
                 {
+                    "id": "credential",
+                    "label": "凭据登录（扫码 / 自动注入）",
+                    "description": "启动后打开浏览器进行扫码登录，自动保存凭据用于下次自动注入。",
+                    "enabledByDefault": True,
+                    "badgeLabel": "推荐",
+                    "buttonLabel": "启动扫码登录",
+                    "fields": []
+                },
+                {
                     "id": "password",
                     "label": "密码登录",
                     "description": "使用账号密码进行登录",
-                    "enabledByDefault": True,
+                    "enabledByDefault": False,
                     "fields": [
                         {"id": "passwordAccount", "label": "账号", "type": "text", "placeholder": "请输入账号"},
                         {"id": "passwordSecret", "label": "密码", "type": "password", "placeholder": "请输入密码"}
