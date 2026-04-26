@@ -72,6 +72,7 @@ class WechatDraftPublisher:
         )
 
         return {
+            "draft_id": draft_media_id,
             "draft_media_id": draft_media_id,
             "title": resolved_title,
             "thumb_media_id": thumb_media_id,

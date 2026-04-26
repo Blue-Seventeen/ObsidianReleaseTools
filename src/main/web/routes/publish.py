@@ -829,6 +829,110 @@ def _merge_publish_payload(base: dict[str, Any], overlay: dict[str, Any]) -> dic
     return merged
 
 
+def _coerce_string_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item or "").strip()]
+    return [str(value).strip()] if str(value or "").strip() else []
+
+
+def _resolve_publish_account_ids(services, plugin_id: str, raw_value: Any) -> list[str]:
+    account_ids = _coerce_string_list(raw_value)
+    if account_ids:
+        return account_ids
+
+    try:
+        accounts = services.accounts.list_accounts_by_plugin(plugin_id)
+    except Exception:
+        return []
+
+    if not accounts:
+        return []
+
+    for account in accounts:
+        if account.get("active") or account.get("is_default"):
+            account_id = str(account.get("account_id") or "").strip()
+            if account_id:
+                return [account_id]
+
+    first_account_id = str(accounts[0].get("account_id") or "").strip()
+    return [first_account_id] if first_account_id else []
+
+
+def _build_publish_task_command(
+    services,
+    *,
+    plugin_id: str,
+    account_id: str = "",
+    article_id: str = "",
+    article_path: str = "",
+    publish_mode: str = "draft",
+    config: dict[str, Any] | None = None,
+    payload: dict[str, Any] | None = None,
+    account_context: dict[str, Any] | None = None,
+    login_payload: dict[str, Any] | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    normalized_config = _normalize_publish_config_for_plugin(
+        services,
+        plugin_id,
+        dict(config or {}),
+    )
+
+    runtime_payload: dict[str, Any] = {}
+    if account_id:
+        try:
+            runtime_payload = _build_account_runtime_payload(
+                services,
+                plugin_id,
+                account_id,
+                normalized_config,
+            )
+        except Exception:
+            if account_context:
+                runtime_payload = dict(account_context)
+            else:
+                raise
+
+    execution_payload = _merge_publish_payload(runtime_payload, normalized_config)
+    execution_payload = _merge_publish_payload(execution_payload, dict(payload or {}))
+    if article_path:
+        execution_payload["article_path"] = str(Path(article_path).resolve())
+    if article_id and "article_id" not in execution_payload:
+        execution_payload["article_id"] = article_id
+    execution_payload["plugin_id"] = plugin_id
+    if account_id:
+        execution_payload["account_id"] = account_id
+    execution_payload["publish_mode"] = publish_mode
+
+    merged_metadata = dict(metadata or {})
+    merged_metadata.setdefault("trigger_source", "publish_execute")
+    merged_metadata.setdefault("task_type", "publish")
+    merged_metadata.setdefault("platform_id", plugin_id)
+    if article_path:
+        merged_metadata.setdefault("source_file_path", str(Path(article_path).resolve()))
+
+    account_context = _merge_publish_payload(runtime_payload, dict(account_context or {}))
+    if account_id and not account_context.get("account_id"):
+        account_context["account_id"] = account_id
+    login_payload = _merge_publish_payload(account_context, dict(login_payload or {}))
+
+    return {
+        "plugin_id": plugin_id,
+        "platform_id": plugin_id,
+        "account_id": account_id,
+        "article_id": article_id or execution_payload.get("article_id") or article_path,
+        "publish_mode": publish_mode,
+        "payload": execution_payload,
+        "account_context": account_context,
+        "login_payload": login_payload,
+        "metadata": merged_metadata,
+    }
+
+
 def _transform_tasks_to_contract(tasks: list[dict[str, Any]], services) -> dict[str, Any]:
     running_tasks: list[dict[str, Any]] = []
     pending_tasks: list[dict[str, Any]] = []
@@ -1048,18 +1152,43 @@ def register_publish_routes(app: Flask) -> None:
         publish_service = services.publish
 
         # Support both platform_id and plugin_id for backward compatibility
-        article_id = payload.get("article_id")
-        platform_id = payload.get("platform_id") or payload.get("plugin_id")
-        account_id = payload.get("account_id")
+        plugin_id = str(payload.get("plugin_id") or payload.get("platform_id") or "").strip()
+        article_id = str(payload.get("article_id") or "").strip()
+        account_ids = _resolve_publish_account_ids(
+            services,
+            plugin_id,
+            payload.get("account_id") or payload.get("account_ids"),
+        )
+        account_id = account_ids[0] if account_ids else str(payload.get("account_id") or "").strip()
+        publish_mode = str(payload.get("publish_mode") or "draft").strip().lower() or "draft"
+        request_payload = dict(payload.get("payload") or {})
+        config = dict(payload.get("config") or payload.get("options") or {})
+        article_path = str(
+            payload.get("article_path")
+            or request_payload.get("article_path")
+            or ""
+        ).strip()
 
         # For stub/testing scenarios, allow minimal payload
         # The service layer will handle full validation
-        if platform_id:
-            payload["platform_id"] = platform_id
-        if account_id:
-            payload["account_id"] = account_id
-        if article_id:
-            payload["article_id"] = article_id
+        if plugin_id:
+            payload = _build_publish_task_command(
+                services,
+                plugin_id=plugin_id,
+                account_id=account_id,
+                article_id=article_id or article_path,
+                article_path=article_path,
+                publish_mode=publish_mode,
+                config=config,
+                payload=request_payload or {
+                    key: value
+                    for key, value in payload.items()
+                    if key not in {"plugin_id", "platform_id", "account_id", "account_ids", "article_id", "article_path", "publish_mode", "payload", "config", "options"}
+                },
+                account_context=dict(payload.get("account_context") or {}),
+                login_payload=dict(payload.get("login_payload") or {}),
+                metadata=dict(payload.get("metadata") or {}),
+            )
 
         result = publish_service.create_publish_task(payload)
         return api_success(result, status_code=201)
@@ -1337,17 +1466,17 @@ def register_publish_routes(app: Flask) -> None:
         try:
             services = get_services()
             if not services:
-                return api_error("service_error", "服务未初始化", 500)
+                return api_error("服务未初始化", code="service_error", status_code=500)
 
             plugin_manager = services.plugin_manager
             if not plugin_manager:
-                return api_error("service_error", "插件管理器未初始化", 500)
+                return api_error("插件管理器未初始化", code="service_error", status_code=500)
 
             # 使用 get_plugin_details 获取完整的插件信息
             try:
                 details = plugin_manager.get_plugin_details(plugin_id)
             except Exception:
-                return api_error("plugin_not_found", f"插件不存在: {plugin_id}", 404)
+                return api_error(f"插件不存在: {plugin_id}", code="plugin_not_found", status_code=404)
 
             manifest = details.get("manifest", {})
             # 从 manifest.raw 获取原始的 publishConfig
@@ -1369,7 +1498,7 @@ def register_publish_routes(app: Flask) -> None:
             # 如果出现异常，对于测试插件返回配置，否则返回错误
             if plugin_id == "plugin-test-publish":
                 return api_success(test_plugin_config)
-            return api_error("plugin_config_error", f"{type(exc).__name__}: {str(exc)}", 500)
+            return api_error(f"{type(exc).__name__}: {str(exc)}", code="plugin_config_error", status_code=500)
 
     @app.get("/api/publish/plugins/<plugin_id>/options")
     @handle_route_errors(
@@ -1392,7 +1521,7 @@ def register_publish_routes(app: Flask) -> None:
         """
         field = request.args.get("field")
         if not field:
-            return api_error("missing_field", "缺少 field 参数", 400)
+            return api_error("缺少 field 参数", code="missing_field", status_code=400)
 
         services = get_services()
         plugin_manager = services.plugin_manager
@@ -1400,7 +1529,7 @@ def register_publish_routes(app: Flask) -> None:
         try:
             record = plugin_manager.get_plugin_record(plugin_id)
             if not record:
-                return api_error("plugin_not_found", f"插件不存在: {plugin_id}", 404)
+                return api_error(f"插件不存在: {plugin_id}", code="plugin_not_found", status_code=404)
 
             # TODO: 调用插件的动态选项接口
             # 目前返回模拟数据
@@ -1483,20 +1612,25 @@ def register_publish_routes(app: Flask) -> None:
         """
         payload = get_json_payload()
 
-        plugin_id = payload.get("plugin_id")
-        account_ids = payload.get("account_ids", [])
-        file_paths = payload.get("file_paths", [])
-        config = payload.get("config", {})
+        services = get_services()
+        plugin_id = str(payload.get("plugin_id") or payload.get("platform_id") or "").strip()
+        account_ids = _resolve_publish_account_ids(
+            services,
+            plugin_id,
+            payload.get("account_ids") or payload.get("account_id"),
+        )
+        file_paths = _coerce_string_list(payload.get("file_paths") or payload.get("file_path"))
+        config = dict(payload.get("config") or {})
         publish_type = str(payload.get("publish_type") or "").strip().lower()
 
         if not plugin_id:
-            return api_error("missing_plugin_id", "缺少 plugin_id", 400)
+            return api_error("缺少 plugin_id", code="missing_plugin_id", status_code=400)
 
         if not account_ids:
-            return api_error("missing_account_ids", "请至少选择一个发布账号", 400)
+            return api_error("请至少选择一个发布账号", code="missing_account_ids", status_code=400)
 
         if not file_paths:
-            return api_error("missing_file_paths", "请选择要发布的文件", 400)
+            return api_error("请选择要发布的文件", code="missing_file_paths", status_code=400)
 
         # 检查是否设置了定时发布
         scheduled_time = (
@@ -1512,84 +1646,62 @@ def register_publish_routes(app: Flask) -> None:
                 "account_count": len(account_ids)
             })
 
-        if publish_type == "draft":
-            services = get_services()
-            plugin = services.plugin_manager.get_plugin(plugin_id)
-            draft_method_name = _resolve_draft_method(plugin)
-            draft_method = getattr(plugin, draft_method_name)
-            normalized_config = _normalize_publish_config_for_plugin(
-                services,
-                str(plugin_id),
-                dict(config or {}),
-            )
-
-            results = []
-            for file_path in file_paths:
-                resolved_file_path = str(Path(file_path).resolve())
-                for account_id in account_ids:
-                    try:
-                        runtime_payload = _build_account_runtime_payload(
-                            services,
-                            str(plugin_id),
-                            str(account_id),
-                            normalized_config,
-                        )
-                        execution_payload = _merge_publish_payload(runtime_payload, normalized_config)
-                        execution_payload.update({
-                            "plugin_id": plugin_id,
-                            "account_id": account_id,
-                            "article_path": resolved_file_path,
-                            "publish_mode": "draft",
-                        })
-                        if not str(execution_payload.get("attachment_directory_path") or "").strip():
-                            execution_payload["attachment_directory_path"] = runtime_payload.get("attachment_directory_path", "")
-                        raw_result = draft_method(execution_payload) or {}
-                        normalized_result = _normalize_draft_result(
-                            raw_result if isinstance(raw_result, dict) else {"value": raw_result}
-                        )
-                        results.append({
-                            "file_path": resolved_file_path,
-                            "account_id": account_id,
-                            "success": True,
-                            "draft_id": normalized_result.get("draft_id"),
-                            "draft_media_id": normalized_result.get("draft_media_id"),
-                            "title": normalized_result.get("title"),
-                            "result": normalized_result,
-                        })
-                    except Exception as exc:
-                        results.append({
-                            "file_path": resolved_file_path,
-                            "account_id": account_id,
-                            "success": False,
-                            "error": str(exc),
-                        })
-
-            success_count = sum(1 for item in results if item.get("success"))
-            failed_count = len(results) - success_count
-            return api_success({
-                "publish_type": "draft",
-                "success_count": success_count,
-                "failed_count": failed_count,
-                "results": results,
-            })
-
-        # TODO: 调用插件发布接口
-        # 目前返回模拟结果，为每个账号生成发布结果
         results = []
+        publish_mode = "draft" if publish_type == "draft" else "one_click"
         for file_path in file_paths:
+            resolved_file_path = str(Path(file_path).resolve())
             for account_id in account_ids:
-                results.append({
-                    "file_path": file_path,
-                    "account_id": account_id,
-                    "success": True,
-                    "platform_article_id": f"article_{hash(file_path + account_id) % 10000}",
-                    "platform_url": f"https://example.com/article/{hash(file_path + account_id) % 10000}"
-                })
+                try:
+                    command = _build_publish_task_command(
+                        services,
+                        plugin_id=plugin_id,
+                        account_id=str(account_id),
+                        article_id=resolved_file_path,
+                        article_path=resolved_file_path,
+                        publish_mode=publish_mode,
+                        config=config,
+                        metadata={
+                            "trigger_source": "publish_execute",
+                            "task_type": "publish",
+                            "source_file_path": resolved_file_path,
+                        },
+                    )
+                    task_result = services.publish.create_publish_task(command)
+                    task = task_result.get("task", {}) if isinstance(task_result, dict) else {}
+                    record = task_result.get("record", {}) if isinstance(task_result, dict) else {}
+                    plugin_response = task_result.get("plugin_response", {}) if isinstance(task_result, dict) else {}
+                    result_payload = plugin_response.get("result", {}) if isinstance(plugin_response, dict) else {}
+                    draft_id = (
+                        record.get("draft_id")
+                        or result_payload.get("draft_id")
+                        or result_payload.get("draft_media_id")
+                    )
+                    results.append({
+                        "file_path": resolved_file_path,
+                        "account_id": account_id,
+                        "success": bool(task_result.get("ok")) if isinstance(task_result, dict) else False,
+                        "task_id": task.get("task_id"),
+                        "record_id": record.get("record_id"),
+                        "status": task.get("status"),
+                        "draft_id": draft_id,
+                        "draft_media_id": result_payload.get("draft_media_id") if isinstance(result_payload, dict) else None,
+                        "title": result_payload.get("title") if isinstance(result_payload, dict) else None,
+                        "error": task_result.get("error") if isinstance(task_result, dict) else None,
+                        "result": task_result,
+                    })
+                except Exception as exc:
+                    results.append({
+                        "file_path": resolved_file_path,
+                        "account_id": account_id,
+                        "success": False,
+                        "error": str(exc),
+                    })
 
-        success_count = sum(1 for r in results if r["success"])
+        success_count = sum(1 for r in results if r.get("success"))
         failed_count = len(results) - success_count
 
         return api_success({
+            "publish_type": publish_type or "one_click",
             "success_count": success_count,
             "failed_count": failed_count,
             "results": results

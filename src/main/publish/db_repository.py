@@ -428,7 +428,17 @@ class PublishDBRepository(PublishRepository):
         return f"{task_id}-target-001"
 
     def _upsert_primary_target(self, task_id: str, plugin_id: str, platform_id: str, account_id: str, status: str, step_code: str | None, error_message: str | None, started_at: str | None, finished_at: str | None, result: dict[str, Any], created_at: str, updated_at: str) -> None:
-        self._db.execute("INSERT OR REPLACE INTO publish_task_targets (target_id, task_id, plugin_id, platform_id, account_id, target_type, status, step_code, remote_draft_id, remote_article_id, error_message, started_at, finished_at, result_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (self._primary_target_id(task_id), task_id, str(plugin_id or "").strip(), str(platform_id or plugin_id or "").strip(), str(account_id or "").strip() or None, "publish", normalize_task_status(status), step_code, (result or {}).get("draft_id"), (result or {}).get("platform_article_id"), error_message, started_at, finished_at, _json_dumps(result or {}), created_at, updated_at))
+        result = result or {}
+        remote_draft_id = (
+            result.get("draft_id")
+            or result.get("draft_media_id")
+            or result.get("media_id")
+        )
+        remote_article_id = (
+            result.get("platform_article_id")
+            or result.get("published_article_id")
+        )
+        self._db.execute("INSERT OR REPLACE INTO publish_task_targets (target_id, task_id, plugin_id, platform_id, account_id, target_type, status, step_code, remote_draft_id, remote_article_id, error_message, started_at, finished_at, result_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (self._primary_target_id(task_id), task_id, str(plugin_id or "").strip(), str(platform_id or plugin_id or "").strip(), str(account_id or "").strip() or None, "publish", normalize_task_status(status), step_code, remote_draft_id, remote_article_id, error_message, started_at, finished_at, _json_dumps(result), created_at, updated_at))
 
     def _insert_log(self, task_id: str, level: str, event_code: str, message: str, details: dict[str, Any], occurred_at: str) -> None:
         self._db.execute("INSERT INTO publish_task_logs (log_id, task_id, target_id, level, event_code, message, detail_json, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (_new_id("log"), task_id, self._primary_target_id(task_id), str(level or "info").strip().lower() or "info", str(event_code or "task_updated"), str(message or "任务已更新"), _json_dumps(details or {}), occurred_at))

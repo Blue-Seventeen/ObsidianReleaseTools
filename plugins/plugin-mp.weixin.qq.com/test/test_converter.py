@@ -230,6 +230,7 @@ def test_publish_to_draft_uses_processed_ast_image_urls(tmp_path) -> None:
         marktrans_style_id=2,
     )
 
+    assert result["draft_id"] == "draft-media-id"
     assert result["draft_media_id"] == "draft-media-id"
     assert result["thumb_media_id"] == "thumb-media-id"
     assert fake_api_client.access_token_requests == 1

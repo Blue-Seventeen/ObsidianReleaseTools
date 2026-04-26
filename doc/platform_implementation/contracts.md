@@ -101,11 +101,39 @@
 - `ack_messages(payload)`
 - `invoke_action_callback(payload)`
 
-## 3. 共享数据模型
+## 3. 核心发布闭环
+
+第 1 阶段发布链路以“真实任务持久化”为唯一口径。
+
+- `/api/publish/execute` 与 `/api/publish/tasks` 创建微信公众号草稿时，必须进入 `PublishService.create_publish_task()`，再由 `PublishOrchestrator` 调用插件能力并写入仓库级 `runtime.db`。
+- `platform_id` 仅作为前端兼容别名，进入服务层前必须归一为 `plugin_id`。
+- 平台发布编排只依赖插件标准返回形状：`ok / code / message / result / task / challenge / errors / meta`。
+- 微信公众号草稿创建返回的 `draft_media_id`、`media_id` 必须统一归一为发布记录中的 `draft_id`；原始字段仍可保留在 `result` 内。
+- 平台负责从 `privacy.db` 读取账号配置和凭据，并在运行负载中完成字段映射，例如 `api_key -> appid`、`api_secret -> appsecret`、`cover -> thumb_image`。
+- 插件负责 MarkTrans 转换、素材上传和草稿创建；平台不得直接调用插件内部 `WechatDraftPublisher` 或 MarkTrans 模块。
+- 发布任务的进度字段必须覆盖启动、参数校验、会话确认、内容转换、完成、失败或等待挑战，供前端任务页直接绑定真实状态。
+- 真实微信公众号联调所需的 appid、appsecret、cookie、封面图和测试公众号只允许进入本地隐私配置、`privacy.db` 或环境文件，不得提交到 Git。
+
+### 3.1 微信公众号后台实测口径
+
+本节来自 2026-04-27 的本地已登录后台调试观察，所有 token、cookie、账号标识均已脱敏。
+
+- 后台首页入口为 `/cgi-bin/home?t=home/index&lang=zh_CN`；登录后左侧导航包含草稿箱、素材库、发表记录、原创、合集、留言、自动回复、用户管理、内容分析等。
+- 草稿箱页面入口为 `/cgi-bin/appmsg?begin=0&count=10&type=77&action=list_card&lang=zh_CN`，页面模块为 `mmbizweb:media/appmsg_list2/appmsg_list2_gray.html`。
+- 草稿箱列表是服务端渲染，权威前端数据位于 `window.wx.cgiData.item[]`；每条草稿包含 `app_id`、`file_id`、`title`、`digest`、`create_time`、`update_time`、`multi_item[]` 等字段。
+- 草稿卡片 DOM 使用 `weui-desktop-card weui-desktop-publish`，卡片上存在 `data-appid`；动作区包含“编辑”“发表”“删除”。
+- 新建图文草稿编辑入口由前端 JS 组装为 `/cgi-bin/appmsg?t=media/appmsg_edit_v2&action=edit&isNew=1&type=10`；已有草稿编辑入口可通过 `app_id/appmsgid` 组装为 `/cgi-bin/appmsg?t=media/appmsg_edit&action=edit&type=10&appmsgid=...`。
+- 草稿删除接口为 `POST /cgi-bin/operate_appmsg?sub=del&t=ajax-response`，核心参数名为 `AppMsgId`。
+- 发表记录入口为 `/cgi-bin/appmsgpublish?sub=list&begin=0&count=10&lang=zh_CN`，页面数据位于 `window.wx.cgiData.publish_list`，并包含 `publish_count`、`masssend_count`、`total_count`、`featured_count` 等统计字段。
+- 素材库图片入口为 `/cgi-bin/filepage?type=2&begin=0&count=12&lang=zh_CN`，页面数据位于 `window.wx.cgiData.data`，并包含 `fakeid`、`groupid`、`begin`、`count`、`nickName`、`can_use_new_material` 等字段。
+- 后台通用 XHR 包含 `/cgi-bin/switchacct?action=get_acct_list`、`/cgi-bin/featuredlist?sub=list`、`/cgi-bin/mppromotionorder?action=batch_filter_promotable_item` 等；这些仅作为浏览器 fallback 和后台状态分析依据，不替代优先使用的 OpenAPI 草稿创建链路。
+- OpenAPI 创建的草稿已能在后台草稿箱 UI 中出现，因此平台发布闭环仍优先使用 OpenAPI；浏览器后台接口主要用于后续人工确认、扫码发表、草稿列表/删除/编辑 fallback。
+
+## 4. 共享数据模型
 
 这些是契约模型，不一定已是最终 Python 类定义。
 
-### 3.1 PluginRecord
+### 4.1 PluginRecord
 
 ```json
 {
@@ -118,7 +146,7 @@
 }
 ```
 
-### 3.2 AccountRecord
+### 4.2 AccountRecord
 
 ```json
 {
@@ -132,7 +160,7 @@
 }
 ```
 
-### 3.3 ArticleRecord
+### 4.3 ArticleRecord
 
 ```json
 {
@@ -146,7 +174,7 @@
 }
 ```
 
-### 3.4 ArticlePathRecord
+### 4.4 ArticlePathRecord
 
 ```json
 {
@@ -157,7 +185,7 @@
 }
 ```
 
-### 3.5 PublishTask
+### 4.5 PublishTask
 
 ```json
 {
@@ -171,7 +199,7 @@
 }
 ```
 
-### 3.6 PluginMessage
+### 4.6 PluginMessage
 
 ```json
 {
@@ -191,7 +219,7 @@
 }
 ```
 
-## 4. 平台服务门面
+## 5. 平台服务门面
 
 推荐使用以下命名，以便各工作流对齐：
 
@@ -204,7 +232,7 @@
 - `PublishService`
 - `PluginMessageBridge`
 
-## 5. 写入集合边界
+## 6. 写入集合边界
 
 ### 预留归属
 
@@ -215,7 +243,7 @@
 - `src/main/publish/` 与 `src/main/plugin_manager/message_bridge.py`：`WS05`
 - `src/main/web/` 与根目录 `app.py`：`WS06`
 
-## 6. 最低验证目标
+## 7. 最低验证目标
 
 每个工作流在合并前都应验证自己的范围：
 

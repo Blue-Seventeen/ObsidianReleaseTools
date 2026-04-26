@@ -14,6 +14,7 @@ from api.dispatcher import WechatOpenApiDispatcher
 from article.service import WechatArticleService
 from common.config import WechatPluginSettings, load_settings
 from common.models import PluginMetadata
+from common.result import ok_result
 from login.monitor_app import WechatLoginMonitorApp, create_login_monitor_app
 from login.service import WechatMpLoginService
 from marktrans.service import MarkTransService
@@ -209,7 +210,7 @@ class WechatMpPlugin(ArticlePlatformPlugin):
         """兼容旧接口，默认执行“发布到草稿箱”。"""
         self.settings = self._build_runtime_settings(payload)
         publisher = WechatDraftPublisher(settings=self.settings)
-        return publisher.publish_to_draft(
+        result = publisher.publish_to_draft(
             article_path=str(payload.get("article_path") or "").strip(),
             article_html=str(payload.get("article_html") or "").strip(),
             article_markdown=str(payload.get("article_markdown") or "").strip(),
@@ -221,6 +222,13 @@ class WechatMpPlugin(ArticlePlatformPlugin):
             attachment_directory_path=str(payload.get("attachment_directory_path") or "").strip(),
             marktrans_style_id=int(payload.get("marktrans_style_id") or 0),
         )
+        return ok_result(
+            result,
+            code="WECHAT_DRAFT_CREATED",
+            message="WeChat draft created.",
+            task={"status": "success"},
+            meta={"publish_mode": "draft"},
+        )
 
     def publish_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
         """显式执行草稿发布。"""
@@ -229,7 +237,14 @@ class WechatMpPlugin(ArticlePlatformPlugin):
     def publish_one_click(self, payload: dict[str, Any]) -> dict[str, Any]:
         """执行一键发布入口，内部根据策略选择具体发布流程。"""
         self.settings = self._build_runtime_settings(payload)
-        return self.create_publish_service().publish_one_click(payload)
+        result = self.create_publish_service().publish_one_click(payload)
+        return ok_result(
+            result,
+            code="WECHAT_ONE_CLICK_PUBLISH_SUBMITTED",
+            message="WeChat one-click publish submitted.",
+            task={"status": "success"},
+            meta={"publish_mode": "one_click"},
+        )
 
     def collect_metrics(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """兼容旧命名，当前主要用于配额查询。"""

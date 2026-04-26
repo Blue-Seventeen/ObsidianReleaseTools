@@ -31,6 +31,9 @@ class PublishOrchestrator:
         task = self.repository.update_task(
             task.task_id,
             status=STATUS_RUNNING,
+            progress_percent=5,
+            current_step_code="publish_started",
+            current_step_text="发布任务已启动",
             history_event="publish_started",
         )
 
@@ -43,6 +46,9 @@ class PublishOrchestrator:
             task = self.repository.update_task(
                 task.task_id,
                 validated_payload=dict(validation.get("result") or {}),
+                progress_percent=20,
+                current_step_code="payload_validated",
+                current_step_text="发布参数已校验",
                 history_event="payload_validated",
             )
 
@@ -61,6 +67,9 @@ class PublishOrchestrator:
                     "session": session_state.get("session") or {},
                     "active_account": activation.get("result") or {},
                 },
+                progress_percent=40,
+                current_step_code="session_checked",
+                current_step_text="账号会话已确认",
                 history_event="session_checked",
             )
 
@@ -71,6 +80,9 @@ class PublishOrchestrator:
             task = self.repository.update_task(
                 task.task_id,
                 transformed_content=transformed_content,
+                progress_percent=65,
+                current_step_code="content_transformed",
+                current_step_text="正文已转换",
                 history_event="content_transformed",
             )
 
@@ -182,6 +194,9 @@ class PublishOrchestrator:
             plugin_task_id=plugin_task_id or task.plugin_task_id,
             result=normalized_result,
             raw_response=dict(response.get("raw") or response),
+            progress_percent=80 if challenge else (100 if next_status != STATUS_FAILED else task.progress_percent),
+            current_step_code="waiting_challenge" if challenge else ("publish_failed" if next_status == STATUS_FAILED else "publish_completed"),
+            current_step_text="等待人工处理" if challenge else ("发布失败" if next_status == STATUS_FAILED else "发布完成"),
             history_event=f"{source}_completed",
             history_details={"publish_method": publish_method, "status": next_status},
         )
@@ -341,7 +356,11 @@ class PublishOrchestrator:
 
         draft_id = (
             str(result.get("draft_id") or "").strip()
+            or str(result.get("draft_media_id") or "").strip()
+            or str(result.get("media_id") or "").strip()
             or str(response.get("draft_id") or "").strip()
+            or str(response.get("draft_media_id") or "").strip()
+            or str(response.get("media_id") or "").strip()
             or None
         )
         platform_article_id = (

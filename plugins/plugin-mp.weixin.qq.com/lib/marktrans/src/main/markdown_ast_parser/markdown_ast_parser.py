@@ -696,7 +696,7 @@ class MarkdownASTParser:
     @print_return
     def _handle_escape(self, match, rule, text):
         """
-        处理转义字符（如 \*、\\ 等）
+        处理转义字符（如 \\*、\\\\ 等）
         :param match: 正则匹配对象
         :param rule: 当前匹配的规则
         :return: 转义后的文本节点 & 消耗的字符长度

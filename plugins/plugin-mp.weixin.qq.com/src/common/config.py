@@ -23,7 +23,7 @@ class WechatPluginSettings:
     stable_access_token: str = ""
     stable_access_token_expires_at: int = 0
     stable_token_safe_gap: int = 120
-    author: str = "ObsidianReleaseTools"
+    author: str = "Hack3rX"
     default_thumb_image: str = ""
     default_article_digest: str = ""
     default_marktrans_style_id: int = 0
@@ -151,7 +151,7 @@ def load_settings(
             merged_env.get("WECHAT_STABLE_TOKEN_SAFE_GAP", auth_config.get("stable_token_safe_gap", 120)),
             120,
         ),
-        author=str(merged_env.get("WECHAT_AUTHOR", publish_config.get("author", "ObsidianReleaseTools"))).strip(),
+        author=str(merged_env.get("WECHAT_AUTHOR", publish_config.get("author", "Hack3rX"))).strip(),
         default_thumb_image=str(merged_env.get("WECHAT_THUMB_IMAGE", publish_config.get("default_thumb_image", ""))).strip(),
         default_article_digest=str(merged_env.get("WECHAT_ARTICLE_DIGEST", publish_config.get("default_article_digest", ""))).strip(),
         default_marktrans_style_id=_parse_int(

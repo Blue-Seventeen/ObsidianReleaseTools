@@ -5,6 +5,9 @@ from unittest.mock import patch
 
 import pytest
 
+from src.main.plugin_manager.message_bridge import PluginMessageStore
+from src.main.publish.repository import PublishRepository
+from src.main.publish.service import PublishService
 from src.main.web.app import create_app
 
 
@@ -173,6 +176,170 @@ def test_message_routes_and_publish_routes_with_stubbed_publish_service(app) -> 
     assert messages[0]["id"] == "msg-1"
     assert poll_messages_response.status_code == 200
     assert ack_messages_response.status_code == 200
+
+
+def test_publish_execute_draft_uses_persistent_task_chain(app, tmp_path: Path) -> None:
+    client = app.test_client()
+    article_path = tmp_path / "demo.md"
+    article_path.write_text("# Demo Title\n\nHello from Obsidian.", encoding="utf-8")
+    cover_path = tmp_path / "cover.png"
+    cover_path.write_bytes(b"cover")
+
+    class DraftPlugin:
+        def __init__(self) -> None:
+            self.published_payloads: list[dict] = []
+
+        def get_capabilities(self) -> dict:
+            return {"publish_modes": ["draft"]}
+
+        def validate_publish_payload(self, payload: dict) -> dict:
+            assert payload["thumb_image"] == str(cover_path)
+            return {"ok": True, "result": {"has_content": True, "has_thumb_image": True}}
+
+        def activate_account(self, payload: dict) -> dict:
+            assert payload["appid"] == "appid-123"
+            assert payload["appsecret"] == "secret-123"
+            return {"ok": True, "result": {"account_id": payload.get("account_id")}}
+
+        def get_session_state(self) -> dict:
+            return {"logged_in": True}
+
+        def transform_content(self, payload: dict) -> dict:
+            assert payload["article_path"] == str(article_path.resolve())
+            return {"ok": True, "result": {"html": "<h1>Demo Title</h1>", "markdown": "# Demo Title"}}
+
+        def publish_draft(self, payload: dict) -> dict:
+            self.published_payloads.append(dict(payload))
+            assert payload["article_html"] == "<h1>Demo Title</h1>"
+            return {
+                "ok": True,
+                "code": "WECHAT_DRAFT_CREATED",
+                "message": "draft created",
+                "result": {
+                    "draft_id": "draft-media-id",
+                    "draft_media_id": "draft-media-id",
+                    "thumb_media_id": "thumb-media-id",
+                    "title": payload.get("title"),
+                    "status": "success",
+                },
+                "task": {"status": "success"},
+                "challenge": None,
+                "errors": [],
+                "meta": {"publish_mode": "draft"},
+            }
+
+    plugin = DraftPlugin()
+    services = app.extensions["platform_services"]
+    services.publish = PublishService(
+        {"plugin-mp.weixin.qq.com": plugin},
+        repository=PublishRepository(),
+        message_store=PluginMessageStore(),
+    )
+
+    create_account_response = client.post(
+        "/api/accounts",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-main",
+            "display_name": "Main WeChat",
+            "is_default": True,
+            "config": {"author_name": "Tester"},
+            "credentials": {"api_key": "appid-123", "api_secret": "secret-123"},
+        },
+    )
+    assert create_account_response.status_code == 201
+
+    response = client.post(
+        "/api/publish/execute",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_ids": ["wechat-main"],
+            "file_paths": [str(article_path)],
+            "publish_type": "draft",
+            "config": {
+                "cover": str(cover_path),
+                "title": "Demo Title",
+                "digest": "Demo digest",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["success_count"] == 1
+    assert data["failed_count"] == 0
+    result = data["results"][0]
+    assert result["success"] is True
+    assert result["task_id"]
+    assert result["record_id"]
+    assert result["draft_id"] == "draft-media-id"
+
+    task_snapshot = services.publish.get_task(result["task_id"])
+    assert task_snapshot["task"]["status"] == "success"
+    assert task_snapshot["latest_record"]["draft_id"] == "draft-media-id"
+    assert plugin.published_payloads[0]["account_id"] == "wechat-main"
+
+
+def test_publish_task_route_accepts_platform_id_alias_and_account_runtime(app, tmp_path: Path) -> None:
+    client = app.test_client()
+    article_path = tmp_path / "alias.md"
+    article_path.write_text("# Alias\n\nBody.", encoding="utf-8")
+    cover_path = tmp_path / "cover.png"
+    cover_path.write_bytes(b"cover")
+
+    class DraftPlugin:
+        def validate_publish_payload(self, payload: dict) -> dict:
+            assert payload["thumb_image"] == str(cover_path)
+            return {"ok": True, "result": {"has_content": True}}
+
+        def activate_account(self, payload: dict) -> dict:
+            assert payload["appid"] == "appid-456"
+            return {"ok": True, "result": {"account_id": payload.get("account_id")}}
+
+        def get_session_state(self) -> dict:
+            return {"logged_in": True}
+
+        def transform_content(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"html": "<h1>Alias</h1>"}}
+
+        def create_draft(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"draft_media_id": "draft-alias-id", "status": "success"}}
+
+    services = app.extensions["platform_services"]
+    services.publish = PublishService(
+        {"plugin-mp.weixin.qq.com": DraftPlugin()},
+        repository=PublishRepository(),
+        message_store=PluginMessageStore(),
+    )
+
+    client.post(
+        "/api/accounts",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-alias",
+            "display_name": "Alias WeChat",
+            "is_default": True,
+            "credentials": {"api_key": "appid-456", "api_secret": "secret-456"},
+        },
+    )
+
+    response = client.post(
+        "/api/publish/tasks",
+        json={
+            "platform_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-alias",
+            "article_path": str(article_path),
+            "publish_mode": "draft",
+            "config": {"cover": str(cover_path), "title": "Alias"},
+        },
+    )
+
+    assert response.status_code == 201
+    result = response.get_json()["data"]
+    assert result["ok"] is True
+    assert result["task"]["plugin_id"] == "plugin-mp.weixin.qq.com"
+    assert result["task"]["status"] == "success"
+    assert result["record"]["draft_id"] == "draft-alias-id"
 
 
 def test_quota_routes_reserved_and_return_501(app) -> None:
