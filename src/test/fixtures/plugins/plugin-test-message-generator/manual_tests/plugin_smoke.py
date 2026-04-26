@@ -1,22 +1,30 @@
 """Smoke test for the test message generator plugin."""
 
 import sys
+import importlib.util
 from pathlib import Path
 
 # Fix Windows encoding
 sys.stdout.reconfigure(encoding='utf-8')
 
-# Add plugin src to path
 plugin_src = Path(__file__).resolve().parent.parent / "src"
 if str(plugin_src) not in sys.path:
     sys.path.insert(0, str(plugin_src))
 
-from plugin import TestMessageGeneratorPlugin
+spec = importlib.util.spec_from_file_location(
+    "fixture_test_message_generator_plugin",
+    plugin_src / "plugin.py",
+)
+assert spec and spec.loader
+plugin_module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = plugin_module
+spec.loader.exec_module(plugin_module)
+MessageGeneratorPlugin = plugin_module.TestMessageGeneratorPlugin
 
 
 def test_plugin_manifest():
     """Test that plugin returns a valid manifest."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
     manifest = plugin.get_manifest()
 
     assert manifest["id"] == "plugin-test-message-generator"
@@ -27,7 +35,7 @@ def test_plugin_manifest():
 
 def test_plugin_capabilities():
     """Test that plugin returns capabilities."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
     capabilities = plugin.get_capabilities()
 
     assert capabilities["message_queue"]["poll"] is True
@@ -38,7 +46,7 @@ def test_plugin_capabilities():
 
 def test_generate_messages():
     """Test message generation."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
 
     # Generate 5 messages
     result = plugin.generate_messages({"count": 5})
@@ -50,13 +58,13 @@ def test_generate_messages():
 
 def test_poll_messages():
     """Test message polling."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
 
     # Clear any existing messages
     plugin.clear_messages()
 
     # Poll should auto-generate messages
-    result = plugin.poll_messages({"limit": 10})
+    result = plugin.poll_messages({"limit": 10, "auto_generate": True})
     assert result["ok"] is True
     assert len(result["messages"]) > 0
     assert "queue_state" in result
@@ -74,7 +82,7 @@ def test_poll_messages():
 
 def test_ack_messages():
     """Test message acknowledgment."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
     plugin.clear_messages()
 
     # Generate and poll messages
@@ -94,7 +102,7 @@ def test_ack_messages():
 
 def test_action_callback():
     """Test action callback invocation."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
 
     # Test retry callback
     result = plugin.invoke_action_callback({
@@ -108,7 +116,7 @@ def test_action_callback():
 
 def test_message_levels_and_categories():
     """Test that messages cover all levels and categories."""
-    plugin = TestMessageGeneratorPlugin()
+    plugin = MessageGeneratorPlugin()
     plugin.clear_messages()
 
     # Generate many messages to cover all combinations

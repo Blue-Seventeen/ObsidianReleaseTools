@@ -1,7 +1,7 @@
 {
   "advanced": {
     "developer_mode": {
-      "driver_path": "G:/ObsidianReleaseTools/GitManage/ObsidianReleaseTools/lib/GoogleChromePortable@142.0.7444.135/GoogleChromePortable.exe",
+      "driver_path": "{系统根路径}/lib/GoogleChromePortable@142.0.7444.135/GoogleChromePortable.exe",
       "enabled": false,
       "headless_enabled": false,
       "log_level": "INFO"
@@ -69,6 +69,6 @@
   "storage": {
     "secrets_path": "{系统根路径}/res/db/privacy.db",
     "system_runtime_db_hide": true,
-    "system_runtime_db_path": "{仓库根路径}/.Hack3rxReleaseTools/"
+    "system_runtime_db_path": "{系统根路径}/res/db/system_runtime.db"
   }
 }

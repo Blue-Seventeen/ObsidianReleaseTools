@@ -68,13 +68,13 @@ class TestConfigAuditor:
     """Tests for ConfigAuditor."""
 
     def test_auditor_initializes_database(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         assert db_path.exists()
 
     def test_log_change_creates_entry(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         entry = auditor.log_change(
@@ -94,7 +94,7 @@ class TestConfigAuditor:
         assert entry.changes == {"key": {"old": "old_value", "new": "new_value"}}
 
     def test_log_change_calculates_changes(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         entry = auditor.log_change(
@@ -112,7 +112,7 @@ class TestConfigAuditor:
         assert entry.changes["field2"]["new"] == "x"
 
     def test_get_audit_log_filters_by_category(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         auditor.log_change(AuditAction.UPDATE, AuditCategory.SYSTEM_SETTING, "res1")
@@ -126,7 +126,7 @@ class TestConfigAuditor:
         assert system_setting_logs[0].category == AuditCategory.SYSTEM_SETTING
 
     def test_get_audit_log_filters_by_action(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         auditor.log_change(AuditAction.UPDATE, AuditCategory.SYSTEM_SETTING, "res1")
@@ -140,7 +140,7 @@ class TestConfigAuditor:
         assert update_logs[0].action == AuditAction.UPDATE
 
     def test_get_audit_log_orders_by_timestamp_desc(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         entry1 = auditor.log_change(AuditAction.READ, AuditCategory.SYSTEM_SETTING, "res1")
@@ -152,7 +152,7 @@ class TestConfigAuditor:
         assert logs[0].timestamp >= logs[1].timestamp
 
     def test_get_audit_summary(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path)
 
         auditor.log_change(AuditAction.UPDATE, AuditCategory.SYSTEM_SETTING, "res1", user="user1")
@@ -167,7 +167,7 @@ class TestConfigAuditor:
         assert summary["days"] == 7
 
     def test_cleanup_old_logs(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         auditor = ConfigAuditor(db_path, retention_days=1)
 
         # Log some changes
@@ -185,7 +185,7 @@ class TestBackupManager:
     """Tests for BackupManager."""
 
     def test_backup_manager_initializes(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -206,7 +206,7 @@ class TestBackupManager:
         (config_dir / "app.json").write_text('{"test": "data"}')
         (config_dir / "settings.json").write_text('{"setting": "value"}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -236,7 +236,7 @@ class TestBackupManager:
         config_dir.mkdir()
         (config_dir / "app.json").write_text('{}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -262,7 +262,7 @@ class TestBackupManager:
         config_dir.mkdir()
         (config_dir / "app.json").write_text('{}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -275,7 +275,7 @@ class TestBackupManager:
         assert retrieved_metadata.description == created_metadata.description
 
     def test_get_backup_for_nonexistent_backup(self, tmp_path: Path) -> None:
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -296,7 +296,7 @@ class TestBackupManager:
         config_dir.mkdir()
         (config_dir / "app.json").write_text('{"version": 1}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -324,7 +324,7 @@ class TestBackupManager:
         config_dir.mkdir()
         (config_dir / "app.json").write_text('{}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)
@@ -346,7 +346,7 @@ class TestBackupManager:
         config_dir.mkdir()
         (config_dir / "app.json").write_text('{}')
 
-        db_path = tmp_path / "audit.db"
+        db_path = tmp_path / "system_runtime.db"
         backup_dir = tmp_path / "backups"
 
         manager = BackupManager(db_path, backup_dir)

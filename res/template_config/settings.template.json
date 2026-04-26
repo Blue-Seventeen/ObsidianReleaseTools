@@ -56,7 +56,7 @@
     "__own_value_type_secrets_path": "string",
     "__own_html_pos_secrets_path": "系统设置=>通用设置=>隐私数据存储位置",
 
-    "system_runtime_db_path": "{仓库根路径}/.Hack3rxReleaseTools/",
+    "system_runtime_db_path": "{系统根路径}/res/db/system_runtime.db",
     "__own_description_system_runtime_db_path": "运行数据存储位置。",
     "__own_value_type_system_runtime_db_path": "string",
     "__own_html_pos_system_runtime_db_path": "系统设置=>通用设置=>运行数据存储位置",

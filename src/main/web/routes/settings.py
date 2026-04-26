@@ -176,7 +176,7 @@ def _build_settings_page_data() -> dict:
                         "id": "runtimeDataPath",
                         "title": "运行数据存储位置",
                         "description": "存储用户仓库数据和运行时状态",
-                        "value": global_config.get("runtime_data_path", "{仓库根路径}/.hack3rxPublisher/data/"),
+                        "value": global_config.get("runtime_data_path", "{系统根路径}/res/db/system_runtime.db"),
                         "actionLabel": "更改路径",
                         "pathType": "folder",
                         "icon": "folder",
@@ -191,7 +191,7 @@ def _build_settings_page_data() -> dict:
                         ],
                         "restoreButton": {
                             "label": "恢复默认",
-                            "defaultValue": "{仓库根路径}/.hack3rxPublisher/data/",
+                            "defaultValue": "{系统根路径}/res/db/system_runtime.db",
                         },
                     },
                     {

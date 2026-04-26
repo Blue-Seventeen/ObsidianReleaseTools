@@ -1,56 +1,56 @@
 {
-  "schema_version": 1,
-  "page": {
-    "title": "消息中心",
-    "subtitle": "查看系统通知、任务状态及异常告警",
-    "list_title": "消息列表",
-    "mark_all_read_label": "全部已读",
-    "clear_all_label": "清空消息",
-    "unread_suffix": "条未读",
-    "auto_refresh_label": "自动刷新",
-    "empty_text": "暂无消息"
-  },
-  "refresh": {
-    "interval_seconds": 5,
-    "auto_refresh_enabled": true,
-    "pause_on_idle_seconds": 50
-  },
   "filters": {
     "default_value": "all",
     "items": [
       {
-        "value": "all",
-        "label": "全部消息"
+        "label": "全部消息",
+        "value": "all"
       },
       {
-        "value": "unread",
-        "label": "未读消息"
+        "label": "未读消息",
+        "value": "unread"
       },
       {
-        "value": "success",
-        "label": "发布成功"
+        "label": "发布成功",
+        "value": "success"
       },
       {
-        "value": "error",
-        "label": "发布失败"
+        "label": "发布失败",
+        "value": "error"
       },
       {
-        "value": "auth",
-        "label": "需要扫码"
+        "label": "需要扫码",
+        "value": "auth"
       },
       {
-        "value": "system",
-        "label": "系统通知"
+        "label": "系统通知",
+        "value": "system"
       }
     ]
   },
   "interaction": {
-    "loading_text": "消息数据加载中...",
     "clear_confirm": "确定要清空所有消息吗？此操作不可恢复。",
-    "delete_confirm": "确定要删除这条消息吗？"
+    "delete_confirm": "确定要删除这条消息吗？",
+    "loading_text": "消息数据加载中..."
+  },
+  "page": {
+    "auto_refresh_label": "自动刷新",
+    "clear_all_label": "清空消息",
+    "empty_text": "暂无消息",
+    "list_title": "消息列表",
+    "mark_all_read_label": "全部已读",
+    "subtitle": "查看系统通知、任务状态及异常告警",
+    "title": "消息中心",
+    "unread_suffix": "条未读"
+  },
+  "refresh": {
+    "auto_refresh_enabled": true,
+    "interval_seconds": 5,
+    "pause_on_idle_seconds": 50
   },
   "retention": {
     "auto_delete_days": 7,
     "keep_error_messages": true
-  }
+  },
+  "schema_version": 1
 }

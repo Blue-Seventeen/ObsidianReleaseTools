@@ -98,20 +98,24 @@ class ConfigValidator:
         except Exception as e:
             return [f"文件读取错误: {e}"]
 
-        # 检查必需字段
-        required_fields = ['template_version', 'target_file', 'description', 'fields']
-        for field in required_fields:
-            if field not in data:
-                issues.append(f"缺少必需字段: {field}")
-
-        # 检查 fields 字段
+        # 支持旧声明式模板（fields）和新嵌套模板（__own_* 元数据）。
         if 'fields' in data:
+            required_fields = ['template_version', 'target_file', 'description', 'fields']
+            for field in required_fields:
+                if field not in data:
+                    issues.append(f"缺少必需字段: {field}")
             if not isinstance(data['fields'], list):
                 issues.append("fields 必须是数组")
             else:
                 for i, field in enumerate(data['fields']):
                     field_issues = self._validate_template_field(field, i)
                     issues.extend(field_issues)
+        else:
+            if 'schema_version' not in data:
+                issues.append("嵌套模板缺少必需字段: schema_version")
+            has_own_metadata = any(str(key).startswith("__own_") for key in data)
+            if not has_own_metadata:
+                issues.append("嵌套模板缺少 __own_* 文档元数据")
 
         return issues
 

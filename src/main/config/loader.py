@@ -14,6 +14,15 @@ from src.main.config.merger import deep_merge_dicts
 from src.main.config.schema import DEFAULT_MARKER_NAME, PlatformConfig, get_project_root, get_resource_root
 
 
+TEMPLATE_METADATA_KEYS = {
+    "description",
+    "fields",
+    "init_policy",
+    "target_file",
+    "template_version",
+}
+
+
 def get_config_root(root_path: Path | None = None) -> Path:
     return get_resource_root(root_path) / "config"
 
@@ -50,9 +59,8 @@ def _read_json_file(file_path: Path, *, fallback: Mapping[str, Any] | None = Non
 def _write_json_file(file_path: Path, payload: Mapping[str, Any]) -> None:
     file_path.parent.mkdir(parents=True, exist_ok=True)
     temp_file = file_path.with_suffix(f"{file_path.suffix}.tmp")
-    temp_file.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
+    temp_file.write_bytes(
+        (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     )
     temp_file.replace(file_path)
 
@@ -97,12 +105,34 @@ def _filter_own_fields(payload: dict[str, Any] | Any) -> dict[str, Any]:
 
 
 def _build_config_payload_from_template(template_payload: Mapping[str, Any]) -> dict[str, Any]:
-    """Build config payload from the new template format (nested with __own_* fields).
+    """Build a runtime config payload from either supported template shape.
 
-    The new template format uses nested structure with __own_* metadata fields.
-    This function filters out the metadata fields and returns the clean config.
+    Runtime files under ``res/config`` must contain only effective values. Older
+    declarative templates keep defaults in ``fields``; newer nested templates
+    keep documentation in ``__own_*`` keys. Both forms are stripped here before
+    config files are created or merged.
     """
-    return _filter_own_fields(dict(template_payload or {}))
+    if not isinstance(template_payload, Mapping):
+        return {}
+
+    payload = dict(template_payload or {})
+    field_defaults: dict[str, Any] = {}
+    fields = payload.get("fields")
+    if isinstance(fields, list):
+        for field in fields:
+            if not isinstance(field, Mapping):
+                continue
+            path = str(field.get("path") or "").strip()
+            if not path or "default" not in field:
+                continue
+            _set_nested_value(field_defaults, path, field.get("default"))
+
+    nested_defaults = {
+        key: value
+        for key, value in payload.items()
+        if key not in TEMPLATE_METADATA_KEYS
+    }
+    return deep_merge_dicts(field_defaults, _filter_own_fields(nested_defaults))
 
 
 def _ensure_template_file(root_path: Path, file_name: str) -> Path:

@@ -49,7 +49,7 @@ def test_console_shell_and_plugin_routes(app) -> None:
     wechat_plugin = client.get("/api/plugins/plugin-mp.weixin.qq.com")
 
     assert page.status_code == 200
-    assert "跨平台内容发布控制台" in page.get_data(as_text=True)
+    assert "<title>Obsidian Publisher - 全局概览</title>" in page.get_data(as_text=True)
     assert plugins.status_code == 200
     assert plugins.get_json()["ok"] is True
     assert any(item["plugin_id"] == "plugin-mp.weixin.qq.com" for item in plugins.get_json()["data"]["plugins"])
@@ -80,7 +80,8 @@ def test_settings_accounts_and_activation_routes(app) -> None:
     assert settings_response.status_code == 200
     assert settings_response.get_json()["data"]["marker_name"] == "Hack3rxReleaseTools"
     assert create_account_response.status_code == 201
-    assert create_account_response.get_json()["data"]["account_id"] == "wechat-main"
+    created_account = create_account_response.get_json()["data"]["account"]
+    assert created_account["account_id"] == "wechat-main"
     assert activate_response.status_code == 200
     assert activate_response.get_json()["data"]["active"] is True
     assert list_accounts_response.status_code == 200
@@ -238,7 +239,7 @@ def test_all_console_page_routes_return_200(app) -> None:
         response = client.get(route)
         assert response.status_code == 200, f"Route {route} should return 200"
         text_data = response.get_data(as_text=True)
-        assert "console" in text_data.lower() or "跨平台" in text_data
+        assert "<title>Obsidian Publisher -" in text_data
 
 
 def test_api_response_format_consistency(app) -> None:

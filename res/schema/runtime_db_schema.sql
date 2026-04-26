@@ -114,7 +114,26 @@ CREATE TABLE IF NOT EXISTS article_tags (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_article_tags_unique ON article_tags(article_id, tag_name);
 CREATE INDEX IF NOT EXISTS idx_article_tags_name ON article_tags(tag_name);
 
--- 7. Publish Profiles Table
+-- 7. File Metadata Table
+-- Non-Markdown file metadata belongs to the same repository runtime database.
+CREATE TABLE IF NOT EXISTS file_metadata (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_path TEXT NOT NULL UNIQUE,
+    file_md5 TEXT NOT NULL,
+    article_id TEXT,
+    tags_json TEXT,
+    resource_type TEXT DEFAULT 'local',
+    paid_price REAL,
+    published_platforms_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_file_path ON file_metadata(file_path);
+CREATE INDEX IF NOT EXISTS idx_file_md5 ON file_metadata(file_md5);
+CREATE INDEX IF NOT EXISTS idx_file_article_id ON file_metadata(article_id);
+
+-- 8. Publish Profiles Table
 CREATE TABLE IF NOT EXISTS publish_profiles (
     profile_id TEXT PRIMARY KEY,
     repo_id TEXT NOT NULL,

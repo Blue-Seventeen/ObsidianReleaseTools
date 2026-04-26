@@ -4,97 +4,6 @@
     "max_parallel_tasks": 3,
     "request_timeout_seconds": 30
   },
-  "description": "插件市场与插件非敏感设置模板。",
-  "fields": [
-    {
-      "default": 1,
-      "description": "plugins.json 的 `schema_version` 默认值。",
-      "init_only": false,
-      "path": "schema_version",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": true,
-      "description": "plugins.json 的 `market.enabled` 默认值。",
-      "init_only": false,
-      "path": "market.enabled",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": [
-        {
-          "name": "官方插件源",
-          "priority": 1,
-          "source_id": "official",
-          "url": "https://plugins.example.com/index.json"
-        }
-      ],
-      "description": "plugins.json 的 `market.sources` 默认值。",
-      "init_only": false,
-      "path": "market.sources",
-      "required": true,
-      "type": "array"
-    },
-    {
-      "default": true,
-      "description": "plugins.json 的 `market.check_update_on_startup` 默认值。",
-      "init_only": false,
-      "path": "market.check_update_on_startup",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": 12,
-      "description": "plugins.json 的 `market.check_interval_hours` 默认值。",
-      "init_only": false,
-      "path": "market.check_interval_hours",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 200,
-      "description": "plugins.json 的 `market.local_install_max_mb` 默认值。",
-      "init_only": false,
-      "path": "market.local_install_max_mb",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": true,
-      "description": "plugins.json 的 `market.allow_git_install` 默认值。",
-      "init_only": false,
-      "path": "market.allow_git_install",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": 30,
-      "description": "plugins.json 的 `defaults.request_timeout_seconds` 默认值。",
-      "init_only": false,
-      "path": "defaults.request_timeout_seconds",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 3,
-      "description": "plugins.json 的 `defaults.max_parallel_tasks` 默认值。",
-      "init_only": false,
-      "path": "defaults.max_parallel_tasks",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": false,
-      "description": "plugins.json 的 `defaults.auto_enable_after_install` 默认值。",
-      "init_only": false,
-      "path": "defaults.auto_enable_after_install",
-      "required": true,
-      "type": "boolean"
-    }
-  ],
-  "init_policy": "bootstrap_if_missing",
   "market": {
     "allow_git_install": true,
     "check_interval_hours": 12,
@@ -111,7 +20,5 @@
     ]
   },
   "plugins": {},
-  "schema_version": 1,
-  "target_file": "plugins.json",
-  "template_version": 1
+  "schema_version": 1
 }

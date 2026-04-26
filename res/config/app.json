@@ -3,168 +3,8 @@
     "display_name": "Obsidian Release Tools",
     "locale": "zh-CN",
     "name": "Obsidian Release Tools",
-    "storage": {
-      "platform_draft_vault_path": "./res/vaults/platform_drafts",
-      "system_runtime_db_path": "./res/db/system_runtime.db"
-    },
     "timezone": "Asia/Shanghai"
   },
-  "description": "应用基础配置模板，用于初始化 app.json。",
-  "fields": [
-    {
-      "default": 1,
-      "description": "app.json 的 `schema_version` 默认值。",
-      "init_only": false,
-      "path": "schema_version",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": "Obsidian Release Tools",
-      "description": "应用内部名称，用于日志、服务名和构建标识。",
-      "init_only": false,
-      "path": "app.name",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "Obsidian Release Tools",
-      "description": "app.json 的 `app.display_name` 默认值。",
-      "init_only": false,
-      "path": "app.display_name",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "zh-CN",
-      "description": "app.json 的 `app.locale` 默认值。",
-      "init_only": false,
-      "path": "app.locale",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "Asia/Shanghai",
-      "description": "app.json 的 `app.timezone` 默认值。",
-      "init_only": false,
-      "path": "app.timezone",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./res/config",
-      "description": "app.json 的 `storage.config_root` 默认值。",
-      "init_only": false,
-      "path": "storage.config_root",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./res/template_config",
-      "description": "app.json 的 `storage.template_config_root` 默认值。",
-      "init_only": false,
-      "path": "storage.template_config_root",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./res/db/privacy.db",
-      "description": "隐私数据库路径。",
-      "init_only": false,
-      "path": "storage.privacy_db_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./res/db/system_runtime.db",
-      "description": "平台级系统运行库路径，固定归属 system_runtime.db。",
-      "init_only": false,
-      "path": "storage.system_runtime_db_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./res/vaults/platform_drafts",
-      "description": "平台内置草稿箱仓库路径；未选择用户仓库时作为默认开发运行库。",
-      "init_only": false,
-      "path": "storage.platform_draft_vault_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": ".hack3rxPublisher",
-      "description": "app.json 的 `storage.resource_runtime_dirname` 默认值。",
-      "init_only": false,
-      "path": "storage.resource_runtime_dirname",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "runtime.db",
-      "description": "app.json 的 `storage.runtime_db_filename` 默认值。",
-      "init_only": false,
-      "path": "storage.runtime_db_filename",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "./plugins",
-      "description": "插件扫描目录。",
-      "init_only": false,
-      "path": "storage.plugin_scan_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "app.json 的 `storage.default_browser_path` 默认值。",
-      "init_only": false,
-      "path": "storage.default_browser_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "app.json 的 `storage.vault_path` 默认值。",
-      "init_only": false,
-      "path": "storage.vault_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "",
-      "description": "app.json 的 `storage.attachment_path` 默认值。",
-      "init_only": false,
-      "path": "storage.attachment_path",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": true,
-      "description": "app.json 的 `security.encryption_enabled` 默认值。",
-      "init_only": false,
-      "path": "security.encryption_enabled",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": "AES-256-GCM",
-      "description": "app.json 的 `security.encryption_scheme` 默认值。",
-      "init_only": false,
-      "path": "security.encryption_scheme",
-      "required": true,
-      "type": "string"
-    },
-    {
-      "default": "os_keyring",
-      "description": "app.json 的 `security.secret_key_provider` 默认值。",
-      "init_only": false,
-      "path": "security.secret_key_provider",
-      "required": true,
-      "type": "string"
-    }
-  ],
-  "init_policy": "bootstrap_if_missing",
   "schema_version": 1,
   "security": {
     "encryption_enabled": true,
@@ -174,16 +14,14 @@
   "storage": {
     "attachment_path": "",
     "config_root": "./res/config",
-    "default_browser_path": "G:\\ObsidianReleaseTools\\GitManage\\ObsidianReleaseTools\\{系统根路径}\\lib\\GoogleChromePortable@142.0.7444.135\\GoogleChromePortable.exe",
+    "default_browser_path": "",
     "platform_draft_vault_path": "./res/vaults/platform_drafts",
-    "plugin_scan_path": "custom_plugins",
+    "plugin_scan_path": "./plugins",
     "privacy_db_path": "./res/db/privacy.db",
     "resource_runtime_dirname": ".hack3rxPublisher",
     "runtime_db_filename": "runtime.db",
     "system_runtime_db_path": "./res/db/system_runtime.db",
     "template_config_root": "./res/template_config",
     "vault_path": ""
-  },
-  "target_file": "app.json",
-  "template_version": 1
+  }
 }

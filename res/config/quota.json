@@ -1,154 +1,51 @@
 {
-  "description": "配额管理静态模板与默认阈值模板。",
-  "fields": [
-    {
-      "default": 1,
-      "description": "quota.json 的 `schema_version` 默认值。",
-      "init_only": false,
-      "path": "schema_version",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": true,
-      "description": "quota.json 的 `defaults.quota_limit_enabled` 默认值。",
-      "init_only": false,
-      "path": "defaults.quota_limit_enabled",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": 0,
-      "description": "quota.json 的 `defaults.daily_limit` 默认值。",
-      "init_only": false,
-      "path": "defaults.daily_limit",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 0,
-      "description": "quota.json 的 `defaults.weekly_limit` 默认值。",
-      "init_only": false,
-      "path": "defaults.weekly_limit",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 0,
-      "description": "quota.json 的 `defaults.monthly_limit` 默认值。",
-      "init_only": false,
-      "path": "defaults.monthly_limit",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 7,
-      "description": "quota.json 的 `defaults.default_validity_days` 默认值。",
-      "init_only": false,
-      "path": "defaults.default_validity_days",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 7,
-      "description": "quota.json 的 `warning_rules.time_expiry_days` 默认值。",
-      "init_only": false,
-      "path": "warning_rules.time_expiry_days",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 80,
-      "description": "quota.json 的 `warning_rules.time_usage_percent` 默认值。",
-      "init_only": false,
-      "path": "warning_rules.time_usage_percent",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 20,
-      "description": "quota.json 的 `warning_rules.balance_remaining_count` 默认值。",
-      "init_only": false,
-      "path": "warning_rules.balance_remaining_count",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": 80,
-      "description": "quota.json 的 `warning_rules.balance_usage_percent` 默认值。",
-      "init_only": false,
-      "path": "warning_rules.balance_usage_percent",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": true,
-      "description": "quota.json 的 `strategies.allocation_enabled` 默认值。",
-      "init_only": false,
-      "path": "strategies.allocation_enabled",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": true,
-      "description": "quota.json 的 `strategies.load_balance_enabled` 默认值。",
-      "init_only": false,
-      "path": "strategies.load_balance_enabled",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": false,
-      "description": "quota.json 的 `strategies.auto_migrate_on_expire` 默认值。",
-      "init_only": false,
-      "path": "strategies.auto_migrate_on_expire",
-      "required": true,
-      "type": "boolean"
-    },
-    {
-      "default": [
-        {
-          "code": "time_7",
-          "label": "7 天",
-          "price": 29.9,
-          "quota_value": 7
-        },
-        {
-          "code": "time_30",
-          "label": "30 天",
-          "price": 99.9,
-          "quota_value": 30
-        }
-      ],
-      "description": "quota.json 的 `plan_catalog.renew_time_options` 默认值。",
-      "init_only": false,
-      "path": "plan_catalog.renew_time_options",
-      "required": true,
-      "type": "array"
-    },
-    {
-      "default": [
-        {
-          "code": "balance_50",
-          "label": "50 篇",
-          "price": 19.9,
-          "quota_value": 50
-        },
-        {
-          "code": "balance_200",
-          "label": "200 篇",
-          "price": 69.9,
-          "quota_value": 200
-        }
-      ],
-      "description": "quota.json 的 `plan_catalog.recharge_balance_options` 默认值。",
-      "init_only": false,
-      "path": "plan_catalog.recharge_balance_options",
-      "required": true,
-      "type": "array"
-    }
-  ],
-  "init_policy": "bootstrap_if_missing",
-  "target_file": "quota.json",
-  "template_version": 1
+  "defaults": {
+    "daily_limit": 0,
+    "default_validity_days": 7,
+    "monthly_limit": 0,
+    "quota_limit_enabled": true,
+    "weekly_limit": 0
+  },
+  "plan_catalog": {
+    "recharge_balance_options": [
+      {
+        "code": "balance_50",
+        "label": "50 篇",
+        "price": 19.9,
+        "quota_value": 50
+      },
+      {
+        "code": "balance_200",
+        "label": "200 篇",
+        "price": 69.9,
+        "quota_value": 200
+      }
+    ],
+    "renew_time_options": [
+      {
+        "code": "time_7",
+        "label": "7 天",
+        "price": 29.9,
+        "quota_value": 7
+      },
+      {
+        "code": "time_30",
+        "label": "30 天",
+        "price": 99.9,
+        "quota_value": 30
+      }
+    ]
+  },
+  "schema_version": 1,
+  "strategies": {
+    "allocation_enabled": true,
+    "auto_migrate_on_expire": false,
+    "load_balance_enabled": true
+  },
+  "warning_rules": {
+    "balance_remaining_count": 20,
+    "balance_usage_percent": 80,
+    "time_expiry_days": 7,
+    "time_usage_percent": 80
+  }
 }

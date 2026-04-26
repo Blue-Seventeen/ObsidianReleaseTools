@@ -4,7 +4,7 @@
 
 存储策略：
 1. Markdown 文件：内嵌标识块 (%%marker_name\n{json}\n%%)
-2. 非 Markdown 文件：运行时数据库 ({仓库根路径}/.Hack3rxReleaseTools/runtime.db)
+2. 非 Markdown 文件：运行时数据库 ({仓库根路径}/.hack3rxPublisher/runtime.db)
 
 读取流程：
 1. 判断文件类型

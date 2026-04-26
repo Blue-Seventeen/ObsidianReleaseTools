@@ -19,7 +19,7 @@
 ### 启动 Web 控制台
 
 ```bash
-cd plugins/plugin-test-message-generator
+cd src/test/fixtures/plugins/plugin-test-message-generator
 python app.py
 ```
 
@@ -135,8 +135,8 @@ plugin-test-message-generator/
 │       ├── app.py            # Web 应用
 │       └── templates/
 │           └── index.html    # Web 界面
-└── test/
-    └── test_plugin_smoke.py  # 烟雾测试
+└── manual_tests/
+    └── plugin_smoke.py       # 手动烟雾测试
 ```
 
 ## 工作原理

@@ -23,7 +23,7 @@ def test_config_bootstrap_creates_template_and_formal_config_files(tmp_path: Pat
     assert config["marker_name"] == "Hack3rxReleaseTools"
     assert config["general"]["article_marker_enabled"] is True
     assert config["general"]["article_marker_name"] == "Hack3rxReleaseTools"
-    assert Path(config["runtime_path"]) == (root_path / "res" / "runtime").resolve()
+    assert Path(config["runtime_path"]) == (root_path / "res" / "state").resolve()
     assert Path(config["plugin_scan_path"]) == (root_path / "plugins").resolve()
 
 
@@ -166,7 +166,7 @@ def test_get_merged_runtime_config_uses_expected_precedence(tmp_path: Path) -> N
     assert merged["marker_name"] == "Hack3rxReleaseTools"
     assert Path(merged["vault_path"]) == (root_path / "vault").resolve()
     assert Path(merged["attachment_path"]) == (root_path / "vault" / "assets").resolve()
-    assert Path(merged["runtime_path"]) == (root_path / "res" / "runtime").resolve()
+    assert Path(merged["runtime_path"]) == (root_path / "res" / "state").resolve()
     assert Path(merged["plugin_scan_path"]) == (root_path / "plugins").resolve()
     assert Path(merged["global_config"]["default_browser_path"]) == (root_path / "tools" / "browser" / "chrome.exe").resolve()
     assert merged["browser_path"] == "plugin-browser.exe"

@@ -4,7 +4,7 @@
 
 存储策略：
 - Markdown 文件：内嵌标识块 (%%marker_name\n{json}\n%%)
-- 非 Markdown 文件：运行时数据库 ({仓库根路径}/.Hack3rxReleaseTools/runtime.db)
+- 非 Markdown 文件：运行时数据库 ({仓库根路径}/.hack3rxPublisher/runtime.db)
 """
 
 from datetime import datetime

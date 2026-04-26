@@ -1,111 +1,67 @@
 {
-  "description": "数据分析默认维度模板。",
-  "fields": [
-    {
-      "default": 1,
-      "description": "analytics.json 的 `schema_version` 默认值。",
-      "init_only": false,
-      "path": "schema_version",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": [
-        {
-          "key": "today",
-          "label": "今日"
-        },
-        {
-          "key": "week",
-          "label": "本周"
-        },
-        {
-          "key": "month",
-          "label": "本月"
-        },
-        {
-          "key": "year",
-          "label": "全年"
-        },
-        {
-          "key": "all",
-          "label": "全部"
-        }
-      ],
-      "description": "analytics.json 的 `meta.periods` 默认值。",
-      "init_only": false,
-      "path": "meta.periods",
-      "required": true,
-      "type": "array"
-    },
-    {
-      "default": [
-        {
-          "key": "read",
-          "label": "阅读"
-        },
-        {
-          "key": "publish",
-          "label": "发布量"
-        },
-        {
-          "key": "engagement",
-          "label": "互动转化率"
-        },
-        {
-          "key": "fans",
-          "label": "粉丝变化"
-        },
-        {
-          "key": "revenue",
-          "label": "收益"
-        }
-      ],
-      "description": "analytics.json 的 `meta.metrics` 默认值。",
-      "init_only": false,
-      "path": "meta.metrics",
-      "required": true,
-      "type": "array"
-    },
-    {
-      "default": [
-        {
-          "key": "read",
-          "label": "按阅读排序"
-        },
-        {
-          "key": "engagement",
-          "label": "按互动排序"
-        },
-        {
-          "key": "revenue",
-          "label": "按收益排序"
-        }
-      ],
-      "description": "analytics.json 的 `meta.ranking_metrics` 默认值。",
-      "init_only": false,
-      "path": "meta.ranking_metrics",
-      "required": true,
-      "type": "array"
-    },
-    {
-      "default": 30,
-      "description": "analytics.json 的 `tag_analysis.top_n` 默认值。",
-      "init_only": false,
-      "path": "tag_analysis.top_n",
-      "required": true,
-      "type": "integer"
-    },
-    {
-      "default": "day",
-      "description": "analytics.json 的 `tag_analysis.snapshot_granularity` 默认值。",
-      "init_only": false,
-      "path": "tag_analysis.snapshot_granularity",
-      "required": true,
-      "type": "string"
-    }
-  ],
-  "init_policy": "bootstrap_if_missing",
-  "target_file": "analytics.json",
-  "template_version": 1
+  "meta": {
+    "metrics": [
+      {
+        "key": "read",
+        "label": "阅读"
+      },
+      {
+        "key": "publish",
+        "label": "发布量"
+      },
+      {
+        "key": "engagement",
+        "label": "互动转化率"
+      },
+      {
+        "key": "fans",
+        "label": "粉丝变化"
+      },
+      {
+        "key": "revenue",
+        "label": "收益"
+      }
+    ],
+    "periods": [
+      {
+        "key": "today",
+        "label": "今日"
+      },
+      {
+        "key": "week",
+        "label": "本周"
+      },
+      {
+        "key": "month",
+        "label": "本月"
+      },
+      {
+        "key": "year",
+        "label": "全年"
+      },
+      {
+        "key": "all",
+        "label": "全部"
+      }
+    ],
+    "ranking_metrics": [
+      {
+        "key": "read",
+        "label": "按阅读排序"
+      },
+      {
+        "key": "engagement",
+        "label": "按互动排序"
+      },
+      {
+        "key": "revenue",
+        "label": "按收益排序"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "tag_analysis": {
+    "snapshot_granularity": "day",
+    "top_n": 30
+  }
 }

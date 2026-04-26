@@ -41,9 +41,10 @@ class TestPlatformServicesAssembly:
         assert services.system_runtime_db is None
         assert services.runtime_db is None
 
-    def test_build_services_with_config_overrides(self):
+    def test_build_services_with_config_overrides(self, tmp_path):
         """Test building services with configuration overrides."""
         services = build_platform_services(
+            root_path=tmp_path,
             config_overrides={"plugin_scan_path": "test_plugins"},
         )
 
@@ -120,9 +121,12 @@ class TestFlaskAppIntegration:
         assert services is not None
         assert services.config is not None
 
-    def test_create_app_with_custom_config(self):
+    def test_create_app_with_custom_config(self, tmp_path):
         """Test creating app with custom service configuration."""
-        app = create_app(service_config_overrides={"plugin_scan_path": "custom_plugins"})
+        app = create_app(
+            root_path=tmp_path,
+            service_config_overrides={"plugin_scan_path": "custom_plugins"},
+        )
 
         services = get_app_services(app)
         global_config = services.config.get_global_config()
@@ -130,14 +134,15 @@ class TestFlaskAppIntegration:
         # Check that custom config was applied
         assert "custom_plugins" in global_config.get("plugin_scan_path", "")
 
-    def test_missing_custom_plugin_scan_path_falls_back_to_bundled_plugins(self):
+    def test_missing_custom_plugin_scan_path_falls_back_to_bundled_plugins(self, tmp_path):
         """A stale custom plugin path must not hide bundled plugins."""
-        repo_root = Path(__file__).resolve().parents[3]
-
-        app = create_app(service_config_overrides={"plugin_scan_path": "custom_plugins"})
+        app = create_app(
+            root_path=tmp_path,
+            service_config_overrides={"plugin_scan_path": "custom_plugins"},
+        )
         services = get_app_services(app)
 
-        assert Path(services.plugin_manager.plugins_root) == repo_root / "plugins"
+        assert Path(services.plugin_manager.plugins_root) == tmp_path / "plugins"
 
 
 class TestDatabaseIntegration:

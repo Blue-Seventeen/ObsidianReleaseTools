@@ -17,8 +17,8 @@ from uuid import uuid4
 def _get_storage_path() -> Path:
     """Get the path to the shared message storage file."""
     # Use a fixed location relative to the plugin directory
-    # shared_queue.py is in: plugins/plugin-test-message-generator/src/
-    # We want: plugins/plugin-test-message-generator/data/
+    # shared_queue.py is in: src/test/fixtures/plugins/plugin-test-message-generator/src/
+    # We want: src/test/fixtures/plugins/plugin-test-message-generator/data/
     plugin_dir = Path(__file__).resolve().parent.parent  # Go up from src/ to plugin dir
     data_dir = plugin_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 """
 元数据仓库 - 非 Markdown 文件的数据库存储
 
-运行时数据库位置：{仓库根路径}/.Hack3rxReleaseTools/runtime.db
+运行时数据库位置：{仓库根路径}/.hack3rxPublisher/runtime.db
 数据库跟着仓库走，每个资源仓库有独立的运行时数据库。
 """
 
@@ -95,7 +95,7 @@ class MetadataRepository:
             repository_path: 资源仓库根路径
         """
         self.repository_path = Path(repository_path)
-        self.db_dir = self.repository_path / ".Hack3rxReleaseTools"
+        self.db_dir = self.repository_path / ".hack3rxPublisher"
         self.db_path = self.db_dir / "runtime.db"
         self._conn: sqlite3.Connection | None = None
 

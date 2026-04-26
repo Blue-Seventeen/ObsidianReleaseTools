@@ -14,15 +14,15 @@ from src.main.infra.db import SQLiteDatabase
 
 @pytest.fixture
 def analytics_db(tmp_path: Path) -> SQLiteDatabase:
-    """Create a test analytics database with full schema.
+    """Create a test repository runtime database with full analytics schema.
 
     Args:
         tmp_path: Temporary path fixture
 
     Returns:
-        Database instance with analytics schema
+        Runtime database instance with analytics schema
     """
-    db_path = tmp_path / "test_analytics.db"
+    db_path = tmp_path / "test_runtime.db"
 
     # Use the actual schema file
     schema_path = (
