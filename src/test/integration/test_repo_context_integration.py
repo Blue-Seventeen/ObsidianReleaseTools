@@ -41,8 +41,9 @@ class TestRepoContextIntegration:
         app = Flask(__name__)
         services = init_app_services(app)
 
-        # Services should be created but context may be None
-        assert services.repo_context is None
+        # Without a user vault, services use the built-in platform draft vault.
+        assert services.repo_context is not None
+        assert services.repo_context.source == "platform_draft_vault"
         assert services.runtime_selector is not None
 
     def test_get_runtime_selector_from_app(self, tmp_path: Path):

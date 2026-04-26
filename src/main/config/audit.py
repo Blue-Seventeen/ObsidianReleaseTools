@@ -5,6 +5,9 @@ This module provides:
 - Backup creation and restoration
 - Operation log recording
 - Audit trail for compliance
+
+The audit tables are stored in ``res/db/system_runtime.db``. The legacy
+``res/runtime/audit.db`` file is no longer the authoritative store.
 """
 
 from __future__ import annotations
@@ -118,7 +121,7 @@ class BackupMetadata:
         }
 
 
-# Audit database schema
+# Audit schema fragment stored in system_runtime.db
 _AUDIT_DB_SCHEMA = """
 -- Audit log table
 CREATE TABLE IF NOT EXISTS audit_log (

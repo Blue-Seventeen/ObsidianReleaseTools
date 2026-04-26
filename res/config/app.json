@@ -4,7 +4,8 @@
     "locale": "zh-CN",
     "name": "Obsidian Release Tools",
     "storage": {
-      "system_runtime_db_path": "{仓库根路径}/.hack3rxPublisher/data/"
+      "platform_draft_vault_path": "./res/vaults/platform_drafts",
+      "system_runtime_db_path": "./res/db/system_runtime.db"
     },
     "timezone": "Asia/Shanghai"
   },
@@ -76,9 +77,17 @@
     },
     {
       "default": "./res/db/system_runtime.db",
-      "description": "项目级共享运行库路径。",
+      "description": "平台级系统运行库路径，固定归属 system_runtime.db。",
       "init_only": false,
       "path": "storage.system_runtime_db_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "./res/vaults/platform_drafts",
+      "description": "平台内置草稿箱仓库路径；未选择用户仓库时作为默认开发运行库。",
+      "init_only": false,
+      "path": "storage.platform_draft_vault_path",
       "required": true,
       "type": "string"
     },
@@ -166,11 +175,12 @@
     "attachment_path": "",
     "config_root": "./res/config",
     "default_browser_path": "G:\\ObsidianReleaseTools\\GitManage\\ObsidianReleaseTools\\{系统根路径}\\lib\\GoogleChromePortable@142.0.7444.135\\GoogleChromePortable.exe",
-    "plugin_scan_path": "G:\\ObsidianReleaseTools\\GitManage\\ObsidianReleaseTools\\plugins",
+    "platform_draft_vault_path": "./res/vaults/platform_drafts",
+    "plugin_scan_path": "custom_plugins",
     "privacy_db_path": "./res/db/privacy.db",
     "resource_runtime_dirname": ".hack3rxPublisher",
     "runtime_db_filename": "runtime.db",
-    "system_runtime_db_path": "{仓库根路径}/.Hack3rxReleaseTools/",
+    "system_runtime_db_path": "./res/db/system_runtime.db",
     "template_config_root": "./res/template_config",
     "vault_path": ""
   },

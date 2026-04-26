@@ -7,7 +7,7 @@ the task queue page and related `/api/publish/*` endpoints while plugins and
 the final task adapter are still being completed.
 
 Default target database:
-    res/runtime/runtime.db
+    res/vaults/platform_drafts/.hack3rxPublisher/runtime.db
 
 Supported actions:
     seed   - Clear previous demo data and insert a fresh dataset
@@ -28,7 +28,7 @@ from typing import Any
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DB_PATH = PROJECT_ROOT / "res" / "runtime" / "runtime.db"
+DEFAULT_DB_PATH = PROJECT_ROOT / "res" / "vaults" / "platform_drafts" / ".hack3rxPublisher" / "runtime.db"
 
 DEMO_REPO_ID = "tq_demo_repo"
 DEMO_REPO_NAME = "Task Queue Demo Repo"

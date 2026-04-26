@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import shutil
 from typing import Any
 
 from src.main.config.audit import AuditAction, AuditCategory, BackupManager, ConfigAuditor
@@ -36,6 +37,7 @@ from src.main.config.runtime_state import (
     get_storage_stats,
 )
 from src.main.config.schema import get_project_root
+from src.main.infra.migration import initialize_system_runtime_db
 
 
 def _coerce_mapping(payload: Any) -> dict[str, Any]:
@@ -73,25 +75,115 @@ class ConfigService:
         self._auditor: ConfigAuditor | None = None
         self._backup_manager: BackupManager | None = None
 
+    def _get_system_runtime_db_path(self) -> Path:
+        """Return and initialize the authoritative system runtime database.
+
+        Configuration audit and backup metadata were historically stored in
+        ``res/runtime/audit.db``. That legacy path is read-only for import.
+        They now share the platform-level
+        ``res/db/system_runtime.db`` with plugin/runtime metadata.
+        """
+
+        db_dir = get_resource_root(self.root_path) / "db"
+        db_dir.mkdir(parents=True, exist_ok=True)
+        system_runtime_db_path = db_dir / "system_runtime.db"
+        legacy_system_runtime_db_path = get_resource_root(self.root_path) / "runtime" / "system_runtime.db"
+        if legacy_system_runtime_db_path.exists() and not system_runtime_db_path.exists():
+            shutil.copy2(legacy_system_runtime_db_path, system_runtime_db_path)
+        initialize_system_runtime_db(system_runtime_db_path)
+        self._migrate_legacy_audit_db(system_runtime_db_path)
+        return system_runtime_db_path
+
+    def _migrate_legacy_audit_db(self, system_runtime_db_path: Path) -> None:
+        """Best-effort copy from the legacy audit.db into system_runtime.db."""
+
+        legacy_audit_db_path = get_resource_root(self.root_path) / "runtime" / "audit.db"
+        if not legacy_audit_db_path.exists():
+            return
+        if legacy_audit_db_path.resolve(strict=False) == system_runtime_db_path.resolve(strict=False):
+            return
+
+        try:
+            import sqlite3
+
+            source_uri = f"file:{legacy_audit_db_path.as_posix()}?mode=ro"
+            with sqlite3.connect(source_uri, uri=True) as source, sqlite3.connect(system_runtime_db_path) as target:
+                source.row_factory = sqlite3.Row
+                target.row_factory = sqlite3.Row
+
+                def table_exists(table_name: str) -> bool:
+                    row = source.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                        (table_name,),
+                    ).fetchone()
+                    return row is not None
+
+                def copy_table(table_name: str, columns: list[str]) -> None:
+                    if not table_exists(table_name):
+                        return
+                    column_sql = ", ".join(columns)
+                    placeholders = ", ".join("?" for _ in columns)
+                    rows = source.execute(f"SELECT {column_sql} FROM {table_name}").fetchall()
+                    if not rows:
+                        return
+                    target.executemany(
+                        f"INSERT OR IGNORE INTO {table_name} ({column_sql}) VALUES ({placeholders})",
+                        [tuple(row[column] for column in columns) for row in rows],
+                    )
+
+                copy_table(
+                    "audit_log",
+                    [
+                        "id",
+                        "timestamp",
+                        "action",
+                        "category",
+                        "resource_id",
+                        "user",
+                        "changes",
+                        "old_values",
+                        "new_values",
+                        "ip_address",
+                        "user_agent",
+                        "success",
+                        "error_message",
+                    ],
+                )
+                copy_table(
+                    "backup_metadata",
+                    [
+                        "backup_id",
+                        "created_at",
+                        "version",
+                        "description",
+                        "file_count",
+                        "total_size_bytes",
+                        "config_files",
+                        "includes_global_config",
+                        "includes_plugin_configs",
+                        "includes_accounts",
+                    ],
+                )
+                target.commit()
+        except Exception:
+            # Legacy audit migration must never block settings startup.
+            return
+
     @property
     def auditor(self) -> ConfigAuditor:
         """Get or create the configuration auditor."""
         if self._auditor is None:
-            from src.main.config.loader import get_default_config_store_path
-            runtime_dir = get_resource_root(self.root_path) / "runtime"
-            runtime_dir.mkdir(parents=True, exist_ok=True)
-            audit_db_path = runtime_dir / "audit.db"
-            self._auditor = ConfigAuditor(audit_db_path)
+            self._auditor = ConfigAuditor(self._get_system_runtime_db_path())
         return self._auditor
 
     @property
     def backup_manager(self) -> BackupManager:
         """Get or create the backup manager."""
         if self._backup_manager is None:
-            runtime_dir = get_resource_root(self.root_path) / "runtime"
-            backup_dir = runtime_dir / "backups"
+            state_dir = get_resource_root(self.root_path) / "state"
+            backup_dir = state_dir / "backups"
             self._backup_manager = BackupManager(
-                db_path=str(runtime_dir / "audit.db"),
+                db_path=str(self._get_system_runtime_db_path()),
                 backup_dir=backup_dir,
                 auditor=self.auditor,
             )
@@ -658,4 +750,3 @@ class ConfigService:
         """Get set of sensitive field paths."""
         from src.main.config.metadata import get_sensitive_fields
         return get_sensitive_fields()
-

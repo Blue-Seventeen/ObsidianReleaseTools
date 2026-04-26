@@ -1,17 +1,30 @@
 @echo off
+setlocal
 REM Electron Start Script - Windows
+
+pushd "%~dp0" >nul
 
 echo ====================================
 echo Starting Obsidian Publisher
 echo ====================================
 echo.
 
-REM Check if node_modules exists
-if not exist "node_modules\" (
+where npm >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] npm was not found. Please install Node.js first.
+    echo Download: https://nodejs.org/
+    echo.
+    pause
+    popd >nul
+    exit /b 1
+)
+
+REM Check if dependencies are installed.
+if not exist "node_modules\.bin\electron.cmd" (
     echo [INFO] First run, installing dependencies...
-    call install_electron.bat
-    if %ERRORLEVEL% NEQ 0 (
-        pause
+    call "%~dp0install_electron.bat"
+    if errorlevel 1 (
+        popd >nul
         exit /b 1
     )
 )
@@ -21,8 +34,13 @@ echo.
 
 call npm run electron
 
-if %ERRORLEVEL% NEQ 0 (
+if errorlevel 1 (
     echo.
     echo [ERROR] Failed to start
     pause
+    popd >nul
+    exit /b 1
 )
+
+popd >nul
+endlocal

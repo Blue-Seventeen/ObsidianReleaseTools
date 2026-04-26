@@ -48,8 +48,8 @@ from src.main.migration.compatibility_bridge import LegacyReadBridge, LegacyWrit
 # 配置兼容桥
 bridge_config = BridgeConfig(
     target_first_read=True,  # 优先读目标态
-    dual_write_legacy=True,   # 双写目标态和 legacy
-    projection_enabled=True  # 生成 legacy 投影文件
+    dual_write_legacy=False,  # legacy 目录只读导入，不再双写
+    projection_enabled=False  # 不再生成 res/runtime legacy 投影文件
 )
 
 # 创建读桥
@@ -94,7 +94,7 @@ context = MigrationContext.create()
 # 初始化数据库（在生产环境中需要在适当位置调用）
 context.privacy_db = SQLiteDatabase("res/db/privacy.db")
 context.system_runtime_db = SQLiteDatabase("res/db/system_runtime.db")
-context.runtime_db = SQLiteDatabase("res/db/runtime.db")
+context.runtime_db = SQLiteDatabase("res/vaults/platform_drafts/.hack3rxPublisher/runtime.db")
 ```
 
 ### 2. Dry-run 检查

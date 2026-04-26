@@ -49,6 +49,42 @@
   - `callback_name`
   - `callback_payload`
 
+### 1.4 数据库职责规则
+
+本节是数据库职责的唯一口径。后续模块文档、实现代码和迁移脚本如有冲突，以本节为准。
+
+平台只保留三类核心 SQLite 数据库：
+
+| 数据库 | 默认位置 | 唯一职责 |
+| --- | --- | --- |
+| `privacy.db` | `res/db/privacy.db` | 账号、凭据、会话、订阅、配额等敏感或隐私数据 |
+| `system_runtime.db` | `res/db/system_runtime.db` | 平台自身运行态、插件扫描/安装/市场/更新状态、插件白名单、插件安装日志、配置审计、配置备份元数据 |
+| `runtime.db` | 开发 fallback 为 `res/vaults/platform_drafts/.hack3rxPublisher/runtime.db`；真实仓库为 `{vault}/.hack3rxPublisher/runtime.db` | 某个 Obsidian 仓库的文章、目录规则、发布任务、发布记录、插件消息、分析数据 |
+
+数据库边界：
+
+- `plugins.db` 已废弃，`plugin_whitelist` 与 `plugin_install_logs` 归入 `system_runtime.db`。
+- `audit.db` 已废弃，`audit_log` 与 `backup_metadata` 归入 `system_runtime.db`；普通运行日志仍写入 `res/logs/`，不进入数据库。
+- `res/vaults/platform_drafts/.hack3rxPublisher/runtime.db` 只是未选中真实仓库时的开发 fallback，不是正式用户仓库主库。
+- `res/vaults/platform_drafts/` 是平台内置草稿箱仓库，按普通 Obsidian 仓库处理；其运行库固定为 `res/vaults/platform_drafts/.hack3rxPublisher/runtime.db`，不再额外维护 `dev_runtime.db`。
+- `res/state/` 只承载非数据库运行态文件，例如 locks、snapshots、配置备份文件；配置备份元数据仍写入 `system_runtime.db`。
+ç½®å¤ä»½æä»¶ï¼é
+ç½®å¤ä»½å
+æ°æ®ä»åå
+¥ `system_runtime.db`ã
+- `res/runtime/` 已降级为历史兼容目录：只允许迁移器读取旧 `accounts.json`、`platform_config.json`、`audit.db`、`system_runtime.db`，新代码不得写入该目录。
+¼å®¹ç®å½ï¼åªå
+è®¸è¿ç§»å¨è¯»åæ§ `accounts.json`ã`platform_config.json`ã`audit.db`ã`system_runtime.db`ï¼æ°ä»£ç ä¸å¾åå
+¥è¯¥ç®å½ã
+- `res/runtime/accounts.json` 已迁入 `privacy.db`；账号元数据、凭据、会话的权威来源均为 `res/db/privacy.db`。
+¥ `privacy.db`ï¼è´¦å·å
+æ°æ®ãå­æ®ãä¼è¯çæå¨æ¥æºåä¸º `res/db/privacy.db`ã
+- `res/runtime/platform_config.json` 已迁入 `res/config/*.json`；平台配置权威来源为 `res/config/`。
+¥ `res/config/*.json`ï¼å¹³å°é
+ç½®æå¨æ¥æºä¸º `res/config/`ã
+- 仓库级数据必须优先落到当前 `RepoContext.runtime_db_path` 指向的 `runtime.db`。
+- 系统级运行态不得写入仓库级 `runtime.db`；仓库文章/发布/分析事实不得写入 `system_runtime.db`。
+
 ## 2. 插件入口必需方法
 
 平台侧默认插件入口对象存在以下方法：

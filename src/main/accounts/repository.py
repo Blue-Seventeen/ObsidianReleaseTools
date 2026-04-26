@@ -10,6 +10,12 @@ from src.main.config.schema import get_resource_root
 
 
 def get_default_account_store_path(root_path: Path | None = None) -> Path:
+    """Return the legacy JSON account store path.
+
+    New platform services use ``res/db/privacy.db``. This path is kept only for
+    read-only import/fallback utilities and explicit legacy tests.
+    """
+
     return get_resource_root(root_path) / "runtime" / "accounts.json"
 
 

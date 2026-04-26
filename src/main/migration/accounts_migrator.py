@@ -7,8 +7,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 import json
-import hashlib
 
+from src.main.accounts.models import AccountRecord
+from src.main.accounts.privacy_repository import AccountPrivacyRepository
 from src.main.accounts.repository import AccountRepository
 from src.main.config.schema import get_resource_root
 from src.main.infra.db import SQLiteDatabase
@@ -178,51 +179,30 @@ class AccountsMigrator(BaseMigrator):
             credential_info = self._classify_credentials(credentials)
             self.stats.credential_classifications[f"{plugin_id}:{account_id}"] = credential_info
 
-            # Insert account record
+            # Insert account record. Use AccountPrivacyRepository so migrated
+            # credentials/sessions follow the same encrypted path as normal
+            # account writes; legacy accounts.json remains read-only.
             if not self.dry_run:
-                self.context.privacy_db.execute(
-                    """
-                    INSERT OR REPLACE INTO accounts
-                    (account_id, plugin_id, platform_id, display_name, account_handle,
-                     author_name, primary_login_method, is_default, priority_code,
-                     status, template_id, account_config_json, advanced_json, tags_json,
-                     quota_group_id, last_login_at, last_sync_at, last_publish_at,
-                     created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        account_record["account_id"],
-                        account_record["plugin_id"],
-                        account_record["platform_id"],
-                        account_record["display_name"],
-                        account_record["account_handle"],
-                        account_record["author_name"],
-                        account_record["primary_login_method"],
-                        account_record["is_default"],
-                        account_record["priority_code"],
-                        account_record["status"],
-                        account_record["template_id"],
-                        account_record["account_config_json"],
-                        account_record["advanced_json"],
-                        account_record["tags_json"],
-                        account_record["quota_group_id"],
-                        account_record["last_login_at"],
-                        account_record["last_sync_at"],
-                        account_record["last_publish_at"],
-                        account_record["created_at"],
-                        account_record["updated_at"]
+                privacy_repo = AccountPrivacyRepository(self.context.privacy_db.path)
+                privacy_repo.save_account(
+                    AccountRecord(
+                        account_id=account_record["account_id"],
+                        plugin_id=account_record["plugin_id"],
+                        display_name=account_record["display_name"],
+                        description=str(account_data.get("description") or ""),
+                        is_default=bool(account_record["is_default"]),
+                        config=config,
+                        credentials=credentials,
+                        session_summary=session_summary,
+                        created_at=account_record["created_at"],
+                        updated_at=account_record["updated_at"],
                     )
                 )
+                if account_record["is_default"]:
+                    privacy_repo.set_default_account(plugin_id, account_id)
 
                 # Insert login methods
                 self._insert_login_methods(account_id, credentials, config)
-
-                # Insert credentials
-                self._insert_credentials(account_id, credentials)
-
-                # Insert session
-                if session_summary:
-                    self._insert_session(account_id, session_summary, credentials)
 
             # Track unhandled fields
             unhandled_fields = self._find_unhandled_fields(account_data)

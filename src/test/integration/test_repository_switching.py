@@ -363,7 +363,7 @@ class TestContextFallback:
         assert selector.is_context_active()
         context = selector.get_context()
         assert context.source == "vault_fallback"
-        assert vault_path in context.repo_root or str(vault_path) == context.repo_root
+        assert str(vault_path) in context.repo_root or str(vault_path) == context.repo_root
 
     def test_context_from_services(self, tmp_path: Path) -> None:
         """Test services can create context from config."""
@@ -380,8 +380,8 @@ class TestContextFallback:
         if services.repo_context:
             assert services.repo_context.source == "vault_fallback"
 
-    def test_no_context_without_vault(self, tmp_path: Path) -> None:
-        """Test that no context is created without vault path."""
+    def test_platform_draft_context_without_vault(self, tmp_path: Path) -> None:
+        """Test that the built-in draft vault is used without a user vault."""
         reset_selector()
 
         services = build_platform_services(
@@ -389,12 +389,12 @@ class TestContextFallback:
             # No vault_path configured
         )
 
-        # Should not have active context
+        # Should have active platform draft context
         selector = get_selector()
-        assert not selector.is_context_active()
-
-        # Services may not have repo_context
-        # (This is expected behavior when no vault is configured)
+        assert selector.is_context_active()
+        assert services.repo_context is not None
+        assert services.repo_context.source == "platform_draft_vault"
+        assert Path(services.repo_context.repo_root) == tmp_path / "res" / "vaults" / "platform_drafts"
 
 
 class TestContextDataIsolation:

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
-from uuid import uuid4
+from typing import Any, Iterable, Mapping
 
-from src.main.accounts.models import AccountRecord
+from src.main.accounts.models import AccountRecord, ActiveAccountPointer
 from src.main.common.crypto import (
     ENCRYPTION_SCHEME,
     KEY_VERSION,
@@ -18,6 +18,7 @@ from src.main.common.crypto import (
 )
 from src.main.infra.db import SQLiteDatabase
 from src.main.config.schema import get_resource_root
+from src.main.infra.migration import initialize_privacy_db
 
 
 class AccountPrivacyRepository:
@@ -25,10 +26,16 @@ class AccountPrivacyRepository:
 
     def __init__(self, db_path: str | Path | None = None) -> None:
         if db_path:
-            self._db = SQLiteDatabase(db_path)
+            resolved_db_path = Path(db_path)
         else:
             resource_root = get_resource_root()
-            self._db = SQLiteDatabase(resource_root / "db" / "privacy.db")
+            resolved_db_path = resource_root / "db" / "privacy.db"
+
+        # privacy.db is now the authoritative account store. Keep repository
+        # construction self-contained so direct services/tests do not operate
+        # on an uninitialized SQLite file.
+        initialize_privacy_db(resolved_db_path)
+        self._db = SQLiteDatabase(resolved_db_path)
 
     def save_account(self, account: AccountRecord) -> AccountRecord:
         """Save or update account in privacy database."""
@@ -36,6 +43,10 @@ class AccountPrivacyRepository:
         config = account.config or {}
         credentials = account.credentials or {}
         session_summary = account.session_summary or {}
+
+        account_config = self._extract_account_config(config)
+        if account.description:
+            account_config.setdefault("_description", account.description)
 
         # Prepare account record for database
         account_data = {
@@ -50,7 +61,7 @@ class AccountPrivacyRepository:
             "priority_code": config.get("priority_code", "normal"),
             "status": config.get("status", "offline"),
             "template_id": config.get("template_id"),
-            "account_config_json": json.dumps(self._extract_account_config(config)),
+            "account_config_json": json.dumps(account_config),
             "advanced_json": json.dumps(config.get("advanced", {})),
             "tags_json": json.dumps(config.get("tags", [])),
             "quota_group_id": config.get("quota_group_id"),
@@ -122,6 +133,11 @@ class AccountPrivacyRepository:
         tags = json.loads(row.get("tags_json", "[]"))
 
         config.update(advanced)
+        description = str(config.pop("_description", "") or "")
+        if row.get("account_handle"):
+            config.setdefault("account_handle", row.get("account_handle"))
+        if row.get("author_name"):
+            config.setdefault("author_name", row.get("author_name"))
         config["tags"] = tags
         config["priority_code"] = row.get("priority_code", "normal")
         config["status"] = row.get("status", "offline")
@@ -135,6 +151,7 @@ class AccountPrivacyRepository:
             account_id=row["account_id"],
             plugin_id=row["plugin_id"],
             display_name=row["display_name"],
+            description=description,
             is_default=bool(row.get("is_default", 0)),
             config=config,
             credentials={},  # Credentials loaded separately
@@ -160,6 +177,12 @@ class AccountPrivacyRepository:
 
     def delete_account(self, plugin_id: str, account_id: str) -> bool:
         """Delete account from privacy database."""
+        # SQLite foreign keys are connection-local; delete dependents
+        # explicitly so credentials/sessions do not linger if the connection
+        # did not have PRAGMA foreign_keys enabled.
+        self._db.execute("DELETE FROM account_credentials WHERE account_id = ?", (account_id,))
+        self._db.execute("DELETE FROM account_sessions WHERE account_id = ?", (account_id,))
+        self._db.execute("DELETE FROM account_login_methods WHERE account_id = ?", (account_id,))
         self._db.execute(
             "DELETE FROM accounts WHERE plugin_id = ? AND account_id = ?",
             (plugin_id, account_id)
@@ -427,9 +450,244 @@ class AccountPrivacyRepository:
         session = self.get_session(account_id)
 
         # Return new record with credentials populated
-        from dataclasses import replace
         return replace(
             account,
             credentials=credentials,
             session_summary=session,
         )
+
+
+class PrivacyAccountRepository:
+    """AccountRepository-compatible adapter backed by privacy.db.
+
+    This is the platform-side cutover point: account metadata, credentials and
+    sessions are stored in ``res/db/privacy.db``. ``res/runtime/accounts.json``
+    is only a legacy import source and is no longer written by normal services.
+    """
+
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        *,
+        privacy_repository: AccountPrivacyRepository | None = None,
+    ) -> None:
+        self.privacy_repository = privacy_repository or AccountPrivacyRepository(db_path)
+        self._db = self.privacy_repository._db
+
+    def _default_payload(self) -> dict[str, Any]:
+        return {"accounts": {}, "active_accounts": {}}
+
+    def _plugin_ids(self) -> list[str]:
+        rows = self._db.fetch_all("SELECT DISTINCT plugin_id FROM accounts ORDER BY plugin_id")
+        return [str(row["plugin_id"]) for row in rows]
+
+    def load(self) -> dict[str, Any]:
+        payload = self._default_payload()
+        for plugin_id in self._plugin_ids():
+            records = self.list_by_plugin(plugin_id)
+            payload["accounts"][plugin_id] = {
+                record.account_id: record.to_dict_for_json()
+                for record in records
+            }
+            active = self.get_active(plugin_id)
+            if active:
+                payload["active_accounts"][plugin_id] = active.to_dict()
+        return payload
+
+    def save(self, payload: Mapping[str, Any]) -> None:
+        accounts = dict(payload.get("accounts") or {})
+        active_accounts = dict(payload.get("active_accounts") or {})
+        for plugin_id, plugin_accounts in accounts.items():
+            records = [
+                AccountRecord.from_mapping(record)
+                for record in dict(plugin_accounts or {}).values()
+            ]
+            self.replace_plugin_accounts(str(plugin_id), records)
+        for plugin_id, pointer in active_accounts.items():
+            account_id = str(dict(pointer or {}).get("account_id") or "").strip()
+            if account_id:
+                self.set_active(str(plugin_id), account_id)
+
+    def list_by_plugin(self, plugin_id: str) -> list[AccountRecord]:
+        return self.privacy_repository.list_accounts_by_plugin(plugin_id)
+
+    def get(self, plugin_id: str, account_id: str) -> AccountRecord | None:
+        return self.privacy_repository.get_account_with_credentials(plugin_id, account_id)
+
+    def upsert(self, record: AccountRecord) -> AccountRecord:
+        self.privacy_repository.save_account(record)
+        if record.is_default or self.get_active(record.plugin_id) is None:
+            self.set_active(record.plugin_id, record.account_id)
+        return record
+
+    def replace_plugin_accounts(self, plugin_id: str, records: Iterable[AccountRecord]) -> None:
+        incoming = list(records)
+        incoming_ids = {record.account_id for record in incoming}
+        existing_ids = {
+            str(row["account_id"])
+            for row in self._db.fetch_all(
+                "SELECT account_id FROM accounts WHERE plugin_id = ?",
+                (plugin_id,),
+            )
+        }
+        for account_id in sorted(existing_ids - incoming_ids):
+            self.privacy_repository.delete_account(plugin_id, account_id)
+
+        for record in incoming:
+            self.privacy_repository.save_account(record)
+
+        default_record = next((record for record in incoming if record.is_default), None)
+        if default_record is None and incoming:
+            default_record = incoming[0]
+        if default_record is not None:
+            self.set_active(plugin_id, default_record.account_id)
+        else:
+            self.clear_active(plugin_id)
+
+    def get_active(self, plugin_id: str) -> ActiveAccountPointer | None:
+        row = self._db.fetch_one(
+            """
+            SELECT plugin_id, account_id, updated_at
+            FROM accounts
+            WHERE plugin_id = ? AND is_default = 1
+            ORDER BY updated_at DESC, account_id ASC
+            LIMIT 1
+            """,
+            (plugin_id,),
+        )
+        if row is None:
+            return None
+        activated_at = str(row.get("updated_at") or ActiveAccountPointer(plugin_id=plugin_id, account_id=str(row["account_id"])).activated_at)
+        return ActiveAccountPointer(
+            plugin_id=str(row["plugin_id"]),
+            account_id=str(row["account_id"]),
+            activated_at=activated_at,
+        )
+
+    def set_active(self, plugin_id: str, account_id: str, *, activated_at: str | None = None) -> ActiveAccountPointer:
+        pointer = ActiveAccountPointer(
+            plugin_id=plugin_id,
+            account_id=account_id,
+            activated_at=activated_at or ActiveAccountPointer(plugin_id=plugin_id, account_id=account_id).activated_at,
+        )
+        self._db.execute("UPDATE accounts SET is_default = 0 WHERE plugin_id = ?", (plugin_id,))
+        self._db.execute(
+            "UPDATE accounts SET is_default = 1, updated_at = ? WHERE plugin_id = ? AND account_id = ?",
+            (pointer.activated_at, plugin_id, account_id),
+        )
+        return pointer
+
+    def clear_active(self, plugin_id: str) -> None:
+        self._db.execute("UPDATE accounts SET is_default = 0 WHERE plugin_id = ?", (plugin_id,))
+
+    def dump(self) -> dict[str, Any]:
+        return self.load()
+
+
+def import_legacy_accounts_json(
+    legacy_path: str | Path,
+    *,
+    db_path: str | Path | None = None,
+    repository: PrivacyAccountRepository | None = None,
+) -> dict[str, Any]:
+    """Import legacy ``accounts.json`` into privacy.db without writing JSON back.
+
+    The importer is intentionally idempotent and conservative:
+    existing encrypted credentials/sessions are preserved when the legacy JSON
+    only contains redacted metadata, and duplicate global ``account_id`` values
+    that already belong to another plugin are skipped rather than overwriting.
+    """
+
+    source_path = Path(legacy_path)
+    stats: dict[str, Any] = {
+        "source": str(source_path),
+        "source_exists": source_path.exists(),
+        "plugins": 0,
+        "total_accounts": 0,
+        "imported_accounts": 0,
+        "skipped_collisions": [],
+        "active_accounts_applied": 0,
+    }
+    if not source_path.exists():
+        return stats
+
+    try:
+        payload = json.loads(source_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        stats["error"] = "invalid_legacy_accounts_json"
+        return stats
+    if not isinstance(payload, dict):
+        stats["error"] = "legacy_accounts_json_not_object"
+        return stats
+
+    repo = repository or PrivacyAccountRepository(db_path)
+    accounts_by_plugin = dict(payload.get("accounts") or {})
+    active_accounts = dict(payload.get("active_accounts") or {})
+    stats["plugins"] = len(accounts_by_plugin)
+
+    for plugin_id, plugin_accounts in accounts_by_plugin.items():
+        normalized_plugin_id = str(plugin_id or "").strip()
+        if not normalized_plugin_id:
+            continue
+        for account_id, raw_record in dict(plugin_accounts or {}).items():
+            normalized_account_id = str(account_id or "").strip()
+            if not normalized_account_id:
+                continue
+            stats["total_accounts"] += 1
+
+            owner = repo._db.fetch_one(
+                "SELECT plugin_id FROM accounts WHERE account_id = ?",
+                (normalized_account_id,),
+            )
+            if owner and str(owner.get("plugin_id")) != normalized_plugin_id:
+                stats["skipped_collisions"].append(
+                    {
+                        "plugin_id": normalized_plugin_id,
+                        "account_id": normalized_account_id,
+                        "existing_plugin_id": owner.get("plugin_id"),
+                    }
+                )
+                continue
+
+            record_payload = dict(raw_record or {})
+            record_payload.setdefault("plugin_id", normalized_plugin_id)
+            record_payload.setdefault("account_id", normalized_account_id)
+            record = AccountRecord.from_mapping(record_payload)
+
+            existing = repo.get(record.plugin_id, record.account_id)
+            if existing is not None:
+                merged_config = dict(existing.config)
+                merged_config.update(record.config)
+                merged_session = dict(existing.session_summary)
+                merged_session.update(record.session_summary)
+                record = replace(
+                    record,
+                    display_name=record.display_name or existing.display_name,
+                    description=record.description or existing.description,
+                    is_default=record.is_default or existing.is_default,
+                    config=merged_config,
+                    credentials=record.credentials or existing.credentials,
+                    session_summary=merged_session,
+                    created_at=existing.created_at or record.created_at,
+                )
+
+            repo.upsert(record)
+            stats["imported_accounts"] += 1
+
+    for plugin_id, pointer in active_accounts.items():
+        normalized_plugin_id = str(plugin_id or "").strip()
+        if isinstance(pointer, Mapping):
+            pointer_payload = dict(pointer or {})
+            account_id = str(pointer_payload.get("account_id") or "").strip()
+            activated_at = str(pointer_payload.get("activated_at") or "").strip() or None
+        else:
+            account_id = str(pointer or "").strip()
+            activated_at = None
+        if not normalized_plugin_id or not account_id:
+            continue
+        if repo.get(normalized_plugin_id, account_id) is None:
+            continue
+        repo.set_active(normalized_plugin_id, account_id, activated_at=activated_at)
+        stats["active_accounts_applied"] += 1
+
+    return stats

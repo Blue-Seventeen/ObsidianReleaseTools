@@ -130,6 +130,15 @@ class TestFlaskAppIntegration:
         # Check that custom config was applied
         assert "custom_plugins" in global_config.get("plugin_scan_path", "")
 
+    def test_missing_custom_plugin_scan_path_falls_back_to_bundled_plugins(self):
+        """A stale custom plugin path must not hide bundled plugins."""
+        repo_root = Path(__file__).resolve().parents[3]
+
+        app = create_app(service_config_overrides={"plugin_scan_path": "custom_plugins"})
+        services = get_app_services(app)
+
+        assert Path(services.plugin_manager.plugins_root) == repo_root / "plugins"
+
 
 class TestDatabaseIntegration:
     """Test database initialization and integration with services."""

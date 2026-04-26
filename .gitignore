@@ -1,5 +1,10 @@
 # 忽略参考项目文件夹
 reference_project/
+doc/reference_project/
+doc/tmp/
+res/cache/
+res/tmp/
+test_temp/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -177,14 +182,20 @@ runtime.db
 system_runtime.db
 audit.db
 db/*.db
+/db/
 res/db/*.db
 test_temp/**/*.db
 
 # Project runtime resources
 res/db/*.sqlite
 res/db/*.sqlite3
-res/runtime/*
-!res/runtime/.gitkeep
+res/runtime/
+res/state/*
+!res/state/.gitkeep
+res/vaults/platform_drafts/**
+!res/vaults/platform_drafts/.gitkeep
+!res/vaults/platform_drafts/.hack3rxPublisher/
+!res/vaults/platform_drafts/.hack3rxPublisher/.gitkeep
 res/uploads/*
 !res/uploads/.gitkeep
 res/logs/*

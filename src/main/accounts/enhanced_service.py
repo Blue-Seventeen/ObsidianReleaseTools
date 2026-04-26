@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from src.main.accounts.models import AccountRecord
-from src.main.accounts.privacy_repository import AccountPrivacyRepository
+from src.main.accounts.privacy_repository import AccountPrivacyRepository, PrivacyAccountRepository
 from src.main.accounts.repository import AccountRepository
 from src.main.accounts.service import AccountService as BaseAccountService
 from src.main.config.service import ConfigService
@@ -22,9 +22,27 @@ class EnhancedAccountService(BaseAccountService):
         privacy_repository: AccountPrivacyRepository | None = None,
         use_privacy_db: bool = True,
     ) -> None:
+        if use_privacy_db and privacy_repository is None:
+            privacy_repository = AccountPrivacyRepository()
+        if use_privacy_db and repository is None and privacy_repository is not None:
+            repository = PrivacyAccountRepository(privacy_repository=privacy_repository)
         super().__init__(repository, config_service)
         self.privacy_repository = privacy_repository or AccountPrivacyRepository()
         self.use_privacy_db = use_privacy_db
+
+    def _get_default_record(self, plugin_id: str) -> AccountRecord | None:
+        """Load default account with credentials when privacy.db is active."""
+
+        if self.use_privacy_db:
+            try:
+                record = self.privacy_repository.get_default_account(plugin_id)
+                if record:
+                    hydrated = self.privacy_repository.get_account_with_credentials(record.plugin_id, record.account_id)
+                    if hydrated:
+                        return hydrated
+            except Exception:
+                pass
+        return super()._get_default_record(plugin_id)
 
     def upsert_account(
         self,

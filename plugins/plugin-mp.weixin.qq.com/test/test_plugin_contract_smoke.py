@@ -23,7 +23,7 @@ class TestPluginContractSmoke:
     """插件契约冒烟测试套件"""
 
     @staticmethod
-    def test_manifest_loadable() -> dict:
+    def _check_manifest_loadable() -> dict:
         """验证 manifest.json 可被正确加载和解析"""
         manifest_path = Path(__file__).resolve().parents[1] / "manifest.json"
 
@@ -55,7 +55,12 @@ class TestPluginContractSmoke:
             }
 
     @staticmethod
-    def test_entry_callable() -> dict:
+    def test_manifest_loadable() -> None:
+        result = TestPluginContractSmoke._check_manifest_loadable()
+        assert result["ok"], result
+
+    @staticmethod
+    def _check_entry_callable() -> dict:
         """验证插件入口可被调用"""
         try:
             plugin = get_plugin()
@@ -81,7 +86,12 @@ class TestPluginContractSmoke:
             }
 
     @staticmethod
-    def test_capabilities_readable() -> dict:
+    def test_entry_callable() -> None:
+        result = TestPluginContractSmoke._check_entry_callable()
+        assert result["ok"], result
+
+    @staticmethod
+    def _check_capabilities_readable() -> dict:
         """验证能力声明可读"""
         try:
             plugin = get_plugin()
@@ -124,7 +134,12 @@ class TestPluginContractSmoke:
             }
 
     @staticmethod
-    def test_platform_capability_reachable() -> dict:
+    def test_capabilities_readable() -> None:
+        result = TestPluginContractSmoke._check_capabilities_readable()
+        assert result["ok"], result
+
+    @staticmethod
+    def _check_platform_capability_reachable() -> dict:
         """验证至少一个平台能力可通过宿主契约触达"""
         try:
             plugin = get_plugin()
@@ -238,16 +253,21 @@ class TestPluginContractSmoke:
                 "error": str(e)
             }
 
+    @staticmethod
+    def test_platform_capability_reachable() -> None:
+        result = TestPluginContractSmoke._check_platform_capability_reachable()
+        assert result["ok"], result
+
 
 def run_smoke_tests() -> dict:
     """运行所有冒烟测试并返回汇总结果"""
     smoke = TestPluginContractSmoke()
 
     tests = [
-        smoke.test_manifest_loadable(),
-        smoke.test_entry_callable(),
-        smoke.test_capabilities_readable(),
-        smoke.test_platform_capability_reachable(),
+        smoke._check_manifest_loadable(),
+        smoke._check_entry_callable(),
+        smoke._check_capabilities_readable(),
+        smoke._check_platform_capability_reachable(),
     ]
 
     passed = sum(1 for t in tests if t.get("ok"))

@@ -105,14 +105,19 @@ class PluginWhitelistRepository:
         """Initialize the repository.
 
         Args:
-            db_path: Path to the plugins.db database file
+            db_path: Path to the system_runtime.db database file
         """
         self._db = SQLiteDatabase(db_path)
         self._ensure_schema()
 
     def _ensure_schema(self) -> None:
         """Ensure the database schema is initialized."""
-        schema_path = Path(__file__).parent.parent.parent / "res" / "schema" / "plugins_db_schema.sql"
+        schema_path = (
+            Path(__file__).resolve().parents[3]
+            / "res"
+            / "schema"
+            / "system_runtime_db_schema.sql"
+        )
         if schema_path.exists():
             self._db.execute_script_file(schema_path)
 

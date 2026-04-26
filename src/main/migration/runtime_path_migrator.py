@@ -22,6 +22,7 @@ class RuntimePathMapping:
     config_root: str = ""
     privacy_db_path: str = ""
     system_runtime_db_path: str = ""
+    platform_draft_vault_path: str = ""
     resource_runtime_dirname: str = ".hack3rxPublisher"
     runtime_db_filename: str = "runtime.db"
 
@@ -51,6 +52,7 @@ class RuntimePathMigrator(BaseMigrator):
                 config_root=str(self.context.resource_root / "config"),
                 privacy_db_path=str(self.context.root_path / "res" / "db" / "privacy.db"),
                 system_runtime_db_path=str(self.context.root_path / "res" / "db" / "system_runtime.db"),
+                platform_draft_vault_path=str(self.context.root_path / "res" / "vaults" / "platform_drafts"),
                 resource_runtime_dirname=".hack3rxPublisher",
                 runtime_db_filename="runtime.db"
             )
@@ -60,6 +62,7 @@ class RuntimePathMigrator(BaseMigrator):
                 "config_root": mapping.config_root,
                 "privacy_db_path": mapping.privacy_db_path,
                 "system_runtime_db_path": mapping.system_runtime_db_path,
+                "platform_draft_vault_path": mapping.platform_draft_vault_path,
                 "resource_runtime_dirname": mapping.resource_runtime_dirname,
                 "runtime_db_filename": mapping.runtime_db_filename
             }

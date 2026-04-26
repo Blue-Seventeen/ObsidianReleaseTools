@@ -1,8 +1,8 @@
 from pathlib import Path
 from typing import Any
 
-from src.main.accounts.repository import AccountRepository
-from src.main.accounts.service import AccountService
+from src.main.accounts.enhanced_service import EnhancedAccountService
+from src.main.accounts.privacy_repository import AccountPrivacyRepository, PrivacyAccountRepository
 from src.main.config.repository import ConfigRepository
 from src.main.config.service import ConfigService
 
@@ -33,9 +33,11 @@ def test_account_service_can_select_default_and_activate_it(tmp_path: Path) -> N
         repository=ConfigRepository(file_path=root_path / "res" / "runtime" / "platform_config.json"),
         root_path=root_path,
     )
-    account_service = AccountService(
-        repository=AccountRepository(file_path=root_path / "res" / "runtime" / "accounts.json"),
+    privacy_repository = AccountPrivacyRepository(root_path / "res" / "db" / "privacy.db")
+    account_service = EnhancedAccountService(
+        repository=PrivacyAccountRepository(privacy_repository=privacy_repository),
         config_service=config_service,
+        privacy_repository=privacy_repository,
     )
 
     config_service.update_global_config({"marker_name": "CustomMarker"})

@@ -19,9 +19,9 @@ from src.main.migration.base import MigrationContext
 class BridgeConfig:
     """Configuration for compatibility bridge behavior."""
     target_first_read: bool = True  # Read from target first, fallback to legacy
-    dual_write_legacy: bool = True  # Write to target and legacy during transition
+    dual_write_legacy: bool = False  # Legacy files are read-only import sources
     force_fallback: bool = False  # Force legacy reading for testing
-    projection_enabled: bool = True  # Generate legacy projections for compatibility
+    projection_enabled: bool = False  # Do not regenerate res/runtime JSON projections
 
 
 class LegacyReadBridge:
@@ -153,13 +153,14 @@ class LegacyReadBridge:
         return {
             "marker_name": "Hack3rxReleaseTools",
             "vault_path": str(self.context.resource_root.parent),
-            "runtime_path": str(self.context.resource_root / "runtime"),
+            "runtime_path": str(self.context.resource_root / "state"),
             "plugin_scan_path": "plugins",
             "default_browser_path": "",
             "storage": {
                 "config_root": str(self.context.resource_root / "config"),
                 "privacy_db_path": str(self.context.root_path / "res" / "db" / "privacy.db"),
                 "system_runtime_db_path": str(self.context.root_path / "res" / "db" / "system_runtime.db"),
+                "platform_draft_vault_path": str(self.context.root_path / "res" / "vaults" / "platform_drafts"),
                 "resource_runtime_dirname": ".hack3rxPublisher",
                 "runtime_db_filename": "runtime.db"
             }

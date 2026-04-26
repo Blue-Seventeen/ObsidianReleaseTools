@@ -33,7 +33,11 @@ class QuotaService:
     """Service for quota management operations."""
 
     def __init__(self, root_path: str | Path | None = None) -> None:
-        self._root_path = Path(root_path) if root_path else get_resource_root()
+        if root_path is None:
+            self._root_path = get_resource_root()
+        else:
+            candidate = Path(root_path)
+            self._root_path = candidate if candidate.name == "res" else get_resource_root(candidate)
         self._db_path = self._root_path / "db" / "privacy.db"
 
         # Ensure database schema exists

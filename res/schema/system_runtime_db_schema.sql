@@ -1,5 +1,5 @@
 -- System Runtime Database Schema
--- 用于存储项目级共享运行数据，包括应用状态、插件管理等
+-- 用于存储项目级共享运行数据，包括应用状态、插件管理、插件安装安全策略、配置审计等
 -- 位置: {项目根}/res/db/system_runtime.db
 
 -- 启用外键约束
@@ -135,6 +135,87 @@ CREATE INDEX IF NOT EXISTS idx_plugin_operation_logs_plugin ON plugin_operation_
 CREATE INDEX IF NOT EXISTS idx_plugin_operation_logs_type ON plugin_operation_logs(operation_type);
 CREATE INDEX IF NOT EXISTS idx_plugin_operation_logs_created_at ON plugin_operation_logs(created_at);
 
+-- 8. Plugin Whitelist Table
+-- 插件安装包白名单从旧 plugins.db 合并到 system_runtime.db。
+CREATE TABLE IF NOT EXISTS plugin_whitelist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    md5_hash TEXT NOT NULL UNIQUE,
+    plugin_id TEXT,
+    plugin_name TEXT,
+    version TEXT,
+    source TEXT NOT NULL DEFAULT 'manual',
+    status TEXT NOT NULL DEFAULT 'active',
+    note TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK(source IN ('manual', 'official', 'marketplace', 'git')),
+    CHECK(status IN ('active', 'disabled', 'revoked'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plugin_whitelist_md5 ON plugin_whitelist(md5_hash);
+CREATE INDEX IF NOT EXISTS idx_plugin_whitelist_plugin_id ON plugin_whitelist(plugin_id);
+CREATE INDEX IF NOT EXISTS idx_plugin_whitelist_status ON plugin_whitelist(status);
+CREATE INDEX IF NOT EXISTS idx_plugin_whitelist_source ON plugin_whitelist(source);
+
+-- 9. Plugin Install Logs Table
+-- 插件上传/安装历史从旧 plugins.db 合并到 system_runtime.db。
+CREATE TABLE IF NOT EXISTS plugin_install_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plugin_id TEXT NOT NULL,
+    plugin_name TEXT,
+    version TEXT,
+    md5_hash TEXT,
+    install_type TEXT NOT NULL DEFAULT 'upload',
+    status TEXT NOT NULL DEFAULT 'success',
+    file_size_bytes INTEGER,
+    error_message TEXT,
+    installed_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_plugin_install_logs_plugin_id ON plugin_install_logs(plugin_id);
+CREATE INDEX IF NOT EXISTS idx_plugin_install_logs_installed_at ON plugin_install_logs(installed_at);
+CREATE INDEX IF NOT EXISTS idx_plugin_install_logs_md5 ON plugin_install_logs(md5_hash);
+
+-- 10. Config Audit Log Table
+-- 配置变更审计从旧 audit.db 合并到 system_runtime.db；普通运行日志仍写入 res/logs。
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    action TEXT NOT NULL,
+    category TEXT NOT NULL,
+    resource_id TEXT NOT NULL DEFAULT '',
+    user TEXT NOT NULL DEFAULT 'system',
+    changes TEXT NOT NULL DEFAULT '{}',
+    old_values TEXT NOT NULL DEFAULT '{}',
+    new_values TEXT NOT NULL DEFAULT '{}',
+    ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    success INTEGER NOT NULL DEFAULT 1,
+    error_message TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_log(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_log(category);
+CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action);
+CREATE INDEX IF NOT EXISTS idx_audit_resource ON audit_log(resource_id);
+
+-- 11. Config Backup Metadata Table
+-- 备份文件仍存放在 res/state/backups，结构化元数据存 system_runtime.db。
+CREATE TABLE IF NOT EXISTS backup_metadata (
+    backup_id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    version TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    file_count INTEGER NOT NULL DEFAULT 0,
+    total_size_bytes INTEGER NOT NULL DEFAULT 0,
+    config_files TEXT NOT NULL DEFAULT '[]',
+    includes_global_config INTEGER NOT NULL DEFAULT 0,
+    includes_plugin_configs INTEGER NOT NULL DEFAULT 0,
+    includes_accounts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_backup_created ON backup_metadata(created_at DESC);
+
 -- Initialize Schema Meta
 INSERT OR IGNORE INTO schema_meta (schema_name, schema_version, app_version, applied_at, notes)
-VALUES ('system_runtime', 1, '0.1.0', datetime('now'), 'Initial system runtime database schema');
+VALUES ('system_runtime', 1, '0.1.0', datetime('now'), 'Initial system runtime database schema with plugin whitelist and config audit tables');

@@ -9,6 +9,7 @@ def create_app(
     *,
     root_path=None,
     service_config_overrides=None,
+    repo_context=None,
     testing: bool = False,
 ) -> Flask:
     """Create the Flask application used by the platform side."""
@@ -17,7 +18,12 @@ def create_app(
     app.config["JSON_AS_ASCII"] = False
     app.config["TESTING"] = testing
 
-    init_app_services(app, root_path=root_path, config_overrides=service_config_overrides)
+    init_app_services(
+        app,
+        root_path=root_path,
+        config_overrides=service_config_overrides,
+        repo_context=repo_context,
+    )
     register_health_routes(app)
     register_platform_routes(app)
 

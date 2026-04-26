@@ -59,6 +59,20 @@ class TestPluginsAPIIntegration:
         assert response.status_code == 200
         assert response.content_type == "application/json"
 
+    def test_publish_plugins_endpoint_returns_real_publish_plugins(self, client):
+        """Publish plugin list should be built from the real plugin registry."""
+        response = client.get("/api/publish/plugins")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["ok"] is True
+
+        plugins = data["data"]
+        plugin_ids = {plugin["id"] for plugin in plugins}
+        assert "plugin-mp.weixin.qq.com" in plugin_ids
+        assert "plugin-blog.csdn.net" not in plugin_ids
+        assert all(isinstance(plugin["id"], str) for plugin in plugins)
+
     def test_page_data_has_required_structure(self, client):
         """Test page data has required structure."""
         response = client.get("/api/plugins/page-data")

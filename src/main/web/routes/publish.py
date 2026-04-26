@@ -1203,59 +1203,42 @@ def register_publish_routes(app: Flask) -> None:
         services = get_services()
         plugin_manager = services.plugin_manager
 
-        # 获取所有已安装的插件
         plugins = []
-        mock_plugins = [
-            {
-                "id": "plugin-test-publish",
-                "name": "发布配置测试插件",
-                "version": "1.0.0",
-                "platform": "test.example.com",
-                "description": "用于测试平台发布配置渲染的示例插件"
-            },
-            {
-                "id": "plugin-mp.weixin.qq.com",
-                "name": "微信公众号",
-                "version": "1.0.0",
-                "platform": "mp.weixin.qq.com",
-                "description": "发布文章到微信公众号"
-            },
-            {
-                "id": "plugin-blog.csdn.net",
-                "name": "CSDN 博客",
-                "version": "1.0.0",
-                "platform": "blog.csdn.net",
-                "description": "发布文章到 CSDN 博客"
-            }
-        ]
+        publish_capabilities = {"publish_draft", "create_draft", "publish", "publish_one_click"}
 
-        try:
-            for plugin_id in plugin_manager.list_plugins():
-                try:
-                    details = plugin_manager.get_plugin_details(plugin_id)
-                    manifest = details.get("manifest", {})
-                    raw_manifest = manifest.get("raw", manifest)
-                    # 检查是否有发布配置
-                    if isinstance(raw_manifest, dict) and raw_manifest.get("publishConfig"):
-                        plugins.append({
-                            "id": plugin_id,
-                            "name": manifest.get("name", plugin_id),
-                            "version": manifest.get("version", "1.0.0"),
-                            "platform": manifest.get("platform", plugin_id),
-                            "description": raw_manifest.get("description", "")
-                        })
-                except Exception as e:
-                    print(f"[发布] 获取插件 {plugin_id} 信息失败: {e}")
-                    continue
-        except Exception as e:
-            print(f"[发布] 遍历插件列表失败: {e}")
-            # 如果插件管理器不可用，返回模拟数据
-            return api_success(mock_plugins)
+        for plugin_summary in plugin_manager.list_plugins():
+            plugin_id = str(
+                plugin_summary.get("plugin_id")
+                or plugin_summary.get("id")
+                or ""
+            ).strip()
+            if not plugin_id:
+                continue
+            if str(plugin_summary.get("status") or "").lower() == "disabled":
+                continue
 
-        # 如果没有找到任何发布插件，返回模拟数据（便于开发测试）
-        if not plugins:
-            print("[发布] 未找到配置了 publishConfig 的插件，使用模拟数据")
-            return api_success(mock_plugins)
+            try:
+                details = plugin_manager.get_plugin_details(plugin_id)
+            except Exception as exc:
+                print(f"[发布] 获取插件 {plugin_id} 信息失败: {exc}")
+                continue
+
+            manifest = details.get("manifest", {}) if isinstance(details, dict) else {}
+            raw_manifest = manifest.get("raw", manifest) if isinstance(manifest, dict) else {}
+            publish_config = raw_manifest.get("publishConfig", {}) if isinstance(raw_manifest, dict) else {}
+            manifest_capabilities = set(plugin_summary.get("manifest_capabilities") or [])
+            runtime_capabilities = set((plugin_summary.get("capabilities") or {}).keys())
+            if not publish_config and not (manifest_capabilities | runtime_capabilities) & publish_capabilities:
+                continue
+
+            plugins.append({
+                "id": plugin_id,
+                "name": manifest.get("name", plugin_summary.get("name", plugin_id)),
+                "version": manifest.get("version", plugin_summary.get("version", "1.0.0")),
+                "platform": manifest.get("platform", plugin_summary.get("platform", plugin_id)),
+                "description": raw_manifest.get("description", manifest.get("description", "")) if isinstance(raw_manifest, dict) else "",
+                "capabilities": sorted(manifest_capabilities | runtime_capabilities),
+            })
 
         return api_success(plugins)
 

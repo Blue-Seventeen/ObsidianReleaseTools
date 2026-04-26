@@ -63,6 +63,10 @@ def test_system_runtime_db_initialization_creates_all_tables(tmp_path: Path) -> 
         "plugin_market_snapshots",
         "plugin_update_checks",
         "plugin_operation_logs",
+        "plugin_whitelist",
+        "plugin_install_logs",
+        "audit_log",
+        "backup_metadata",
     ]
 
     tables = db.fetch_all(

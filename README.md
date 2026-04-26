@@ -562,22 +562,26 @@ ObsidianReleaseTools/
 
 | 目录 | 用途 | 建议文件 |
 | --- | --- | --- |
-| `res/db/` | 平台主数据库目录 | `platform.sqlite3`、`articles.sqlite3`、`publish.sqlite3`，或统一一个 `main.db` |
-| `res/runtime/` | 运行时状态目录 | 当前任务快照、PID 文件、锁文件、临时状态文件 |
+| `res/db/` | 平台数据库目录 | `privacy.db`、`system_runtime.db` |
+| `res/state/` | 非数据库运行态目录 | 当前任务快照、PID 文件、锁文件、配置备份文件 |
+| `res/vaults/platform_drafts/` | 平台内置草稿箱 Obsidian 仓库 | `.hack3rxPublisher/runtime.db` |
 | `res/uploads/` | 用户上传和临时资源目录 | 封面图、临时附件、导入文件、副本文件 |
 | `res/cache/` | 平台缓存目录 | 插件扫描缓存、文章摘要缓存、内容转换缓存 |
 | `res/logs/` | 日志目录 | `app.log`、`publish.log`、`plugin.log`、错误日志 |
 
 当前仓库已经存在：
 
-- `res/runtime/`
+- `res/db/`
+- `res/state/`
+- `res/vaults/platform_drafts/`
 - `res/uploads/`
 - `res/logs/`
 
 后续建议补齐：
 
-- `res/db/`
 - `res/cache/`
+
+`res/runtime/` 已废弃，仅作为旧版本迁移读取目录；新代码不得再向其中写入 `accounts.json`、`platform_config.json` 或数据库文件。
 
 ### 7.4 `src/main/common/`
 
@@ -981,7 +985,7 @@ ObsidianReleaseTools/
 - 健康检查路由：`src/main/web/routes/health.py`
 - 平台侧目录骨架：`src/main/*`
 - 插件目录：`plugins/`
-- 运行时目录：`res/runtime`、`res/uploads`、`res/logs`
+- 运行资源目录：`res/db`、`res/state`、`res/vaults/platform_drafts`、`res/uploads`、`res/logs`
 
 当前仓库平台侧还需要继续实现的重点：
 

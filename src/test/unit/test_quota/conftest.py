@@ -25,8 +25,8 @@ def quota_service(test_db_path):
     # Create a temporary directory structure for the service
     service_root = test_db_path.parent / "service_root"
     service_root.mkdir(exist_ok=True)
-    db_dir = service_root / "db"
-    db_dir.mkdir(exist_ok=True)
+    db_dir = service_root / "res" / "db"
+    db_dir.mkdir(parents=True, exist_ok=True)
 
     # Copy the initialized database to the service location
     import shutil
@@ -43,8 +43,8 @@ def clean_quota_service():
     with tempfile.TemporaryDirectory() as tmpdir:
         service_root = Path(tmpdir) / "service_root"
         service_root.mkdir(parents=True, exist_ok=True)
-        db_dir = service_root / "db"
-        db_dir.mkdir(exist_ok=True)
+        db_dir = service_root / "res" / "db"
+        db_dir.mkdir(parents=True, exist_ok=True)
 
         # Initialize database at the service location
         db_path = db_dir / "privacy.db"

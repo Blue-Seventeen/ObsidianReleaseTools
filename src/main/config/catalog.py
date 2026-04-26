@@ -60,6 +60,7 @@ DEFAULT_CONFIG_PAYLOADS: dict[str, dict[str, Any]] = {
             "template_config_root": "./res/template_config",
             "privacy_db_path": "./res/db/privacy.db",
             "system_runtime_db_path": "./res/db/system_runtime.db",
+            "platform_draft_vault_path": "./res/vaults/platform_drafts",
             "resource_runtime_dirname": ".hack3rxPublisher",
             "runtime_db_filename": "runtime.db",
             "plugin_scan_path": "./plugins",
@@ -474,7 +475,8 @@ FILE_DESCRIPTIONS = {
 FIELD_DESCRIPTION_OVERRIDES = {
     "app.json:app.name": "应用内部名称，用于日志、服务名和构建标识。",
     "app.json:storage.privacy_db_path": "隐私数据库路径。",
-    "app.json:storage.system_runtime_db_path": "项目级共享运行库路径。",
+    "app.json:storage.system_runtime_db_path": "平台级系统运行库路径，固定归属 system_runtime.db。",
+    "app.json:storage.platform_draft_vault_path": "平台内置草稿箱仓库路径；未选择用户仓库时作为默认开发运行库。",
     "app.json:storage.plugin_scan_path": "插件扫描目录。",
     "settings.json:general.article_marker_name": "文章内嵌标识名。",
     "settings.json:general.article_marker_enabled": "是否启用文章内嵌标识。",

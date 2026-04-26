@@ -67,9 +67,17 @@
     },
     {
       "default": "./res/db/system_runtime.db",
-      "description": "项目级共享运行库路径。",
+      "description": "平台级系统运行库路径，固定归属 system_runtime.db。",
       "init_only": false,
       "path": "storage.system_runtime_db_path",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "./res/vaults/platform_drafts",
+      "description": "平台内置草稿箱仓库路径；未选择用户仓库时作为默认开发运行库。",
+      "init_only": false,
+      "path": "storage.platform_draft_vault_path",
       "required": true,
       "type": "string"
     },
@@ -148,5 +156,9 @@
   ],
   "init_policy": "bootstrap_if_missing",
   "target_file": "app.json",
-  "template_version": 1
+  "template_version": 1,
+  "storage": {
+    "system_runtime_db_path": "./res/db/system_runtime.db",
+    "platform_draft_vault_path": "./res/vaults/platform_drafts"
+  }
 }

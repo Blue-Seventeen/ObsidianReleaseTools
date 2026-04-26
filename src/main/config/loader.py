@@ -23,6 +23,12 @@ def get_template_config_root(root_path: Path | None = None) -> Path:
 
 
 def get_default_config_store_path(root_path: Path | None = None) -> Path:
+    """Return the legacy monolithic platform config path.
+
+    New writes go to ``res/config/*.json``. This path is read only for import
+    compatibility with older workspaces.
+    """
+
     root = get_project_root(root_path)
     return get_resource_root(root) / "runtime" / "platform_config.json"
 
@@ -286,8 +292,15 @@ def build_global_config_view(
     audit_log_days = retention_data.get("audit_log_days", 30)
     audit_log_max_size_mb = retention_data.get("audit_log_max_size_mb", 10)
 
-    runtime_path = str((resource_dir / "runtime").resolve(strict=False))
+    # Kept as "runtime_path" for frontend/API compatibility, but the canonical
+    # non-database runtime-state directory is now res/state. Databases are
+    # stored under res/db or the active vault .hack3rxPublisher/.
+    runtime_path = str((resource_dir / "state").resolve(strict=False))
     plugin_scan_path = _normalize_path(storage.get("plugin_scan_path"), base_path=root) or str((root / "plugins").resolve(strict=False))
+    platform_draft_vault_path = (
+        _normalize_path(storage.get("platform_draft_vault_path"), base_path=root)
+        or str((resource_dir / "vaults" / "platform_drafts").resolve(strict=False))
+    )
     default_browser_path = _normalize_path(storage.get("default_browser_path"), base_path=root) or "{系统根路径}/lib/GoogleChromePortable@142.0.7444.135/GoogleChromePortable.exe"
     vault_path = _normalize_path(storage.get("vault_path"), base_path=root)
     attachment_base = Path(vault_path) if vault_path else root
@@ -348,8 +361,11 @@ def build_global_config_view(
     _secrets_path = storage.get("secrets_path", "")
 
     # Use placeholder templates if the value is empty or is the default relative path
-    if not _system_runtime_db_path or _system_runtime_db_path == "./res/db/system_runtime.db":
-        runtime_data_path = "{仓库根路径}/.hack3rxPublisher/data/"
+    if not _system_runtime_db_path or _system_runtime_db_path in {
+        "./res/db/system_runtime.db",
+        "./res/runtime/system_runtime.db",
+    }:
+        runtime_data_path = "{系统根路径}/res/db/system_runtime.db"
     else:
         runtime_data_path = _system_runtime_db_path
 
@@ -417,6 +433,7 @@ def build_global_config_view(
         "attachment_path": attachment_path,
         "runtime_path": runtime_path,
         "plugin_scan_path": plugin_scan_path,
+        "platform_draft_vault_path": platform_draft_vault_path,
         "default_browser_path": default_browser_path,
     }
     return view
@@ -463,6 +480,7 @@ def split_global_config_payload(
                 "template_config_root",
                 "privacy_db_path",
                 "system_runtime_db_path",
+                "platform_draft_vault_path",
                 "resource_runtime_dirname",
                 "runtime_db_filename",
                 "plugin_scan_path",
@@ -683,6 +701,8 @@ def split_global_config_payload(
         app_payload["storage"]["default_browser_path"] = incoming.get("default_browser_path", "")
     if "plugin_scan_path" in incoming:
         app_payload["storage"]["plugin_scan_path"] = incoming.get("plugin_scan_path", "")
+    if "platform_draft_vault_path" in incoming:
+        app_payload["storage"]["platform_draft_vault_path"] = incoming.get("platform_draft_vault_path", "")
     if "vault_path" in incoming:
         app_payload["storage"]["vault_path"] = incoming.get("vault_path", "")
     if "attachment_path" in incoming:

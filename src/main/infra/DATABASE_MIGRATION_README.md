@@ -20,6 +20,7 @@ This document describes the three database schemas and their migration mechanism
 
 ### 3. Repository Runtime Database (`runtime.db`)
 - **Location**: `{repository_root}/.hack3rxPublisher/runtime.db`
+- **Built-in draft fallback**: `{project_root}/res/vaults/platform_drafts/.hack3rxPublisher/runtime.db`
 - **Purpose**: Stores repository-specific runtime data including articles, tasks, messages, and analytics
 - **Schema File**: `res/schema/runtime_db_schema.sql`
 - **Initialization**: `initialize_runtime_db(db_path)`

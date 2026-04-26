@@ -21,8 +21,21 @@ from src.main.web.routes.utils import api_error, api_success, get_json_payload, 
 # Set to False to allow all plugin uploads (for testing/development)
 PLUGIN_WHITELIST_ENABLED = False
 
-# Default plugins.db path (use get_project_root for correct path)
-_PLUGINS_DB_PATH = get_project_root() / "res" / "db" / "plugins.db"
+def _get_system_runtime_db_path() -> Path:
+    """Return the authoritative system runtime database path.
+
+    Plugin install whitelist data lives in system_runtime.db. Prefer the active
+    service container path during requests, and fall back to the project default
+    path for isolated utility usage.
+    """
+
+    try:
+        services = get_services()
+        if services.system_runtime_db is not None:
+            return services.system_runtime_db.path
+    except Exception:
+        pass
+    return get_project_root() / "res" / "db" / "system_runtime.db"
 
 
 def _build_plugin_management_page_data() -> dict:
@@ -372,7 +385,7 @@ def register_plugin_routes(app: Flask) -> None:
 
             # Validate against whitelist if enabled
             if PLUGIN_WHITELIST_ENABLED:
-                whitelist_repo = PluginWhitelistRepository(_PLUGINS_DB_PATH)
+                whitelist_repo = PluginWhitelistRepository(_get_system_runtime_db_path())
                 if not whitelist_repo.is_hash_allowed(md5_hash):
                     return api_error(
                         f"插件包不在白名单中 (MD5: {md5_hash})",
@@ -386,9 +399,8 @@ def register_plugin_routes(app: Flask) -> None:
             plugin_name = plugin_info["name"]
             print(f"[Plugin Install] plugin_id={plugin_id}, plugin_name={plugin_name}")
 
-            # Use absolute path for plugins directory
-            project_root = get_project_root()
-            plugins_root = project_root / "plugins"
+            services = get_services()
+            plugins_root = Path(services.plugin_manager.plugins_root)
             target_dir = plugins_root / plugin_id
             print(f"[Plugin Install] target_dir={target_dir}, exists={target_dir.exists()}, replace={replace}")
 
@@ -497,10 +509,13 @@ def register_plugin_routes(app: Flask) -> None:
                                         break
                                     dst.write(chunk)
 
+            refreshed_snapshot = services.plugin_manager.refresh()
             print(f"[Plugin Install] Extraction complete, returning success")
             return api_success({
                 "plugin_id": plugin_id,
                 "plugin_name": plugin_name,
+                "plugins_root": str(plugins_root),
+                "snapshot": refreshed_snapshot,
                 "message": f"插件「{plugin_name}」安装成功",
             })
 
