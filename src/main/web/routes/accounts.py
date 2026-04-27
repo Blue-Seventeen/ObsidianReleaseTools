@@ -520,7 +520,7 @@ def register_account_routes(app: Flask) -> None:
             return api_error(f"插件未找到: {plugin_id}", status_code=404, code="plugin_not_found")
 
         capabilities = plugin.get_capabilities()
-        if "qrcode" not in capabilities.get("challenge_types", []):
+        if not capabilities.get("qrcode_login") and "qrcode" not in capabilities.get("challenge_types", []):
             return api_error("该插件不支持扫码登录", status_code=400, code="qrcode_not_supported")
 
         # Create task
@@ -536,6 +536,7 @@ def register_account_routes(app: Flask) -> None:
             plugin_manager=services.plugin_manager,
             account_service=services.accounts,
             qrcode_service=qrcode_service,
+            browser_provider=services.browser.get_provider(),
         )
         worker.start_task(task.task_id)
 
@@ -623,6 +624,14 @@ def register_account_routes(app: Flask) -> None:
 
         # Only cancel if task is in a cancellable state
         if task.status in (QrcodeLoginStatus.BROWSER_OPENING, QrcodeLoginStatus.WAITING_SCAN, QrcodeLoginStatus.SCANNED):
+            try:
+                services = get_services()
+                plugin = services.plugin_manager.get_plugin(task.plugin_id)
+                cancel_method = getattr(plugin, "cancel_qrcode_login", None)
+                if callable(cancel_method):
+                    cancel_method({"task_id": task_id})
+            except Exception:
+                pass
             qrcode_service.cancel_task(task_id)
 
         return api_success({"cancelled": True, "task_id": task_id})
@@ -650,6 +659,34 @@ def register_account_routes(app: Flask) -> None:
 
         # Only refresh if waiting for scan
         if task.status == QrcodeLoginStatus.WAITING_SCAN:
+            refreshed = False
+            try:
+                services = get_services()
+                plugin = services.plugin_manager.get_plugin(task.plugin_id)
+                refresh_method = getattr(plugin, "refresh_qrcode_login", None)
+                if callable(refresh_method):
+                    response = refresh_method({"task_id": task_id})
+                    if isinstance(response, dict) and response.get("ok", False):
+                        result = response.get("result") or {}
+                        task_payload = response.get("task") or {}
+                        challenge = response.get("challenge") or {}
+                        challenge_payload = challenge.get("payload") or {}
+                        qr_image_path = (
+                            result.get("qr_image_path")
+                            or task_payload.get("qr_image_path")
+                            or challenge_payload.get("qr_image_path")
+                        )
+                        qrcode_service.update_task(
+                            task_id,
+                            status_text=task_payload.get("status_text") or result.get("status_text") or response.get("message"),
+                            qr_image_path=str(qr_image_path) if qr_image_path else None,
+                        )
+                        refreshed = True
+            except Exception:
+                pass
+            if refreshed:
+                task = qrcode_service.get_task(task_id) or task
+                return api_success(task.to_dict())
             qrcode_service.update_task(
                 task_id,
                 status_text="正在刷新二维码...",

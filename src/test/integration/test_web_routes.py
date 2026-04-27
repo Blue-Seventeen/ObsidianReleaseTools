@@ -91,6 +91,33 @@ def test_settings_accounts_and_activation_routes(app) -> None:
     assert any(item["account_id"] == "wechat-main" for item in list_accounts_response.get_json()["data"])
 
 
+def test_qrcode_login_routes_keep_compatible_task_contract(app) -> None:
+    from src.main.accounts.qrcode_login_service import get_qrcode_login_service
+
+    client = app.test_client()
+    get_qrcode_login_service()._tasks.clear()
+
+    with patch("src.main.accounts.qrcode_worker.QrcodeLoginWorker.start_task", return_value=True) as start_task:
+        start_response = client.post(
+            "/api/accounts/qrcode-login/start",
+            json={"plugin_id": "plugin-mp.weixin.qq.com", "display_name": "QR Test"},
+        )
+
+    assert start_response.status_code == 202
+    data = start_response.get_json()["data"]
+    assert data["task_id"].startswith("qrl_")
+    assert data["plugin_id"] == "plugin-mp.weixin.qq.com"
+    assert data["status"] == "browser_opening"
+    assert data["qr_image_url"] is None
+    start_task.assert_called_once()
+
+    status_response = client.get(f"/api/accounts/qrcode-login/status/{data['task_id']}")
+    assert status_response.status_code == 200
+    status_data = status_response.get_json()["data"]
+    assert status_data["task_id"] == data["task_id"]
+    assert status_data["status"] == "browser_opening"
+
+
 def test_article_routes_scan_and_metadata_flow(app, tmp_path: Path) -> None:
     client = app.test_client()
     vault_root = tmp_path / "vault"

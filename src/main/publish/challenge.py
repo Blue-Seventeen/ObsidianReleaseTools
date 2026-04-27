@@ -57,13 +57,20 @@ def normalize_challenge(
     if not isinstance(payload, Mapping):
         payload = {}
 
-    return {
+    normalized = {
         "challenge_id": str(challenge.get("challenge_id") or challenge.get("id") or "").strip()
         or f"{challenge_type}-challenge",
         "type": challenge_type,
         "message": str(challenge.get("message") or fallback_message or "").strip(),
         "payload": dict(payload),
     }
+    actions = challenge.get("actions")
+    if isinstance(actions, list):
+        normalized["actions"] = [dict(action) for action in actions if isinstance(action, Mapping)]
+    display = challenge.get("display")
+    if isinstance(display, Mapping):
+        normalized["display"] = dict(display)
+    return normalized
 
 
 def extract_challenge(response: Mapping[str, Any]) -> dict[str, Any] | None:

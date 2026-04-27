@@ -321,9 +321,32 @@ function renderDrawer() {
             <h5 class="text-sm font-medium text-gray-400 mb-4 uppercase tracking-wider">平台分发</h5>
             <div class="space-y-3">${(detail.dispatches || []).map(item => `<div class="flex items-center justify-between p-3 bg-dark-700/30 rounded-lg ${item.dimmed ? 'opacity-50' : ''}"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full ${accent(item.accent).dot} ${item.pulse ? 'animate-pulse' : ''}"></div><span class="text-sm ${item.dimmed ? 'text-gray-500' : 'text-gray-300'}">${h(item.platform)}</span></div><span class="text-xs ${accent(item.accent).text}">${h(item.statusText)}</span></div>`).join('') || '<div class="text-sm text-gray-500">暂无平台分发信息。</div>'}</div>
         </div>
-        <div class="flex gap-3">${(detail.actions || []).map(action => `<button class="flex-1 py-2.5 rounded-lg ${action.variant === 'danger' ? 'bg-accent-red/20 text-accent-red hover:bg-accent-red/30' : 'bg-dark-700 text-gray-300 hover:bg-dark-600'} transition-all text-sm font-medium">${h(action.label)}</button>`).join('')}</div>
+        <div class="flex gap-3">${(detail.actions || []).map((action, index) => `<button class="flex-1 py-2.5 rounded-lg ${action.variant === 'danger' ? 'bg-accent-red/20 text-accent-red hover:bg-accent-red/30' : action.variant === 'primary' ? 'bg-accent-cyan/20 text-accent-cyan hover:bg-accent-cyan/30' : 'bg-dark-700 text-gray-300 hover:bg-dark-600'} transition-all text-sm font-medium" data-drawer-action-index="${h(index)}">${h(action.label)}</button>`).join('')}</div>
     `
     refs.drawer.classList.remove('translate-x-full')
+}
+
+async function invokeTaskAction(task, action) {
+    if (!task || !action) return
+    const payload = {
+        action: action.callbackName || action.callback_name || '',
+        callback_name: action.callbackName || action.callback_name || '',
+        ...(action.callbackPayload || action.callback_payload || {}),
+    }
+    try {
+        const response = await fetch(`/api/publish/tasks/${encodeURIComponent(task.id)}/continue`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        await loadData()
+        state.selectedId = task.id
+        state.drawerOpen = true
+        renderDrawer()
+    } catch (error) {
+        refs.drawerBody.insertAdjacentHTML('afterbegin', `<div class="mb-4 rounded-lg border border-accent-red/30 bg-accent-red/10 px-3 py-2 text-sm text-accent-red">动作执行失败：${h(error.message || 'unknown error')}</div>`)
+    }
 }
 
 function startTick() {
@@ -390,6 +413,15 @@ refs.recent.addEventListener('click', event => {
 refs.drawerClose.addEventListener('click', () => {
     state.drawerOpen = false
     renderDrawer()
+})
+
+refs.drawerBody.addEventListener('click', event => {
+    const button = event.target.closest('[data-drawer-action-index]')
+    if (!button) return
+    const task = findTask(state.selectedId)
+    const index = Number(button.dataset.drawerActionIndex)
+    const action = task?.detail?.actions?.[index]
+    invokeTaskAction(task, action)
 })
 
 document.addEventListener('keydown', event => {

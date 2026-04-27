@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from browser.chromium import create_browser
 from common.config import WechatPluginSettings, load_settings
@@ -156,6 +158,62 @@ class WechatMpLoginService:
             "logged_in": status == "LOGGED_IN",
             "login_url": self.settings.login_url,
         }
+
+    def extract_credentials(self, tab: Any | None = None) -> dict[str, Any]:
+        """Extract serializable WeChat session credentials from the active tab."""
+
+        target_tab = tab or self.ensure_session()
+        credentials: dict[str, Any] = {
+            "login_method": "qrcode",
+            "logged_in_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+        current_url = str(getattr(target_tab, "url", "") or "")
+        if current_url:
+            credentials["current_url"] = current_url
+            query = parse_qs(urlparse(current_url).query)
+            token_values = query.get("token") or []
+            if token_values:
+                credentials["token"] = token_values[0]
+
+        cookies_method = getattr(target_tab, "cookies", None)
+        if callable(cookies_method):
+            try:
+                normalized_cookies = self._normalize_cookies(cookies_method())
+                if normalized_cookies:
+                    credentials["cookie"] = normalized_cookies
+            except Exception:
+                pass
+
+        return credentials
+
+    def extract_session_summary(self, tab: Any | None = None) -> dict[str, Any]:
+        """Return non-secret session state for platform account records."""
+
+        target_tab = tab or self.ensure_session()
+        snapshot = self.snapshot(tab=target_tab)
+        return {
+            "login_method": "qrcode",
+            "status": "logged_in" if snapshot.get("logged_in") else "unknown",
+            "login_url": snapshot.get("login_url", ""),
+            "current_url": str(getattr(target_tab, "url", "") or ""),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    def _normalize_cookies(self, cookies: Any) -> dict[str, str]:
+        if isinstance(cookies, dict):
+            return {str(key): str(value) for key, value in cookies.items() if key}
+        if isinstance(cookies, list):
+            result: dict[str, str] = {}
+            for item in cookies:
+                if not isinstance(item, dict):
+                    continue
+                name = str(item.get("name") or "").strip()
+                value = str(item.get("value") or "")
+                if name:
+                    result[name] = value
+            return result
+        return {}
 
     def login_by_qr_code(self, file_name: str = "wechat-login-qr.png", tab: Any | None = None) -> Path:
         """按二维码登录模式获取二维码或成功页截图。"""

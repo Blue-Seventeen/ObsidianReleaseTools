@@ -945,6 +945,23 @@ def register_message_routes(app: Flask) -> None:
         result = publish_service.ack_plugin_messages(payload)
         return api_success(result)
 
+    @app.post("/api/messages/action-callback")
+    @handle_route_errors(
+        default_error_code="message_action_callback_error",
+        exception_map={
+            ValueError: ("invalid_input", 400),
+            KeyError: ("message_not_found", 404),
+            RuntimeError: ("service_error", 500),
+        },
+    )
+    def invoke_plugin_message_action_callback():
+        """Invoke a plugin message action callback."""
+        payload = get_json_payload()
+        services = get_services()
+        publish_service = services.publish
+        result = publish_service.invoke_action_callback(payload)
+        return api_success(result)
+
     # ========== Message Action APIs (for frontend interactions) ==========
 
     @app.post("/api/messages/mark-all-read")

@@ -12,30 +12,12 @@ from shutil import rmtree
 from flask import Flask, request
 
 from src.main.common.errors import ConflictError, NotFoundError, ValidationError
-from src.main.config.schema import get_project_root
-from src.main.plugin_manager.whitelist import PluginWhitelistRepository
 from src.main.web.routes.utils import api_error, api_success, get_json_payload, get_services
 
 # Whitelist validation switch
 # Set to True to enable MD5 whitelist validation (requires entries in plugin_whitelist table)
 # Set to False to allow all plugin uploads (for testing/development)
 PLUGIN_WHITELIST_ENABLED = False
-
-def _get_system_runtime_db_path() -> Path:
-    """Return the authoritative system runtime database path.
-
-    Plugin install whitelist data lives in system_runtime.db. Prefer the active
-    service container path during requests, and fall back to the project default
-    path for isolated utility usage.
-    """
-
-    try:
-        services = get_services()
-        if services.system_runtime_db is not None:
-            return services.system_runtime_db.path
-    except Exception:
-        pass
-    return get_project_root() / "res" / "db" / "system_runtime.db"
 
 
 def _build_plugin_management_page_data() -> dict:
@@ -385,8 +367,7 @@ def register_plugin_routes(app: Flask) -> None:
 
             # Validate against whitelist if enabled
             if PLUGIN_WHITELIST_ENABLED:
-                whitelist_repo = PluginWhitelistRepository(_get_system_runtime_db_path())
-                if not whitelist_repo.is_hash_allowed(md5_hash):
+                if not get_services().plugin_manager.is_plugin_package_hash_allowed(md5_hash):
                     return api_error(
                         f"插件包不在白名单中 (MD5: {md5_hash})",
                         code="whitelist_rejected",

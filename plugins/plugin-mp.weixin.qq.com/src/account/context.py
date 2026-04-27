@@ -52,4 +52,7 @@ def build_settings_from_account_context(
         "thumb_image": account_context.thumb_image,
         "attachment_directory_path": account_context.attachment_directory_path,
     }
+    for key in ("browser_profile_path", "publish_strategy"):
+        if key in account_context.extra:
+            overrides[key] = account_context.extra.get(key)
     return build_settings(overrides, base_settings=base_settings, persist_to_env=False, persist_tokens=False)

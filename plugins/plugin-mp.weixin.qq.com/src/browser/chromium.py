@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from common.config import WechatPluginSettings
-from common.constants import PORTABLE_BROWSER_CANDIDATES
+from common.constants import PORTABLE_BROWSER_CANDIDATES, REPO_ROOT
 
 
 def _import_drissionpage() -> tuple[Any, Any]:
@@ -32,7 +32,23 @@ def resolve_browser_path(settings: WechatPluginSettings) -> str:
     return ""
 
 
-def build_chromium_options(settings: WechatPluginSettings, incognito: bool = True) -> Any:
+def resolve_browser_profile_path(settings: WechatPluginSettings, account_id: str = "default") -> str:
+    """Resolve a persistent browser profile path for an account."""
+    if settings.browser_profile_path:
+        return settings.browser_profile_path
+
+    safe_account_id = "".join(
+        char if char.isalnum() or char in {"-", "_", "."} else "_"
+        for char in str(account_id or "default")
+    ).strip("_") or "default"
+    return str(REPO_ROOT / "res" / "state" / "browser_profiles" / "plugin-mp.weixin.qq.com" / safe_account_id)
+
+
+def build_chromium_options(
+    settings: WechatPluginSettings,
+    incognito: bool = True,
+    user_data_path: str = "",
+) -> Any:
     """根据插件设置构建 Chromium 启动参数。
 
     Args:
@@ -46,7 +62,10 @@ def build_chromium_options(settings: WechatPluginSettings, incognito: bool = Tru
     if browser_path:
         options.set_browser_path(browser_path)
 
-    # Always use incognito mode for clean sessions
+    if user_data_path:
+        options.set_user_data_path(user_data_path)
+
+    # Always use incognito mode for clean sessions unless a persistent profile is requested.
     if incognito:
         options.set_argument('--incognito')
 
@@ -64,7 +83,11 @@ def build_chromium_options(settings: WechatPluginSettings, incognito: bool = Tru
     return options
 
 
-def create_browser(settings: WechatPluginSettings, incognito: bool = True) -> Any:
+def create_browser(
+    settings: WechatPluginSettings,
+    incognito: bool = True,
+    user_data_path: str = "",
+) -> Any:
     """创建浏览器实例。
 
     Args:
@@ -72,4 +95,4 @@ def create_browser(settings: WechatPluginSettings, incognito: bool = True) -> An
         incognito: 是否使用无痕模式（默认 True）
     """
     Chromium, _ = _import_drissionpage()
-    return Chromium(build_chromium_options(settings, incognito=incognito))
+    return Chromium(build_chromium_options(settings, incognito=incognito, user_data_path=user_data_path))

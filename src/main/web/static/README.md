@@ -1,5 +1,8 @@
 # static
 
-Flask static assets will live in this directory.
+This is the production static asset root used by the platform Flask app.
 
-Use this folder for CSS, JavaScript, images, and other frontend resources owned by the platform side.
+- `css/`, `js/`, and `shared/` contain active platform frontend assets.
+- `backup/` contains archived legacy UI assets only; files under `backup/` must not be imported by active templates or new code.
+
+New frontend work should go into the active folders, not `backup/`.

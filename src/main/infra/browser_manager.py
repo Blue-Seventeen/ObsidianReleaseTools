@@ -1,5 +1,9 @@
 """Browser manager service for managing browser instances with account isolation.
 
+Deprecated:
+    New platform flows must use src.main.browser.BrowserService. This module is
+    kept only for legacy compatibility until remaining old callers are migrated.
+
 Features:
 - Account-isolated browser profiles (each account has its own cookie storage)
 - Maximum concurrent browser limit based on system memory

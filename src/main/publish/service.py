@@ -23,13 +23,24 @@ class PublishService:
         plugin_provider: Any,
         repository: PublishDBRepository | None = None,
         message_store: PluginMessageDBStore | None = None,
+        browser_provider: Any | None = None,
     ) -> None:
         self.repository = repository or PublishDBRepository()
-        self.orchestrator = PublishOrchestrator(plugin_provider, repository=self.repository)
-        self.message_bridge = PluginMessageBridge(plugin_provider, repository=message_store or PluginMessageDBStore())
+        self.orchestrator = PublishOrchestrator(
+            plugin_provider,
+            repository=self.repository,
+            browser_provider=browser_provider,
+        )
+        self.message_bridge = PluginMessageBridge(
+            plugin_provider,
+            repository=message_store or PluginMessageDBStore(),
+            runtime_context_factory=self.orchestrator.build_runtime_context,
+        )
 
     def create_publish_task(self, payload: Mapping[str, Any]) -> dict[str, Any]:
-        return self.orchestrator.create_publish_task(payload)
+        result = self.orchestrator.create_publish_task(payload)
+        self._poll_messages_for_publish_result(result)
+        return result
 
     def create_task(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         return self.create_publish_task(payload)
@@ -51,7 +62,9 @@ class PublishService:
         }
 
     def continue_challenge(self, task_id: str, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
-        return self.orchestrator.continue_challenge(task_id, payload)
+        result = self.orchestrator.continue_challenge(task_id, payload)
+        self._poll_messages_for_publish_result(result)
+        return result
 
     def list_plugin_messages(
         self,
@@ -90,6 +103,26 @@ class PublishService:
 
     def invoke_action_callback(self, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return self.message_bridge.invoke_action_callback(payload)
+
+    def _poll_messages_for_publish_result(self, result: Mapping[str, Any] | None) -> None:
+        if not isinstance(result, Mapping):
+            return
+        task = result.get("task")
+        if not isinstance(task, Mapping):
+            return
+        plugin_id = str(task.get("plugin_id") or "").strip()
+        if not plugin_id:
+            return
+        payload = {
+            "plugin_id": plugin_id,
+            "account_id": str(task.get("account_id") or "").strip(),
+            "task_id": str(task.get("task_id") or "").strip(),
+        }
+        try:
+            self.message_bridge.poll_plugin_messages(payload)
+        except Exception:
+            # Message sync is best-effort; publish task state is already persisted.
+            return
 
 
 __all__ = ["PublishService"]

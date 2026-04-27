@@ -8,6 +8,7 @@
   "entry": "src/plugin.py",
   "capabilities": [
     "login",
+    "qrcode_login",
     "publish_draft",
     "publish_one_click",
     "query_api_quota",
@@ -144,6 +145,27 @@
         ],
         "default": "0",
         "description": "Layout style used when converting Markdown to HTML."
+      },
+      {
+        "key": "publish_strategy",
+        "label": "Publish Strategy",
+        "type": "select",
+        "options": [
+          {
+            "value": "openapi_then_browser",
+            "label": "OpenAPI first, browser fallback"
+          },
+          {
+            "value": "openapi",
+            "label": "OpenAPI only"
+          },
+          {
+            "value": "browser",
+            "label": "Browser automation only"
+          }
+        ],
+        "default": "openapi_then_browser",
+        "description": "OpenAPI is preferred. Browser automation is used when OpenAPI fails or quota is insufficient."
       }
     ],
     "platformExtensions": {
@@ -168,7 +190,8 @@
       "digest": "digest",
       "author": "author",
       "attachment_directory_path": "attachment_directory_path",
-      "marktrans_style_id": "marktrans_style_id"
+      "marktrans_style_id": "marktrans_style_id",
+      "publish_strategy": "publish_strategy"
     },
     "requiredFields": [
       "cover"

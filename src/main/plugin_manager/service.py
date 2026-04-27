@@ -9,6 +9,7 @@ from typing import Any
 from src.main.plugin_manager.installer import PluginInstaller
 from src.main.plugin_manager.loader import PluginLoader
 from src.main.plugin_manager.registry import PluginRegistry
+from src.main.plugin_manager.whitelist import PluginWhitelistRepository
 
 
 class PluginManagerService:
@@ -22,6 +23,7 @@ class PluginManagerService:
         loader: PluginLoader | None = None,
         registry: PluginRegistry | None = None,
         installer: PluginInstaller | None = None,
+        whitelist_db_path: str | Path | None = None,
         auto_refresh: bool = False,
     ) -> None:
         self.plugins_root = Path(plugins_root)
@@ -29,6 +31,7 @@ class PluginManagerService:
         self.loader = loader or PluginLoader(self.plugins_root, self.cache_root)
         self.registry = registry or PluginRegistry()
         self.installer = installer or PluginInstaller(self.plugins_root)
+        self.whitelist_db_path = Path(whitelist_db_path) if whitelist_db_path is not None else None
         self._last_refresh_time: datetime | None = None
         self._last_refresh_error: Exception | None = None
 
@@ -129,6 +132,13 @@ class PluginManagerService:
         installed_path = self.installer.install(source_path, replace=replace)
         self.refresh()
         return installed_path
+
+    def is_plugin_package_hash_allowed(self, md5_hash: str) -> bool:
+        """Check whether an uploaded plugin package hash is allowed."""
+
+        if self.whitelist_db_path is None:
+            return True
+        return PluginWhitelistRepository(self.whitelist_db_path).is_hash_allowed(md5_hash)
 
     def uninstall_plugin(self, plugin_id: str) -> Path:
         registration = self.registry.get_registration(plugin_id)

@@ -23,12 +23,8 @@ from src.main.repo_context.selector import get_selector
 
 
 def _new_message_id() -> str:
-    """Generate a unique message ID with timestamp format."""
-    from datetime import datetime
-    import random
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    suffix = random.randint(1, 99)
-    return f"MSG_{timestamp}_{suffix:02d}"
+    """Generate a unique message ID."""
+    return f"msg-{uuid4().hex[:12]}"
 
 
 def _new_resource_id() -> str:

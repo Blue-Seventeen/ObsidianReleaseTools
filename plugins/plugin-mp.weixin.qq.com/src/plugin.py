@@ -14,8 +14,8 @@ from api.dispatcher import WechatOpenApiDispatcher
 from article.service import WechatArticleService
 from common.config import WechatPluginSettings, load_settings
 from common.models import PluginMetadata
-from common.result import ok_result
 from login.monitor_app import WechatLoginMonitorApp, create_login_monitor_app
+from login.qrcode_contract import WechatQrcodeLoginRuntime
 from login.service import WechatMpLoginService
 from marktrans.service import MarkTransService
 from metrics.service import WechatMetricsService
@@ -40,6 +40,7 @@ class WechatMpPlugin(ArticlePlatformPlugin):
         """初始化插件全局设置与运行时账号注册表。"""
         self.settings = settings or load_settings()
         self.account_registry = AccountSessionRegistry()
+        self.qrcode_runtime = WechatQrcodeLoginRuntime(self.create_login_service)
 
     def get_manifest(self) -> dict[str, Any]:
         """返回插件基础清单信息，供宿主系统读取。"""
@@ -61,11 +62,17 @@ class WechatMpPlugin(ArticlePlatformPlugin):
             "asset_ops": ["upload"],
             "quota_ops": ["query"],
             "analytics_ops": [],
-            "challenge_types": ["qrcode"],
+            "challenge_types": ["qrcode", "manual_confirm"],
+            "qrcode_login": {
+                "start": True,
+                "poll": True,
+                "refresh": True,
+                "cancel": True,
+            },
             "message_queue": {
                 "poll": True,
                 "ack": True,
-                "action_callback": False,
+                "action_callback": True,
             },
             "web_console": True,
         }
@@ -76,11 +83,16 @@ class WechatMpPlugin(ArticlePlatformPlugin):
             "title": "WeChat Plugin Config",
             "properties": {
                 "browser_path": {"type": "string"},
+                "browser_profile_path": {"type": "string"},
                 "headless": {"type": "boolean"},
                 "author": {"type": "string"},
                 "thumb_image": {"type": "string"},
                 "attachment_directory_path": {"type": "string"},
                 "marktrans_style_id": {"type": "integer"},
+                "publish_strategy": {
+                    "type": "string",
+                    "enum": ["openapi_then_browser", "openapi", "browser"],
+                },
                 "use_stable_token": {"type": "boolean"},
                 "stable_force_refresh": {"type": "boolean"},
             },
@@ -165,7 +177,7 @@ class WechatMpPlugin(ArticlePlatformPlugin):
 
     def create_publish_service(self) -> WechatPublishService:
         """创建发布服务实例。"""
-        return WechatPublishService(settings=self.settings)
+        return WechatPublishService(settings=self.settings, draft_publisher_cls=WechatDraftPublisher)
 
     def create_article_service(self) -> WechatArticleService:
         """创建文章管理服务实例。"""
@@ -206,45 +218,42 @@ class WechatMpPlugin(ArticlePlatformPlugin):
             "state": snapshot,
         }
 
+    def start_qrcode_login(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Start a platform-managed WeChat QR login task."""
+
+        payload = payload or {}
+        self.settings = self._build_runtime_settings(payload)
+        return self.qrcode_runtime.start(payload)
+
+    def poll_qrcode_login(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Poll a WeChat QR login task owned by this plugin instance."""
+
+        return self.qrcode_runtime.poll(payload or {})
+
+    def refresh_qrcode_login(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Refresh the QR code for an active WeChat login task."""
+
+        return self.qrcode_runtime.refresh(payload or {})
+
+    def cancel_qrcode_login(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Cancel an active WeChat QR login task."""
+
+        return self.qrcode_runtime.cancel(payload or {})
+
     def publish(self, payload: dict[str, Any]) -> dict[str, Any]:
         """兼容旧接口，默认执行“发布到草稿箱”。"""
         self.settings = self._build_runtime_settings(payload)
-        publisher = WechatDraftPublisher(settings=self.settings)
-        result = publisher.publish_to_draft(
-            article_path=str(payload.get("article_path") or "").strip(),
-            article_html=str(payload.get("article_html") or "").strip(),
-            article_markdown=str(payload.get("article_markdown") or "").strip(),
-            article_ast=payload.get("article_ast"),
-            title=str(payload.get("title") or "").strip(),
-            digest=str(payload.get("digest") or "").strip(),
-            thumb_image=str(payload.get("thumb_image") or "").strip(),
-            mapping_template=str(payload.get("mapping_template") or "").strip(),
-            attachment_directory_path=str(payload.get("attachment_directory_path") or "").strip(),
-            marktrans_style_id=int(payload.get("marktrans_style_id") or 0),
-        )
-        return ok_result(
-            result,
-            code="WECHAT_DRAFT_CREATED",
-            message="WeChat draft created.",
-            task={"status": "success"},
-            meta={"publish_mode": "draft"},
-        )
+        return self.create_publish_service().publish_draft_with_fallback(payload)
 
     def publish_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
         """显式执行草稿发布。"""
-        return self.publish(payload)
+        self.settings = self._build_runtime_settings(payload)
+        return self.create_publish_service().publish_draft_with_fallback(payload)
 
     def publish_one_click(self, payload: dict[str, Any]) -> dict[str, Any]:
         """执行一键发布入口，内部根据策略选择具体发布流程。"""
         self.settings = self._build_runtime_settings(payload)
-        result = self.create_publish_service().publish_one_click(payload)
-        return ok_result(
-            result,
-            code="WECHAT_ONE_CLICK_PUBLISH_SUBMITTED",
-            message="WeChat one-click publish submitted.",
-            task={"status": "success"},
-            meta={"publish_mode": "one_click"},
-        )
+        return self.create_publish_service().publish_one_click(payload)
 
     def collect_metrics(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """兼容旧命名，当前主要用于配额查询。"""
@@ -336,8 +345,8 @@ class WechatMpPlugin(ArticlePlatformPlugin):
 
         # TODO: 目前素材上传仍然耦合在发布流程里，这里后续需要抽成独立入口。
         """
-        # TODO: expose single-asset upload API outside the publish pipeline.
-        raise NotImplementedError("TODO: upload_asset() is not implemented yet.")
+        self.settings = self._build_runtime_settings(payload)
+        return self.create_publish_service().upload_asset(payload)
 
     def create_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
         """按模板约定创建草稿，当前直接复用草稿发布能力。"""
@@ -348,56 +357,36 @@ class WechatMpPlugin(ArticlePlatformPlugin):
 
         # TODO: 当前尚未建立任务持久化与任务查询机制。
         """
-        _ = task_id
-        # TODO: add task persistence and lookup once direct publish / async publish are implemented.
-        raise NotImplementedError("TODO: get_task() is not implemented yet.")
+        return self.create_publish_service().get_task(task_id)
 
     def resolve_challenge(self, payload: dict[str, Any]) -> dict[str, Any]:
         """处理扫码、验证码、人工确认等挑战。
 
         # TODO: 当前尚未实现统一挑战处理流程。
         """
-        _ = payload
-        # TODO: add qrcode / captcha challenge resolution flow.
-        raise NotImplementedError("TODO: resolve_challenge() is not implemented yet.")
+        self.settings = self._build_runtime_settings(payload)
+        return self.create_publish_service().resolve_challenge(payload)
 
     def poll_messages(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """轮询插件运行时消息。
 
         当前先返回一个空队列，占位统一消息协议。
         """
-        payload = payload or {}
-        return {
-            "ok": True,
-            "messages": [],
-            "next_cursor": payload.get("cursor"),
-            "has_more": False,
-            "queue_state": {
-                "pending_count": 0,
-                "working": False,
-            },
-        }
+        return self.create_publish_service().poll_messages(payload)
 
     def ack_messages(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """确认插件消息。
 
         当前插件尚未落地统一消息队列，先返回透传确认结果。
         """
-        payload = payload or {}
-        message_ids = list(payload.get("message_ids") or [])
-        return {
-            "ok": True,
-            "acknowledged_message_ids": message_ids,
-            "status": str(payload.get("status") or "acknowledged").strip().lower() or "acknowledged",
-        }
+        return self.create_publish_service().ack_messages(payload)
 
     def invoke_action_callback(self, payload: dict[str, Any]) -> dict[str, Any]:
         """执行消息附带的操作页面回调。
 
         # TODO: 后续为扫码确认、登录补配专用处理页和回调路由。
         """
-        _ = payload
-        raise NotImplementedError("TODO: invoke_action_callback() is not implemented yet.")
+        return self.create_publish_service().invoke_action_callback(payload)
 
 
 def get_plugin() -> WechatMpPlugin:

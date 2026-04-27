@@ -97,6 +97,8 @@ const PublishModule = (function () {
                 body: JSON.stringify({
                     plugin_id: pluginId,
                     file_paths: state.targetFiles,
+                    publish_type: formData.publish_type || 'draft',
+                    publish_strategy: formData.publish_strategy || 'openapi_then_browser',
                     config: formData,
                 }),
             });

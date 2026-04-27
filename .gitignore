@@ -192,14 +192,17 @@ res/db/*.sqlite3
 res/runtime/
 res/state/*
 !res/state/.gitkeep
+!res/state/README.md
 res/vaults/platform_drafts/**
 !res/vaults/platform_drafts/.gitkeep
 !res/vaults/platform_drafts/.hack3rxPublisher/
 !res/vaults/platform_drafts/.hack3rxPublisher/.gitkeep
 res/uploads/*
 !res/uploads/.gitkeep
+!res/uploads/README.md
 res/logs/*
 !res/logs/.gitkeep
+!res/logs/README.md
 plugins/*/config/.env
 plugins/data/
 plugins/plugin-test-*/data/message_queue.json

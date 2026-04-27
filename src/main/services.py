@@ -18,6 +18,7 @@ from src.main.accounts.privacy_repository import (
 from src.main.accounts.repository import AccountRepository
 from src.main.analytics.service import AnalyticsService
 from src.main.articles.service import ArticleService
+from src.main.browser.service import BrowserService
 from src.main.config.schema import get_project_root, get_resource_root
 from src.main.config.service import ConfigService
 from src.main.fs.monitor import FileSystemMonitor, get_file_system_monitor
@@ -168,6 +169,7 @@ class PlatformServices:
     publish: PublishService
     quotas: QuotaService
     analytics: AnalyticsService
+    browser: BrowserService
 
     fs_monitor: FileSystemMonitor | None = None
 
@@ -266,10 +268,41 @@ def build_platform_services(
 
     # Initialize plugin manager
     plugins_root = get_plugin_scan_root(root_path, global_config=global_config)
+    plugin_whitelist_db_path = get_system_runtime_db_path(root_path)
     plugin_manager = PluginManagerService(
         plugins_root=plugins_root,
         cache_root=state_path.parent / "cache" / "plugin_manager",
+        whitelist_db_path=plugin_whitelist_db_path,
         auto_refresh=True,
+    )
+
+    storage_config = global_config.get("storage", {})
+    if not isinstance(storage_config, Mapping):
+        storage_config = {}
+    advanced_config = global_config.get("advanced", {})
+    if not isinstance(advanced_config, Mapping):
+        advanced_config = {}
+    developer_mode_config = advanced_config.get("developer_mode", {})
+    if not isinstance(developer_mode_config, Mapping):
+        developer_mode_config = {}
+    configured_browser_path = str(
+        storage_config.get("default_browser_path")
+        or developer_mode_config.get("driver_path")
+        or ""
+    ).strip()
+    default_browser_path = ""
+    if configured_browser_path:
+        default_browser_path = str(
+            _resolve_project_relative_path(
+                configured_browser_path,
+                root_path=project_root,
+                default_path=project_root / "lib" / "GoogleChromePortable@142.0.7444.135" / "GoogleChromePortable.exe",
+            )
+        )
+    browser_service = BrowserService(
+        state_root=state_path,
+        default_browser_path=default_browser_path,
+        default_headless=bool(developer_mode_config.get("headless_enabled") or False),
     )
 
     # Initialize account service with privacy database as the authoritative
@@ -292,7 +325,12 @@ def build_platform_services(
     # Initialize publish service after repo_context/runtime_db_path is resolved.
     publish_repo = PublishDBRepository(runtime_db_path=runtime_db_path)
     publish_message_store = PluginMessageDBStore(runtime_db_path=runtime_db_path)
-    publish_service = PublishService(plugin_manager, repository=publish_repo, message_store=publish_message_store)
+    publish_service = PublishService(
+        plugin_manager,
+        repository=publish_repo,
+        message_store=publish_message_store,
+        browser_provider=browser_service.get_provider(),
+    )
 
     # Initialize quota service
     quota_service = QuotaService(root_path=root_path)
@@ -370,6 +408,7 @@ def build_platform_services(
         publish=publish_service,
         quotas=quota_service,
         analytics=analytics_service,
+        browser=browser_service,
         fs_monitor=fs_monitor,
         privacy_db=privacy_db,
         system_runtime_db=system_runtime_db,

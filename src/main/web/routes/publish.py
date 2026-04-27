@@ -581,7 +581,27 @@ def _build_task_detail(task: dict[str, Any]) -> dict[str, Any]:
         )
     actions = []
     if task.get("status") == STATUS_WAITING_CHALLENGE:
-        actions.append({"label": "继续处理", "variant": "primary"})
+        challenge = task.get("challenge") or {}
+        challenge_actions = challenge.get("actions") if isinstance(challenge, dict) else []
+        if isinstance(challenge_actions, list):
+            for action in challenge_actions:
+                if not isinstance(action, dict):
+                    continue
+                actions.append({
+                    "label": action.get("label") or action.get("title") or "Continue",
+                    "variant": "primary" if action.get("primary") else "secondary",
+                    "callbackName": action.get("callback_name") or action.get("callbackName") or "",
+                    "callbackPayload": action.get("callback_payload") or action.get("callbackPayload") or {},
+                    "taskAction": "continue_challenge",
+                })
+        if not actions:
+            actions.append({
+                "label": "继续处理",
+                "variant": "primary",
+                "callbackName": "resume_browser_draft_publish",
+                "callbackPayload": {},
+                "taskAction": "continue_challenge",
+            })
     return {"icon": "document", "logs": logs, "dispatches": dispatches, "actions": actions}
 
 
@@ -731,16 +751,25 @@ def _normalize_publish_config_for_plugin(services, plugin_id: str, config: dict[
 def _build_account_runtime_payload(services, plugin_id: str, account_id: str, publish_config: dict[str, Any]) -> dict[str, Any]:
     """Flatten account config + credentials into plugin runtime payload."""
     account = services.accounts.get_account(plugin_id, account_id)
+    if not isinstance(account, dict):
+        account = {}
     runtime_payload = services.config.get_merged_runtime_config(
         plugin_id,
         account_context=account,
     )
 
-    credentials = account.get("credentials", {}) if isinstance(account, dict) else {}
-    account_config = account.get("config", {}) if isinstance(account, dict) else {}
+    credentials = account.get("credentials", {})
+    account_config = account.get("config", {})
+    session_summary = account.get("session_summary", {})
+    if not isinstance(credentials, dict):
+        credentials = {}
+    if not isinstance(account_config, dict):
+        account_config = {}
+    if not isinstance(session_summary, dict):
+        session_summary = {}
 
     runtime_payload["account_id"] = account_id
-    runtime_payload["display_name"] = account.get("display_name", "") if isinstance(account, dict) else ""
+    runtime_payload["display_name"] = account.get("display_name", "")
 
     account_style_id = str(
         account_config.get("marktrans_style_id")
@@ -761,6 +790,29 @@ def _build_account_runtime_payload(services, plugin_id: str, account_id: str, pu
         runtime_payload["appsecret"] = (
             str(credentials.get("appsecret") or "").strip()
             or str(credentials.get("api_secret") or "").strip()
+        )
+    if not runtime_payload.get("cookie"):
+        runtime_payload["cookie"] = (
+            str(credentials.get("cookie") or "").strip()
+            or str(session_summary.get("cookie") or "").strip()
+        )
+    if not runtime_payload.get("username"):
+        runtime_payload["username"] = (
+            str(credentials.get("username") or "").strip()
+            or str(credentials.get("account") or "").strip()
+        )
+    if not runtime_payload.get("password"):
+        runtime_payload["password"] = str(credentials.get("password") or "").strip()
+    if not runtime_payload.get("browser_profile_path"):
+        runtime_payload["browser_profile_path"] = (
+            str(account_config.get("browser_profile_path") or "").strip()
+            or str(session_summary.get("browser_profile_path") or "").strip()
+        )
+    if not runtime_payload.get("publish_strategy"):
+        runtime_payload["publish_strategy"] = (
+            str(publish_config.get("publish_strategy") or "").strip()
+            or str(account_config.get("publish_strategy") or "").strip()
+            or "openapi_then_browser"
         )
 
     if not runtime_payload.get("author"):
@@ -1621,7 +1673,13 @@ def register_publish_routes(app: Flask) -> None:
         )
         file_paths = _coerce_string_list(payload.get("file_paths") or payload.get("file_path"))
         config = dict(payload.get("config") or {})
-        publish_type = str(payload.get("publish_type") or "").strip().lower()
+        publish_type = str(payload.get("publish_type") or "draft").strip().lower() or "draft"
+        publish_strategy = str(
+            payload.get("publish_strategy")
+            or config.get("publish_strategy")
+            or "openapi_then_browser"
+        ).strip().lower() or "openapi_then_browser"
+        config.setdefault("publish_strategy", publish_strategy)
 
         if not plugin_id:
             return api_error("缺少 plugin_id", code="missing_plugin_id", status_code=400)
@@ -1660,10 +1718,12 @@ def register_publish_routes(app: Flask) -> None:
                         article_path=resolved_file_path,
                         publish_mode=publish_mode,
                         config=config,
+                        payload={"publish_strategy": publish_strategy},
                         metadata={
                             "trigger_source": "publish_execute",
                             "task_type": "publish",
                             "source_file_path": resolved_file_path,
+                            "publish_strategy": publish_strategy,
                         },
                     )
                     task_result = services.publish.create_publish_task(command)
@@ -1701,7 +1761,8 @@ def register_publish_routes(app: Flask) -> None:
         failed_count = len(results) - success_count
 
         return api_success({
-            "publish_type": publish_type or "one_click",
+            "publish_type": publish_type,
+            "publish_strategy": publish_strategy,
             "success_count": success_count,
             "failed_count": failed_count,
             "results": results

@@ -19,6 +19,38 @@ if str(SRC_DIR) not in sys.path:
 from plugin import get_plugin
 
 
+REQUIRED_PLUGIN_METHODS = [
+    "get_manifest",
+    "get_capabilities",
+    "get_config_schema",
+    "get_account_schema",
+    "get_style_templates",
+    "validate_config",
+    "validate_account_context",
+    "activate_account",
+    "get_active_account",
+    "get_session_state",
+    "login",
+    "start_qrcode_login",
+    "poll_qrcode_login",
+    "refresh_qrcode_login",
+    "cancel_qrcode_login",
+    "transform_content",
+    "get_publish_schema",
+    "validate_publish_payload",
+    "create_draft",
+    "publish",
+    "upload_asset",
+    "get_task",
+    "resolve_challenge",
+    "poll_messages",
+    "ack_messages",
+    "invoke_action_callback",
+]
+
+STANDARD_ENVELOPE_KEYS = {"ok", "code", "message", "result", "task", "challenge", "errors", "meta"}
+
+
 class TestPluginContractSmoke:
     """插件契约冒烟测试套件"""
 
@@ -257,6 +289,44 @@ class TestPluginContractSmoke:
     def test_platform_capability_reachable() -> None:
         result = TestPluginContractSmoke._check_platform_capability_reachable()
         assert result["ok"], result
+
+    @staticmethod
+    def test_required_plugin_methods_are_callable() -> None:
+        plugin = get_plugin()
+        missing = [name for name in REQUIRED_PLUGIN_METHODS if not callable(getattr(plugin, name, None))]
+
+        assert missing == []
+
+    @staticmethod
+    def test_publish_validation_returns_standard_envelope() -> None:
+        plugin = get_plugin()
+        response = plugin.validate_publish_payload(
+            {
+                "title": "Contract Smoke",
+                "article_markdown": "# Contract Smoke",
+                "thumb_image": "cover.png",
+            }
+        )
+
+        assert STANDARD_ENVELOPE_KEYS.issubset(response.keys())
+        assert response["ok"] is True
+        assert response["code"] == "WECHAT_PUBLISH_PAYLOAD_VALID"
+        assert isinstance(response["result"], dict)
+
+    @staticmethod
+    def test_qrcode_login_contract_is_declared() -> None:
+        plugin = get_plugin()
+        capabilities = plugin.get_capabilities()
+        qrcode_login = capabilities.get("qrcode_login") or {}
+        response = plugin.cancel_qrcode_login({"task_id": "contract-missing"})
+
+        assert qrcode_login.get("start") is True
+        assert qrcode_login.get("poll") is True
+        assert qrcode_login.get("refresh") is True
+        assert qrcode_login.get("cancel") is True
+        assert STANDARD_ENVELOPE_KEYS.issubset(response.keys())
+        assert response["ok"] is True
+        assert response["task"]["status"] == "cancelled"
 
 
 def run_smoke_tests() -> dict:

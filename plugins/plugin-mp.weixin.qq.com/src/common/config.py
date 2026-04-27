@@ -12,6 +12,7 @@ from common.constants import DEFAULT_CONFIG_FILE, DEFAULT_ENV_FILE, ENV_TEMPLATE
 @dataclass(frozen=True)
 class WechatPluginSettings:
     browser_path: str = ""
+    browser_profile_path: str = ""
     headless: bool = False
     login_url: str = WECHAT_LOGIN_URL
     api_base: str = WECHAT_API_BASE
@@ -28,6 +29,7 @@ class WechatPluginSettings:
     default_article_digest: str = ""
     default_marktrans_style_id: int = 0
     attachment_directory_path: str = ""
+    default_publish_strategy: str = "openapi_then_browser"
     persist_to_env: bool = True
     persist_tokens: bool = True
 
@@ -36,6 +38,7 @@ RUNTIME_OVERRIDE_MAP: dict[str, str] = {
     "appid": "appid",
     "appsecret": "appsecret",
     "browser_path": "browser_path",
+    "browser_profile_path": "browser_profile_path",
     "headless": "headless",
     "login_url": "login_url",
     "api_base": "api_base",
@@ -52,6 +55,8 @@ RUNTIME_OVERRIDE_MAP: dict[str, str] = {
     "marktrans_style_id": "default_marktrans_style_id",
     "default_marktrans_style_id": "default_marktrans_style_id",
     "attachment_directory_path": "attachment_directory_path",
+    "publish_strategy": "default_publish_strategy",
+    "default_publish_strategy": "default_publish_strategy",
 }
 
 
@@ -137,6 +142,9 @@ def load_settings(
 
     return WechatPluginSettings(
         browser_path=str(merged_env.get("WECHAT_BROWSER_PATH", browser_config.get("path", ""))).strip(),
+        browser_profile_path=str(
+            merged_env.get("WECHAT_BROWSER_PROFILE_PATH", browser_config.get("profile_path", ""))
+        ).strip(),
         headless=_parse_bool(merged_env.get("WECHAT_HEADLESS", browser_config.get("headless", False))),
         login_url=str(config.get("login_url", WECHAT_LOGIN_URL)).strip(),
         api_base=str(config.get("api_base", WECHAT_API_BASE)).strip(),
@@ -161,6 +169,10 @@ def load_settings(
         attachment_directory_path=str(
             merged_env.get("WECHAT_ATTACHMENT_DIRECTORY", publish_config.get("attachment_directory_path", ""))
         ).strip(),
+        default_publish_strategy=str(
+            merged_env.get("WECHAT_PUBLISH_STRATEGY", publish_config.get("default_publish_strategy", "openapi_then_browser"))
+        ).strip()
+        or "openapi_then_browser",
         persist_to_env=persist_to_env,
         persist_tokens=resolved_persist_tokens,
     )
@@ -228,7 +240,9 @@ def settings_to_env_values(settings: WechatPluginSettings) -> dict[str, str]:
         "WECHAT_MARKTRANS_STYLE_ID": str(settings.default_marktrans_style_id),
         "WECHAT_ATTACHMENT_DIRECTORY": settings.attachment_directory_path,
         "WECHAT_BROWSER_PATH": settings.browser_path,
+        "WECHAT_BROWSER_PROFILE_PATH": settings.browser_profile_path,
         "WECHAT_HEADLESS": "1" if settings.headless else "0",
+        "WECHAT_PUBLISH_STRATEGY": settings.default_publish_strategy,
     }
 
 

@@ -11,9 +11,15 @@ from src.main.publish.tasks import STATUS_FAILED, STATUS_RUNNING, TERMINAL_TASK_
 class PublishOrchestrator:
     """Coordinate validation, transformation, publish execution, and challenge continuation."""
 
-    def __init__(self, plugin_provider: Any, repository: PublishRepository | None = None) -> None:
+    def __init__(
+        self,
+        plugin_provider: Any,
+        repository: PublishRepository | None = None,
+        browser_provider: Any | None = None,
+    ) -> None:
         self.repository = repository or PublishRepository()
         self.executor = PluginExecutor(plugin_provider)
+        self.browser_provider = browser_provider
 
     def create_publish_task(self, command: Mapping[str, Any]) -> dict[str, Any]:
         normalized = self._normalize_command(command)
@@ -28,9 +34,15 @@ class PublishOrchestrator:
             metadata=normalized["metadata"],
             task_id=normalized["task_id"],
         )
+        normalized["payload"].setdefault("task_id", task.task_id)
+        normalized["login_payload"].setdefault("task_id", task.task_id)
+        normalized["metadata"].setdefault("platform_task_id", task.task_id)
         task = self.repository.update_task(
             task.task_id,
             status=STATUS_RUNNING,
+            request_payload=normalized["payload"],
+            login_payload=normalized["login_payload"],
+            metadata=normalized["metadata"],
             progress_percent=5,
             current_step_code="publish_started",
             current_step_text="发布任务已启动",
@@ -87,6 +99,12 @@ class PublishOrchestrator:
             )
 
             execution_payload = self._build_execution_payload(normalized["payload"], transformed_content)
+            execution_payload = self._inject_runtime_context(
+                plugin_id=task.plugin_id,
+                account_id=task.account_id,
+                task_id=task.task_id,
+                payload=execution_payload,
+            )
             publish_response = self.executor.execute_publish(plugin, execution_payload, task.publish_mode)
             return self._persist_execution_result(
                 task.task_id,
@@ -119,6 +137,12 @@ class PublishOrchestrator:
                 if not activation.get("ok", False):
                     raise PublishExecutionError(activation.get("message") or "Plugin account activation failed.")
 
+            continuation_payload = self._inject_runtime_context(
+                plugin_id=task.plugin_id,
+                account_id=task.account_id,
+                task_id=task.task_id,
+                payload=continuation_payload,
+            )
             response = self.executor.resolve_challenge(plugin, continuation_payload)
             return self._persist_execution_result(
                 task.task_id,
@@ -329,6 +353,52 @@ class PublishOrchestrator:
         if transformed_content.get("active_marktrans_style") and not execution_payload.get("active_marktrans_style"):
             execution_payload["active_marktrans_style"] = transformed_content.get("active_marktrans_style")
         return execution_payload
+
+    def build_runtime_context(
+        self,
+        *,
+        plugin_id: str,
+        account_id: str = "",
+        task_id: str = "",
+        payload: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Build non-persistent runtime handles injected at plugin-call time."""
+
+        if self.browser_provider is None:
+            return {}
+        request = dict(payload or {})
+        actual_plugin_id = str(plugin_id or request.get("plugin_id") or "").strip()
+        actual_account_id = str(account_id or request.get("account_id") or "default").strip() or "default"
+        actual_task_id = str(task_id or request.get("task_id") or "").strip()
+        return {
+            "browser_provider": self.browser_provider,
+            "browser_context": {
+                "managed_by": "platform",
+                "plugin_id": actual_plugin_id,
+                "account_id": actual_account_id,
+                "task_id": actual_task_id,
+            },
+        }
+
+    def _inject_runtime_context(
+        self,
+        *,
+        plugin_id: str,
+        account_id: str,
+        task_id: str,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        runtime_context = self.build_runtime_context(
+            plugin_id=plugin_id,
+            account_id=account_id,
+            task_id=task_id,
+            payload=payload,
+        )
+        if not runtime_context:
+            return dict(payload)
+        enriched = dict(payload)
+        enriched.update(runtime_context)
+        return enriched
 
     def _build_challenge_payload(
         self,

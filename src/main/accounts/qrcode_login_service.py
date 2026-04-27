@@ -53,7 +53,7 @@ class QrcodeLoginTask:
             "account_id": self.account_id,
             "status": self.status.value,
             "status_text": self.status_text,
-            "qr_image_url": None,
+            "qr_image_url": f"/api/accounts/qrcode-login/qr/{self.task_id}" if self.qr_image_path else None,
             "expires_at": self.qr_expires_at.isoformat() if self.qr_expires_at else None,
             "progress_percent": self._get_progress_percent(),
             "created_at": self.created_at.isoformat(),

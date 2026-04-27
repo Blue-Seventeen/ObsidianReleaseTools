@@ -3,7 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from threading import RLock
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 from uuid import uuid4
 
 from src.main.publish.executor import resolve_plugin_entry
@@ -143,9 +143,11 @@ class PluginMessageBridge:
         self,
         plugin_provider: Any,
         repository: PluginMessageStore | None = None,
+        runtime_context_factory: Callable[..., dict[str, Any]] | None = None,
     ) -> None:
         self._plugin_provider = plugin_provider
         self.repository = repository or PluginMessageStore()
+        self._runtime_context_factory = runtime_context_factory
 
     def poll_all_plugins(self, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Poll messages from all loaded plugins.
@@ -330,10 +332,18 @@ class PluginMessageBridge:
             raise ValueError("callback_name is required to invoke a plugin action callback.")
 
         plugin = resolve_plugin_entry(self._plugin_provider, plugin_id)
+        plugin_callback_payload = dict(callback_payload)
+        plugin_callback_payload.update(
+            self._build_runtime_context(
+                plugin_id=plugin_id,
+                callback_name=callback_name,
+                callback_payload=callback_payload,
+            )
+        )
         response = plugin.invoke_action_callback(
             {
                 "callback_name": callback_name,
-                "callback_payload": dict(callback_payload),
+                "callback_payload": plugin_callback_payload,
             }
         )
         return {
@@ -343,6 +353,31 @@ class PluginMessageBridge:
             "callback_payload": dict(callback_payload),
             "response": dict(response or {}),
         }
+
+    def _build_runtime_context(
+        self,
+        *,
+        plugin_id: str,
+        callback_name: str,
+        callback_payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        if self._runtime_context_factory is None:
+            return {}
+        try:
+            return dict(
+                self._runtime_context_factory(
+                    plugin_id=plugin_id,
+                    account_id=str(callback_payload.get("account_id") or "").strip(),
+                    task_id=str(callback_payload.get("task_id") or "").strip(),
+                    payload={
+                        "callback_name": callback_name,
+                        **dict(callback_payload),
+                    },
+                )
+                or {}
+            )
+        except Exception:
+            return {}
 
     def list_messages(
         self,
