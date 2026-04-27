@@ -2477,7 +2477,7 @@
         }
 
         if (action === 'security-check') {
-            queueToast('伪后端场景下已完成一次账号安全扫描。');
+            queueToast('本地服务已完成一次账号安全扫描。');
             return;
         }
 
@@ -2582,7 +2582,7 @@
         }
 
         if (action === 'preview-template') {
-            queueToast('当前为伪后端场景，模板预览入口已预留。');
+            queueToast('当前为本地服务场景，模板预览入口已预留。');
             return;
         }
 

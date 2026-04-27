@@ -499,12 +499,12 @@ def _build_settings_page_data() -> dict:
             },
         ],
         "api": {
-            "checkUpdate": "/api/mock/settings/check-update",
-            "saveSettings": "/api/mock/settings/save",
-            "clearCache": "/api/mock/settings/clear-cache",
-            "resetSettings": "/api/mock/settings/reset",
-            "clearAllData": "/api/mock/settings/clear-all",
-            "exportConfig": "/api/mock/settings/export",
+            "checkUpdate": "/api/settings/check-update",
+            "saveSettings": "/api/settings/save",
+            "clearCache": "/api/settings/clear-cache",
+            "resetSettings": "/api/settings/reset",
+            "clearAllData": "/api/settings/clear-all",
+            "exportConfig": "/api/settings/export",
             "restoreDefaultBrowser": "/api/settings/restore-default-browser",
         },
         "actions": {

@@ -6,6 +6,7 @@ the current repository context without direct dependency on the selector.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 from .selector import get_selector
@@ -51,11 +52,11 @@ class ArticlesAccessor(RepoContextAccessor):
 
     def get_runtime_db_path(self) -> str:
         """Get runtime database path for article operations."""
-        return self._get_context().runtime_db_path
+        return self._require_context().runtime_db_path
 
     def get_repository_id(self) -> str:
         """Get current repository ID."""
-        return self._get_context().repo_id
+        return self._require_context().repo_id
 
 
 class PublishAccessor(RepoContextAccessor):
@@ -66,19 +67,23 @@ class PublishAccessor(RepoContextAccessor):
 
     def get_runtime_db_path(self) -> str:
         """Get runtime database path for publish operations."""
-        return self._get_context().runtime_db_path
+        return self._require_context().runtime_db_path
 
     def get_repository_root(self) -> str:
         """Get repository root path."""
-        return self._get_context().repo_root
+        return self._require_context().repo_root
 
     def get_repository_fingerprint(self) -> str:
         """Get repository fingerprint for task correlation."""
-        return self._get_context().repo_fingerprint
+        return self._require_context().repo_fingerprint
 
     def get_attachment_root(self) -> str:
         """Get attachment root path."""
-        return self._get_context().attachment_root
+        context = self._require_context()
+        default_attachment_root = Path(context.repo_root) / "attachments"
+        if default_attachment_root.exists():
+            return str(default_attachment_root)
+        return context.attachment_root
 
 
 class AnalyticsAccessor(RepoContextAccessor):
@@ -89,11 +94,11 @@ class AnalyticsAccessor(RepoContextAccessor):
 
     def get_runtime_db_path(self) -> str:
         """Get runtime database path for analytics operations."""
-        return self._get_context().runtime_db_path
+        return self._require_context().runtime_db_path
 
     def get_repository_info(self) -> dict[str, Any]:
         """Get repository information for analytics context."""
-        context = self._get_context()
+        context = self._require_context()
         return {
             "repo_id": context.repo_id,
             "repo_root": context.repo_root,
@@ -110,7 +115,7 @@ class AccountsAccessor(RepoContextAccessor):
 
     def get_repository_context_for_stats(self) -> dict[str, Any]:
         """Get repository context for account statistics (current repository口径)."""
-        context = self._get_context()
+        context = self._require_context()
         return {
             "repo_id": context.repo_id,
             "repo_root": context.repo_root,
@@ -119,7 +124,7 @@ class AccountsAccessor(RepoContextAccessor):
 
     def get_repository_publish_records_path(self) -> str:
         """Get path to publish records for current repository."""
-        return self._get_context().runtime_db_path
+        return self._require_context().runtime_db_path
 
 
 class SystemAccessor(RepoContextAccessor):
@@ -136,7 +141,7 @@ class SystemAccessor(RepoContextAccessor):
     def get_context_summary(self) -> dict[str, Any]:
         """Get summary of current context for debugging."""
         try:
-            context = self._get_context()
+            context = self._require_context()
             return {
                 "module": self.module_name,
                 "repo_id": context.repo_id,

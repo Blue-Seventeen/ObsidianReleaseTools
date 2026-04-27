@@ -1,5 +1,5 @@
 (() => {
-    const PAGE_DATA_ENDPOINT = '/api/mock/settings/page-data';
+    const PAGE_DATA_ENDPOINT = '/api/settings/page-data';
     const state = {
         data: null,
         confirmAction: null,

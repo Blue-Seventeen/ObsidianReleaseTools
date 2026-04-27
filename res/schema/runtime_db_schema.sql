@@ -75,6 +75,12 @@ CREATE TABLE IF NOT EXISTS articles (
     source_type TEXT NOT NULL DEFAULT 'markdown',
     visibility_type TEXT NOT NULL DEFAULT 'public',
     is_content_latest INTEGER NOT NULL DEFAULT 1,
+    marker_name TEXT,
+    marker_version INTEGER,
+    metadata_content_md5 TEXT,
+    published_platforms_json TEXT,
+    has_metadata_block INTEGER NOT NULL DEFAULT 0,
+    content_updated INTEGER NOT NULL DEFAULT 0,
     last_modified_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -100,6 +106,7 @@ CREATE TABLE IF NOT EXISTS article_paths (
 
 CREATE INDEX IF NOT EXISTS idx_article_paths_article ON article_paths(article_id);
 CREATE INDEX IF NOT EXISTS idx_article_paths_current ON article_paths(article_id, is_current);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_article_paths_unique ON article_paths(article_id, path);
 
 -- 6. Article Tags Table
 CREATE TABLE IF NOT EXISTS article_tags (

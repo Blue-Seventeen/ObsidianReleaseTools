@@ -1,5 +1,5 @@
 (() => {
-    const ENDPOINT = '/api/mock/resource-repository/page-data';
+    const ENDPOINT = '/api/resource-repository/page-data';
     const FS_ENDPOINT = '/api/fs';
     const state = {
         payload: null,

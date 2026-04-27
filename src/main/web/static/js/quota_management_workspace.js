@@ -468,11 +468,11 @@
 
   function render() {
     if (state.loading) {
-      root.innerHTML = '<div class="glass-panel rounded-2xl p-6"><div class="flex items-center gap-3 text-sm text-gray-400"><div class="w-2 h-2 rounded-full bg-accent-cyan animate-pulse"></div>正在从伪后端加载配额管理数据...</div></div>';
+      root.innerHTML = '<div class="glass-panel rounded-2xl p-6"><div class="flex items-center gap-3 text-sm text-gray-400"><div class="w-2 h-2 rounded-full bg-accent-cyan animate-pulse"></div>正在从真实接口加载配额管理数据...</div></div>';
       return;
     }
     if (!state.data) {
-      root.innerHTML = '<div class="glass-panel rounded-2xl p-6 border-l-4 border-accent-red"><div class="text-sm text-accent-red">配额管理伪后端不可用，请检查接口注册。</div></div>';
+      root.innerHTML = '<div class="glass-panel rounded-2xl p-6 border-l-4 border-accent-red"><div class="text-sm text-accent-red">配额管理接口不可用，请检查接口注册。</div></div>';
       return;
     }
 
@@ -510,7 +510,7 @@
     state.loading = true;
     render();
     try {
-      const data = await requestJson('/api/mock/quotas/page-data');
+      const data = await requestJson('/api/quotas/page-data');
       // Handle wrapped response format: {data: {...}, ok: true}
       state.data = data.data || data;
       state.initialData = clone(state.data);
@@ -518,7 +518,7 @@
       resetForm();
     } catch (error) {
       state.data = null;
-      toast('伪后端数据加载失败，请检查 /api/mock/quotas/page-data', 'error');
+      toast('真实配额数据加载失败，请检查 /api/quotas/page-data', 'error');
     } finally {
       state.loading = false;
       render();
@@ -532,7 +532,7 @@
       toast('请填写必填项：分组名称和选择订阅', 'error');
       return;
     }
-    const response = await requestJson('/api/mock/quotas/groups', { method: 'POST', body: JSON.stringify({ groupName: state.form.groupName, groupDesc: state.form.groupDesc, subscriptionId: state.form.subscriptionId, selectedAccountIds: state.form.selectedAccountIds, quotaLimitEnabled: state.form.quotaLimitEnabled, daily: state.form.daily, weekly: state.form.weekly, monthly: state.form.monthly, validity: state.form.validity, customExpiryDate: state.form.customExpiryDate }) });
+    const response = await requestJson('/api/quotas/groups', { method: 'POST', body: JSON.stringify({ groupName: state.form.groupName, groupDesc: state.form.groupDesc, subscriptionId: state.form.subscriptionId, selectedAccountIds: state.form.selectedAccountIds, quotaLimitEnabled: state.form.quotaLimitEnabled, daily: state.form.daily, weekly: state.form.weekly, monthly: state.form.monthly, validity: state.form.validity, customExpiryDate: state.form.customExpiryDate }) });
     const result = response.data || response;
     if (result.group) {
       state.data.quotaGroups.unshift(result.group);
@@ -573,7 +573,7 @@
       toast('请先选择一个续期/充值选项', 'warning');
       return;
     }
-    const result = await requestJson('/api/mock/quotas/renew', { method: 'POST', body: JSON.stringify({ renewType: state.renewType, targetId: state.renewTargetId, optionId: state.selectedRenewOptionId }) });
+    const result = await requestJson('/api/quotas/renew', { method: 'POST', body: JSON.stringify({ renewType: state.renewType, targetId: state.renewTargetId, optionId: state.selectedRenewOptionId }) });
     state.renewModalOpen = false;
     state.selectedRenewOptionId = '';
     render();
@@ -665,7 +665,7 @@
     if (act === 'toggle-validity') { state.form.validityEnabled = !state.form.validityEnabled; syncCreateModalDom(); }
     if (act === 'select-validity') { state.form.validity = target.dataset.validity === 'custom' ? 'custom' : Number(target.dataset.validity); if (state.form.validity !== 'custom') state.form.customExpiryDate = ''; syncCreateModalDom(); }
     if (act === 'submit-create') createGroup();
-    if (act === 'export') toast('伪后端演示环境中已模拟导出报表', 'success');
+    if (act === 'export') toast('本地服务已模拟导出报表', 'success');
     if (act === 'close-detail') { state.detailModalOpen = false; state.detailData = null; render(); }
     if (act === 'save-detail-name') { saveSubscriptionName(target.dataset.subscriptionId); }
     // 订阅类型选择器

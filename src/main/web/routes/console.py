@@ -162,6 +162,7 @@ def register_console_routes(app: Flask) -> None:
     # ========================================
 
     @app.get("/api/mock/overview/page-data")
+    @app.get("/api/overview/page-data")
     def api_overview_page_data():
         """Get overview page data matching V1 contract."""
         try:

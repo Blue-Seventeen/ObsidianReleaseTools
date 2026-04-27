@@ -506,6 +506,7 @@ function renderConfigModal() {
                     <input
                         type="${inputType}"
                         value="${escapeHtml(field.value)}"
+                        data-config-field-id="${escapeHtml(field.id || field.label)}"
                         ${readonlyAttr}
                         class="w-full bg-dark-700 border border-dark-600 rounded-lg px-4 py-3 text-white ${field.type === 'password' ? 'pr-10' : ''} ${field.readonly ? 'font-mono text-sm' : 'text-sm'} focus:outline-none focus:border-accent-purple transition-all">
                     ${suffixButton}
@@ -709,6 +710,23 @@ function rerenderPage() {
     pluginManagementElements.content.classList.remove('hidden');
 }
 
+async function postPluginJson(endpoint, payload = {}) {
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || json.ok === false) {
+        const message = json.error?.message || json.message || `HTTP ${response.status}`;
+        throw new Error(message);
+    }
+    return json.data || json;
+}
+
 async function loadPluginManagementPageData(options = {}) {
     const { silent = false } = options;
     const endpoint = pluginManagementElements.root?.dataset.endpoint;
@@ -852,6 +870,95 @@ function uninstallFromConfig(pluginId) {
     rerenderPage();
     notify(formatTemplate(pluginManagementState.pageData.messages.uninstallDoneTemplate, { name: card.name }), 'warning');
     closeConfigModal();
+}
+
+async function toggleInstalledPlugin(pluginId) {
+    const card = findInstalledPlugin(pluginId);
+    if (!card) return;
+    const nextActive = !card.toggleActive;
+    const endpoint = `/api/plugins/${encodeURIComponent(pluginId)}/${nextActive ? 'enable' : 'disable'}`;
+    try {
+        await postPluginJson(endpoint);
+        await loadPluginManagementPageData({ silent: true });
+        notify(
+            nextActive ? pluginManagementState.pageData.messages.toggleOn : pluginManagementState.pageData.messages.toggleOff,
+            nextActive ? 'success' : 'warning',
+        );
+    } catch (error) {
+        notify(error.message || '插件状态更新失败', 'error');
+    }
+}
+
+async function installMarketplacePlugin(pluginId) {
+    const card = findMarketplacePlugin(pluginId);
+    if (!card || card.installed) return;
+    try {
+        await postPluginJson('/api/plugins/install-from-marketplace', { plugin_id: pluginId });
+        await loadPluginManagementPageData({ silent: true });
+        notify(pluginManagementState.pageData.messages.installDone, 'success');
+    } catch (error) {
+        notify(error.message || '插件安装失败', 'error');
+    }
+}
+
+async function uninstallMarketplacePlugin(pluginId, usePrompt = true) {
+    const card = findMarketplacePlugin(pluginId);
+    if (!card || !card.installed) return;
+    const confirmText = formatTemplate(pluginManagementState.pageData.messages.uninstallConfirmTemplate, { name: card.name });
+    if (usePrompt && !window.confirm(confirmText)) return;
+    try {
+        await postPluginJson('/api/plugins/uninstall', { plugin_id: pluginId });
+        await loadPluginManagementPageData({ silent: true });
+        notify(formatTemplate(pluginManagementState.pageData.messages.uninstallDoneTemplate, { name: card.name }), 'warning');
+    } catch (error) {
+        notify(error.message || '插件卸载失败', 'error');
+    }
+}
+
+async function savePluginConfig() {
+    const pluginId = pluginManagementState.selectedConfigId;
+    if (!pluginId) return;
+    const configPayload = {};
+    pluginManagementElements.configModalSlot
+        .querySelectorAll('[data-config-field-id]')
+        .forEach((input) => {
+            configPayload[input.dataset.configFieldId] = input.value;
+        });
+    const config = findPluginConfig(pluginId);
+    (config?.toggles || []).forEach((toggle) => {
+        configPayload[toggle.id] = Boolean(toggle.active);
+    });
+    try {
+        await postPluginJson(`/api/plugins/${encodeURIComponent(pluginId)}/config`, { config: configPayload });
+        notify(pluginManagementState.pageData.messages.saveConfigDone, 'success');
+        closeConfigModal();
+    } catch (error) {
+        notify(error.message || '配置保存失败', 'error');
+    }
+}
+
+async function uninstallFromConfig(pluginId) {
+    const marketCard = findMarketplacePlugin(pluginId);
+    if (marketCard?.installed) {
+        await uninstallMarketplacePlugin(pluginId, true);
+        closeConfigModal();
+        return;
+    }
+    const card = findInstalledPlugin(pluginId);
+    if (!card) {
+        closeConfigModal();
+        return;
+    }
+    const confirmText = formatTemplate(pluginManagementState.pageData.messages.uninstallConfirmTemplate, { name: card.name });
+    if (!window.confirm(confirmText)) return;
+    try {
+        await postPluginJson('/api/plugins/uninstall', { plugin_id: pluginId });
+        await loadPluginManagementPageData({ silent: true });
+        notify(formatTemplate(pluginManagementState.pageData.messages.uninstallDoneTemplate, { name: card.name }), 'warning');
+        closeConfigModal();
+    } catch (error) {
+        notify(error.message || '插件卸载失败', 'error');
+    }
 }
 
 function toggleConfigSetting(pluginId, settingId) {

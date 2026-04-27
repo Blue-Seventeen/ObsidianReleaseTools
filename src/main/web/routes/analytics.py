@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask
+from flask import Flask, request
 from werkzeug.exceptions import BadRequest
 
 from src.main.analytics import AnalyticsService, PeriodType, RankingMetricType
@@ -49,11 +49,12 @@ def register_analytics_routes(app: Flask) -> None:
             return api_error(f"Failed to get dashboard data: {str(e)}", code="dashboard_error")
 
     @app.get("/api/mock/data-analysis")
+    @app.get("/api/analytics/page-data")
     def api_mock_data_analysis():
-        """Mock endpoint for analytics page - returns V1 contract data.
+        """Analytics page contract endpoint.
 
-        This endpoint provides backward compatibility with the mock contract
-        while using real data aggregation.
+        The legacy /api/mock/data-analysis route is kept for compatibility,
+        but the frontend should call /api/analytics/page-data.
 
         Returns:
             Full analytics page data matching V1 contract
@@ -66,7 +67,10 @@ def register_analytics_routes(app: Flask) -> None:
 
             if result.get("ok"):
                 dashboard = result.get("result")
-                return _build_contract_response(dashboard)
+                data = _transform_dashboard_to_contract(dashboard)
+                if request.path == "/api/analytics/page-data":
+                    return api_success(data)
+                return _build_contract_response(data)
             else:
                 error = result.get("error", {})
                 return api_error(result.get("message", "Unknown error"), code=error.get("code", "analytics_error"))
@@ -650,7 +654,7 @@ def _transform_tags(tags) -> dict:
     }
 
 
-def _build_contract_response(dashboard) -> tuple:
+def _build_contract_response(data: dict) -> tuple:
     """Build full contract response for /api/mock/data-analysis endpoint.
 
     Note: Returns data directly (not wrapped in api_success) to match
@@ -660,5 +664,4 @@ def _build_contract_response(dashboard) -> tuple:
     """
     from flask import jsonify
 
-    data = _transform_dashboard_to_contract(dashboard)
     return jsonify(data), 200

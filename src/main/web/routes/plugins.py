@@ -124,6 +124,16 @@ def _build_plugin_management_page_data() -> dict:
             "dangerActionLabel": "卸载插件",
         }
 
+    try:
+        marketplace_data = services.plugin_manager.get_marketplace()
+        marketplace_cards = [
+            _build_marketplace_card(card)
+            for card in marketplace_data.get("cards", [])
+        ]
+        pending_update_count = int(marketplace_data.get("summary", {}).get("updates", 0) or 0)
+    except Exception:
+        marketplace_cards = []
+
     return {
         "page": {
             "title": "插件管理",
@@ -158,7 +168,7 @@ def _build_plugin_management_page_data() -> dict:
                 {"value": "utility", "label": "实用工具"},
             ],
             "initialVisibleCount": 6,
-            "cards": [],  # Marketplace not implemented yet
+            "cards": marketplace_cards,
         },
         "pluginConfigs": plugin_configs,
         "uploadModal": {
@@ -219,6 +229,7 @@ def _build_config_fields(config_schema: dict) -> list:
             field_type = "password"
 
         field = {
+            "id": key,
             "label": prop.get("title", key),
             "value": prop.get("default", ""),
             "type": field_type,
@@ -246,6 +257,49 @@ def _build_config_toggles(config_schema: dict) -> list:
             toggles.append(toggle)
 
     return toggles
+
+
+def _build_marketplace_card(card: dict) -> dict:
+    """Transform service marketplace cards into the plugin UI contract."""
+
+    plugin_id = str(card.get("plugin_id") or "")
+    platform = str(card.get("platform") or "")
+    capability_text = " ".join(str(item) for item in card.get("capabilities") or [])
+    category = "publisher" if platform or "publish" in capability_text else "utility"
+    icon_map = {
+        "mp.weixin.qq.com": "wechat",
+        "zhihu": "zhihu",
+        "juejin": "juejin",
+        "csdn": "csdn",
+    }
+    icon = icon_map.get(platform, "document" if category == "publisher" else "developer")
+    icon_tone = "green" if icon == "wechat" else ("blue" if category == "publisher" else "purple")
+    badges = [
+        {"label": "已安装", "tone": "green", "style": "outlined"},
+        {"label": "本地", "tone": "cyan", "style": "soft"},
+    ]
+    if card.get("has_update"):
+        badges.insert(0, {"label": "可更新", "tone": "yellow", "style": "outlined"})
+
+    return {
+        "id": plugin_id,
+        "configRef": plugin_id,
+        "name": card.get("display_name") or card.get("name") or plugin_id,
+        "description": card.get("description") or "",
+        "category": category,
+        "icon": icon,
+        "iconTone": icon_tone,
+        "installed": bool(card.get("installed")),
+        "updatedAt": card.get("updated_at") or card.get("checked_at") or "",
+        "badges": badges,
+        "stats": {
+            "downloads": 0,
+            "downloadsText": "本地",
+            "rating": 5,
+            "ratingText": "5.0",
+            "versionText": f"v{card.get('latest_version') or card.get('version') or '0.0.0'}",
+        },
+    }
 
 
 def register_plugin_routes(app: Flask) -> None:
@@ -300,6 +354,72 @@ def register_plugin_routes(app: Flask) -> None:
     def api_plugins_page_data_real():
         """Get plugin management page data (real endpoint)."""
         return api_success(deepcopy(_build_plugin_management_page_data()))
+
+    @app.get("/api/plugins/marketplace")
+    def api_plugins_marketplace():
+        """Get local marketplace cards from installed plugin metadata."""
+        services = get_services()
+        return api_success(services.plugin_manager.get_marketplace())
+
+    @app.post("/api/plugins/install-from-marketplace")
+    def api_plugins_install_from_marketplace():
+        """Install a plugin from the local marketplace MVP."""
+        services = get_services()
+        payload = get_json_payload()
+        plugin_id = payload.get("plugin_id") or payload.get("pluginId")
+        if not plugin_id:
+            return api_error("plugin_id is required", status_code=400, code="plugin_id_required")
+        result = services.plugin_manager.install_from_marketplace(str(plugin_id))
+        status_code = 404 if result.get("status") == "not_found" else 200
+        if status_code == 404:
+            return api_error(result.get("message", "Plugin not found"), status_code=404, code="plugin_not_found")
+        return api_success(result)
+
+    @app.post("/api/plugins/check-updates")
+    def api_plugins_check_updates():
+        """Check plugin updates against the local marketplace state."""
+        services = get_services()
+        payload = get_json_payload()
+        plugin_id = payload.get("plugin_id") or payload.get("pluginId")
+        return api_success(services.plugin_manager.check_updates(plugin_id=str(plugin_id) if plugin_id else None))
+
+    @app.post("/api/plugins/<plugin_id>/update")
+    def api_plugins_update(plugin_id: str):
+        """Update a plugin from marketplace when a newer package exists."""
+        services = get_services()
+        return api_success(services.plugin_manager.update_plugin_from_marketplace(plugin_id))
+
+    @app.post("/api/plugins/<plugin_id>/config")
+    def api_plugins_save_config(plugin_id: str):
+        """Save a plugin configuration through the plugin management API."""
+        services = get_services()
+        payload = get_json_payload()
+        config_payload = payload.get("config") if isinstance(payload.get("config"), dict) else payload
+        updated = services.config.update_plugin_config(plugin_id, config_payload)
+        return api_success({"plugin_id": plugin_id, "config": updated})
+
+    @app.get("/api/plugins/whitelist")
+    def api_plugins_whitelist():
+        """List plugin package whitelist entries."""
+        services = get_services()
+        return api_success({"items": services.plugin_manager.list_whitelist_entries()})
+
+    @app.post("/api/plugins/whitelist")
+    def api_plugins_whitelist_add():
+        """Add a package MD5 hash to the plugin whitelist."""
+        services = get_services()
+        payload = get_json_payload()
+        entry = services.plugin_manager.add_whitelist_entry(payload)
+        return api_success({"entry": entry}, status_code=201)
+
+    @app.delete("/api/plugins/whitelist/<md5_hash>")
+    def api_plugins_whitelist_delete(md5_hash: str):
+        """Remove a package MD5 hash from the plugin whitelist."""
+        services = get_services()
+        removed = services.plugin_manager.remove_whitelist_entry(md5_hash)
+        if not removed:
+            return api_error("Whitelist entry not found", status_code=404, code="whitelist_entry_not_found")
+        return api_success({"removed": True, "md5Hash": md5_hash})
 
     @app.post("/api/mock/plugins/install")
     def api_plugins_install():
@@ -649,10 +769,24 @@ def register_plugin_routes(app: Flask) -> None:
     def api_plugins_uninstall_real():
         """Uninstall a plugin (real endpoint)."""
         payload = get_json_payload()
-        plugin_id = payload.get("pluginId", "")
-        return api_success(
-            {
-                "message": f"插件卸载请求已接收: {plugin_id}",
-                "pluginId": plugin_id,
-            }
-        )
+        services = get_services()
+        requested_plugin_id = payload.get("plugin_id") or payload.get("pluginId")
+        if not requested_plugin_id:
+            return api_error("plugin_id is required", status_code=400, code="plugin_id_required")
+        try:
+            removed_path = services.plugin_manager.uninstall_plugin(str(requested_plugin_id))
+            return api_success({
+                "message": "插件已卸载",
+                "pluginId": requested_plugin_id,
+                "removedPath": str(removed_path),
+                "snapshot": services.plugin_manager.snapshot(),
+            })
+        except NotFoundError:
+            return api_success({
+                "message": "插件不存在或已卸载",
+                "pluginId": requested_plugin_id,
+                "status": "not_found",
+                "snapshot": services.plugin_manager.snapshot(),
+            })
+        except Exception as exc:
+            return api_error(str(exc), status_code=400, code="plugin_uninstall_failed")

@@ -77,6 +77,25 @@ class TestPlatformServicesAssembly:
         assert "plugins" in snapshot
         assert "failures" in snapshot
 
+    def test_plugin_enabled_state_persists_through_system_runtime_db(self, tmp_path):
+        """Plugin enable/disable state should survive a plugin refresh."""
+        repo_plugins = Path(__file__).resolve().parents[3] / "plugins"
+        services = build_platform_services(
+            root_path=tmp_path,
+            config_overrides={"plugin_scan_path": str(repo_plugins)},
+        )
+
+        disabled = services.plugin_manager.disable_plugin("plugin-mp.weixin.qq.com")
+        refreshed = services.plugin_manager.refresh()
+
+        assert disabled["status"] == "disabled"
+        wechat = next(
+            plugin
+            for plugin in refreshed["plugins"]
+            if plugin["plugin_id"] == "plugin-mp.weixin.qq.com"
+        )
+        assert wechat["status"] == "disabled"
+
 
 class TestFlaskAppIntegration:
     """Test Flask application integration with platform services."""
@@ -179,6 +198,32 @@ class TestDatabaseIntegration:
 
         assert services2.system_runtime_db.path == system_runtime_db_path
         assert system_runtime_db_path.exists()
+
+    def test_article_service_uses_runtime_db_and_persists_across_rebuilds(self, tmp_path):
+        """Article scans should survive service rebuilds through vault runtime.db."""
+        vault_path = tmp_path / "vault"
+        vault_path.mkdir()
+        article_path = vault_path / "hello.md"
+        article_path.write_text("# Hello\n\nPersist me.", encoding="utf-8")
+
+        services1 = build_platform_services(
+            root_path=tmp_path,
+            config_overrides={"vault_path": str(vault_path)},
+        )
+        scan_report = services1.articles.scan_vault(vault_path)
+        first_records = services1.articles.list_articles()
+
+        services2 = build_platform_services(
+            root_path=tmp_path,
+            config_overrides={"vault_path": str(vault_path)},
+        )
+        second_records = services2.articles.list_articles()
+
+        assert scan_report.scanned_count == 1
+        assert len(first_records) == 1
+        assert len(second_records) == 1
+        assert second_records[0].current_path == "hello.md"
+        assert services2.runtime_db.path == vault_path / ".hack3rxPublisher" / "runtime.db"
 
     def test_database_transaction_safety(self):
         """Test that database transactions are safe and atomic."""

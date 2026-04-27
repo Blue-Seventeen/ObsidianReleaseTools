@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,7 +17,7 @@ class RepoContext:
     """
 
     # Core repository identification
-    repo_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    repo_id: str = field(default="")
     repo_root: str = ""
     repo_fingerprint: str = ""
 
@@ -42,15 +41,17 @@ class RepoContext:
         """Create context from vault path (legacy fallback)."""
         path = Path(vault_path).resolve()
         fingerprint = cls._compute_fingerprint(path)
+        repo_id = cls._repo_id_from_fingerprint(fingerprint)
 
         runtime_dir = str((path / ".hack3rxPublisher").resolve())
         runtime_db_path = str((path / ".hack3rxPublisher" / "runtime.db").resolve())
         attachment_root = str((path / "attachments").resolve()) if (path / "attachments").exists() else str(path)
 
-        # Ensure runtime directory exists
-        Path(runtime_dir).mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            Path(runtime_dir).mkdir(parents=True, exist_ok=True)
 
         return cls(
+            repo_id=repo_id,
             repo_root=str(path),
             repo_fingerprint=fingerprint,
             runtime_dir=runtime_dir,
@@ -64,14 +65,14 @@ class RepoContext:
         """Create context from explicit repository root."""
         path = Path(repo_root).resolve()
         fingerprint = cls._compute_fingerprint(path)
-        repo_id = repo_id or str(uuid.uuid4())
+        repo_id = repo_id or cls._repo_id_from_fingerprint(fingerprint)
 
         runtime_dir = str((path / ".hack3rxPublisher").resolve())
         runtime_db_path = str((path / ".hack3rxPublisher" / "runtime.db").resolve())
         attachment_root = str((path / "attachments").resolve()) if (path / "attachments").exists() else str(path)
 
-        # Ensure runtime directory exists
-        Path(runtime_dir).mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            Path(runtime_dir).mkdir(parents=True, exist_ok=True)
 
         return cls(
             repo_id=repo_id,
@@ -85,16 +86,17 @@ class RepoContext:
 
     @staticmethod
     def _compute_fingerprint(path: Path) -> str:
-        """Compute unique fingerprint for repository."""
+        """Compute a stable fingerprint for a repository path."""
         import hashlib
-        import time
 
-        # Use path and timestamp for basic fingerprinting
-        path_str = str(path.absolute())
-        timestamp = str(int(time.time()))
-        combined = f"{path_str}:{timestamp}"
+        path_str = str(path.resolve(strict=False)).replace("\\", "/").lower()
+        return hashlib.md5(path_str.encode("utf-8")).hexdigest()
 
-        return hashlib.md5(combined.encode()).hexdigest()
+    @staticmethod
+    def _repo_id_from_fingerprint(fingerprint: str) -> str:
+        """Build a stable repository id from the path fingerprint."""
+
+        return f"repo_{fingerprint[:16]}"
 
     def validate(self) -> bool:
         """Validate that the repository exists and runtime directory is accessible."""

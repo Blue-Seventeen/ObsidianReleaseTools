@@ -1254,7 +1254,7 @@ async function retryTask(button) {
         currentMessage.timeText = response.timeText || currentMessage.timeText;
         currentMessage.unread = false;
         renderMessageCenterPage();
-        window.alert(response.message || '伪后端已接收重试请求');
+        window.alert(response.message || '本地服务已接收重试请求');
     } finally {
         button.innerHTML = originalHtml;
     }
@@ -1304,7 +1304,7 @@ async function refreshQR(button) {
 }
 
 function viewOriginal() {
-    window.alert(getInteractionText('viewOriginalHint', '伪后端仅用于测试前端渲染，这里没有真实原文地址。'));
+    window.alert(getInteractionText('viewOriginalHint', '本地服务仅展示消息渲染，这里没有真实原文地址。'));
 }
 
 function prevMessage() {

@@ -1,4 +1,4 @@
-const DATA_ANALYSIS_API = "/api/mock/data-analysis";
+const DATA_ANALYSIS_API = "/api/analytics/page-data";
 
 const PLATFORM_COLORS = {
     wechat: "#10b981",
@@ -94,7 +94,7 @@ function platformColor(key) {
 }
 
 function platformEntries() {
-    return entries(state.data?.meta?.platforms);
+    return entries((state.data?.config || state.data?.meta)?.platforms);
 }
 
 function currentPeriodData() {
@@ -106,15 +106,15 @@ function currentSeries(metric = state.metric) {
 }
 
 function periodLabel(periodKey) {
-    return state.data?.meta?.periods?.[periodKey]?.label || periodKey;
+    return (state.data?.config || state.data?.meta)?.periods?.[periodKey]?.label || periodKey;
 }
 
 function metricLabel(metricKey) {
-    return state.data?.meta?.metrics?.[metricKey]?.label || metricKey;
+    return (state.data?.config || state.data?.meta)?.metrics?.[metricKey]?.label || metricKey;
 }
 
 function setLoading() {
-    document.getElementById("analyticsSubtitle").textContent = "正在从伪后端加载分析数据...";
+    document.getElementById("analyticsSubtitle").textContent = "正在从真实接口加载分析数据...";
     document.getElementById("trendSubtitle").textContent = "正在加载趋势数据...";
     document.getElementById("pieSubtitle").textContent = "正在加载占比数据...";
     document.getElementById("heatmapSubtitle").textContent = "正在加载热力图...";
@@ -140,7 +140,8 @@ function chartDefaults() {
 }
 
 function syncMeta() {
-    const { page, meta, dashboard } = state.data;
+    const { page, dashboard } = state.data;
+    const meta = state.data.config || state.data.meta || {};
     document.title = `Obsidian Publisher - ${page.title}`;
     document.getElementById("analyticsTitle").textContent = page.title;
     document.getElementById("analyticsSubtitle").textContent = `${page.subtitle} · 数据更新时间 ${page.updatedAt}`;
@@ -432,7 +433,7 @@ function renderPlatformTable() {
     }
 
     body.innerHTML = rows.map((row) => {
-        const platformMeta = state.data?.meta?.platforms?.[row.platform] || {};
+        const platformMeta = (state.data?.config || state.data?.meta)?.platforms?.[row.platform] || {};
         const trend = trendMeta(row.trend?.direction);
         return `
             <tr class="group hover:bg-dark-700/30 transition-colors">
@@ -552,13 +553,14 @@ async function loadDashboard() {
 
     try {
         const response = await fetch(DATA_ANALYSIS_API, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error(`伪后端请求失败，状态码 ${response.status}`);
+        if (!response.ok) throw new Error(`数据分析请求失败，状态码 ${response.status}`);
 
         const json = await response.json();
         // Handle both wrapped and direct response formats
         state.data = json.data || json;
-        state.period = state.data.meta.defaultPeriod || "day";
-        state.metric = state.data.meta.defaultMetric || "read";
+        const analyticsConfig = state.data.config || state.data.meta || {};
+        state.period = analyticsConfig.defaultPeriod || "day";
+        state.metric = analyticsConfig.defaultMetric || "read";
         state.rankingMetric = state.data.dashboard.topContent.defaultMetric || "read";
         state.visiblePlatforms = new Set(platformEntries().map(([key]) => key));
 
@@ -566,7 +568,7 @@ async function loadDashboard() {
         renderAll();
     } catch (error) {
         console.error(error);
-        setError(`数据分析伪后端加载失败：${error.message}`);
+        setError(`数据分析接口加载失败：${error.message}`);
     }
 }
 

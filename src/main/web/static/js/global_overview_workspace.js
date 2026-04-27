@@ -1,4 +1,4 @@
-const OVERVIEW_API_URL = '/api/mock/overview/page-data';
+const OVERVIEW_API_URL = '/api/overview/page-data';
 
 const METRIC_ACCENT_STYLES = {
     purple: {
@@ -760,7 +760,7 @@ class GlobalOverviewPage {
         }
 
         if (action === 'view-original') {
-            const hint = this.messageCenterData?.interactionText?.viewOriginalHint || '当前仅展示伪后端消息详情。';
+            const hint = this.messageCenterData?.interactionText?.viewOriginalHint || '当前仅展示本地消息详情。';
             window.alert(hint);
             return;
         }
@@ -1021,7 +1021,7 @@ class GlobalOverviewPage {
         this.root.innerHTML = `
             <section class="glass-panel rounded-2xl p-8 text-center">
                 <div class="text-xl font-semibold text-white mb-3">全局概览数据加载失败</div>
-                <p class="text-sm text-gray-500 mb-6">请检查伪后端接口是否可访问，然后重新加载页面。</p>
+                <p class="text-sm text-gray-500 mb-6">请检查本地接口是否可访问，然后重新加载页面。</p>
                 <button
                     type="button"
                     data-overview-retry

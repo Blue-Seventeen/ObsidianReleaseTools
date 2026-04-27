@@ -244,6 +244,12 @@ def build_platform_services(
         global_config=global_config,
     )
 
+    # Repository-level services consume this selector lazily. Set it before
+    # wiring articles/publish/analytics so they share the same runtime.db.
+    runtime_selector = get_selector()
+    if repo_context:
+        runtime_selector.set_active_context(repo_context)
+
     # Initialize databases if enabled
     privacy_db = None
     system_runtime_db = None
@@ -319,8 +325,8 @@ def build_platform_services(
         use_privacy_db=True,
     )
 
-    # Initialize article service (uses in-memory repository in current MVP)
-    article_service = ArticleService()
+    # Initialize article service against the active repository runtime.db.
+    article_service = ArticleService.with_db_context()
 
     # Initialize publish service after repo_context/runtime_db_path is resolved.
     publish_repo = PublishDBRepository(runtime_db_path=runtime_db_path)
@@ -337,11 +343,6 @@ def build_platform_services(
 
     # Initialize analytics service
     analytics_service = AnalyticsService(runtime_db_path)
-
-    # Initialize runtime selector
-    runtime_selector = get_selector()
-    if repo_context:
-        runtime_selector.set_active_context(repo_context)
 
     # Initialize migration components
     migration_services = None

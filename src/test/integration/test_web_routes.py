@@ -455,3 +455,59 @@ def test_api_response_format_consistency(app) -> None:
     assert "ok" in success_data
     assert success_data["ok"] is True
     assert "data" in success_data
+
+
+def test_real_page_data_routes_replace_mock_frontend_entrypoints(app) -> None:
+    """Primary page bundles should load from non-mock API paths."""
+    client = app.test_client()
+
+    endpoints = [
+        "/api/overview/page-data",
+        "/api/analytics/page-data",
+        "/api/resource-repository/page-data",
+        "/api/settings/page-data",
+        "/api/quotas/page-data",
+    ]
+
+    for endpoint in endpoints:
+        response = client.get(endpoint)
+        assert response.status_code == 200, endpoint
+        payload = response.get_json()
+        assert payload["ok"] is True, endpoint
+        assert "data" in payload, endpoint
+
+
+def test_local_plugin_marketplace_routes_use_real_services(app) -> None:
+    client = app.test_client()
+
+    marketplace = client.get("/api/plugins/marketplace")
+    check_updates = client.post("/api/plugins/check-updates", json={})
+    update_plugin = client.post("/api/plugins/plugin-mp.weixin.qq.com/update", json={})
+    save_config = client.post(
+        "/api/plugins/plugin-mp.weixin.qq.com/config",
+        json={"config": {"enabled": True}},
+    )
+    whitelist_add = client.post(
+        "/api/plugins/whitelist",
+        json={
+            "md5Hash": "0123456789abcdef0123456789abcdef",
+            "pluginId": "plugin-demo",
+            "pluginName": "Demo",
+        },
+    )
+    whitelist_list = client.get("/api/plugins/whitelist")
+    whitelist_delete = client.delete("/api/plugins/whitelist/0123456789abcdef0123456789abcdef")
+
+    assert marketplace.status_code == 200
+    assert marketplace.get_json()["data"]["source"] == "local"
+    assert any(card["plugin_id"] == "plugin-mp.weixin.qq.com" for card in marketplace.get_json()["data"]["cards"])
+    assert check_updates.status_code == 200
+    assert "checks" in check_updates.get_json()["data"]
+    assert update_plugin.status_code == 200
+    assert update_plugin.get_json()["data"]["status"] == "up_to_date"
+    assert save_config.status_code == 200
+    assert save_config.get_json()["data"]["plugin_id"] == "plugin-mp.weixin.qq.com"
+    assert whitelist_add.status_code == 201
+    assert whitelist_list.status_code == 200
+    assert any(item["md5Hash"] == "0123456789abcdef0123456789abcdef" for item in whitelist_list.get_json()["data"]["items"])
+    assert whitelist_delete.status_code == 200

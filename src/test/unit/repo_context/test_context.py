@@ -22,7 +22,7 @@ class TestRepoContext:
         assert context.runtime_dir == str(repo_path / ".hack3rxPublisher")
         assert context.runtime_db_path == str(repo_path / ".hack3rxPublisher" / "runtime.db")
         assert context.source == "explicit_override"
-        assert context.is_active is True
+        assert context.is_active is False
 
     def test_from_vault_path(self, tmp_path: Path):
         """Test creating context from vault path."""
@@ -75,8 +75,9 @@ class TestRepoContext:
         context1 = RepoContext.from_explicit(repo_path)
         context2 = RepoContext.from_explicit(repo_path)
 
-        # Fingerprints should be different due to timestamp
-        assert context1.repo_fingerprint != context2.repo_fingerprint
+        # Fingerprints must be stable so runtime.db rows remain readable after restart.
+        assert context1.repo_fingerprint == context2.repo_fingerprint
+        assert context1.repo_id == context2.repo_id
         assert len(context1.repo_fingerprint) == 32  # MD5 hash length
 
     def test_serialization(self, tmp_path: Path):

@@ -8,6 +8,8 @@
 
 当前项目已经具备可继续迭代的主结构：平台侧代码集中在 `src/main/`，插件侧代码集中在 `plugins/`，资源和配置集中在 `res/`，文档集中在 `doc/`。发布到微信公众号草稿箱的核心链路已经形成 `平台 API -> PublishService -> PublishOrchestrator -> 微信公众号插件 -> runtime.db/消息中心` 的闭环。
 
+当前推进策略固定为“先完成客户端单机 MVP，再建设独立插件市场服务端”。客户端 MVP 必须先让发布链路、资源仓库、账号、任务、消息、插件管理和本地插件市场全部读写真数据；远程插件市场的 index、包下载、签名、审核、评分、下载量和多源同步放到第二阶段。
+
 仍需统一认知的地方如下：
 
 - `doc/platform_implementation/contracts.md` 是唯一事实来源，README 只作为项目入口和快速说明。
@@ -157,6 +159,13 @@ res/vaults/platform_drafts/.hack3rxPublisher/runtime.db
 - `dev_runtime.db` 已废弃，默认开发运行库由平台草稿箱仓库的 `runtime.db` 承担。
 - `analytics.db`、`task_queue.db`、`ops_console.db`、`plugin_manager.db` 不作为主数据库存在；相关职责并入上述三类库。
 - `plugins/plugin-mp.weixin.qq.com/lib/marktrans/res/database.db` 和 `database_template.db` 是微信公众号插件内部 MarkTrans 映射库，不纳入平台三类主数据库。
+
+当前客户端 MVP 的数据主干约束如下：
+
+- `ArticleService` 必须通过当前仓库上下文读写 `{vault}/.hack3rxPublisher/runtime.db`，不得再退回纯内存仓储作为生产数据源。
+- 仓库 `repo_id` 和 `fingerprint` 必须由仓库路径稳定派生，确保服务重建后仍能读取同一仓库的文章、路径、标签、发布任务和发布记录。
+- 文章扫描结果写入 `articles`、`article_paths`、`article_tags`，发布链路继续写入仓库级任务、记录和插件消息表。
+- 本地插件市场状态写入 `system_runtime.db`，核心表包括 `installed_plugin_snapshots`、`plugin_update_checks`、`plugin_install_logs`、`plugin_operation_logs` 和 `plugin_whitelist`。
 
 ## 5. 配置文件
 
@@ -332,6 +341,8 @@ res/vaults/platform_drafts/.hack3rxPublisher/runtime.db
 - `plugins/plugin-mp.weixin.qq.com/src/publish/`：发布到草稿、OpenAPI 优先、浏览器 fallback、任务状态和运行态。
 - `plugins/plugin-mp.weixin.qq.com/lib/marktrans/`：Markdown 到微信公众号图文格式转换依赖。
 
+本地插件市场属于平台侧能力，不属于远程服务端能力。当前阶段以已扫描插件和 `system_runtime.db` 持久化状态生成 marketplace 卡片，支持本地安装态、启停持久化、配置保存、卸载记录、白名单和更新检查占位。独立服务端插件市场只在客户端 MVP 稳定后启动。
+
 ## 11. 发布到草稿链路
 
 当前主链路只定义“发布到草稿”，不自动点击真实发表。
@@ -395,6 +406,10 @@ OpenAPI 成功时，插件返回 `draft_id` 或 `media_id`，平台写入发布�
 - `fs_monitor.py`：文件系统监控 API。
 
 前端静态资源位于 `src/main/web/static/`，页面模板位于 `src/main/web/templates/`。前端已完成的 UI 不应重构；后续只补接口绑定、错误态和缺失页面。
+
+生产页面的数据入口统一使用非 mock 路由，例如 `/api/overview/page-data`、`/api/resource-repository/page-data`、`/api/analytics/page-data`、`/api/quotas/page-data`、`/api/settings/page-data` 和 `/api/plugins/page-data`。`/api/mock/*` 只允许作为历史兼容或测试夹具存在，新增页面和新增前端入口不得继续依赖 mock 路由。
+
+本地插件市场当前开放的客户端 MVP 接口包括 `GET /api/plugins/marketplace`、`POST /api/plugins/install-from-marketplace`、`POST /api/plugins/check-updates`、`POST /api/plugins/<plugin_id>/update`、`POST /api/plugins/<plugin_id>/config`、`POST /api/plugins/uninstall` 和插件白名单 CRUD。
 
 `src/main/web/static/backup/` 和 `src/main/web/templates/backup/` 已标记为历史备份目录，不是当前生产 UI。新代码不得从这些目录 import、render 或复制作为默认实现。
 

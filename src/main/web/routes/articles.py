@@ -29,6 +29,7 @@ def register_article_routes(app: Flask) -> None:
     # ========== Mock API (for frontend development) ==========
 
     @app.get("/api/mock/resource-repository/page-data")
+    @app.get("/api/resource-repository/page-data")
     def get_resource_repository_page_data():
         """Get resource repository page data matching V1 contract."""
         # Return V1 snapshot-compliant data

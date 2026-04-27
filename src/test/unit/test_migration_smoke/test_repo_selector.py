@@ -188,8 +188,9 @@ class TestRuntimeDBSelector(MigrationSmokeTestCase):
         context1 = RepoContext.from_explicit(repo_path)
         context2 = RepoContext.from_explicit(repo_path)
 
-        # Fingerprints should be different (due to timestamp)
-        assert context1.repo_fingerprint != context2.repo_fingerprint
+        # Fingerprints must be stable for repository-scoped runtime.db reads.
+        assert context1.repo_fingerprint == context2.repo_fingerprint
+        assert context1.repo_id == context2.repo_id
 
         # But both should be valid MD5 hashes
         import re
