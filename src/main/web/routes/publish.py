@@ -914,6 +914,77 @@ def _resolve_publish_account_ids(services, plugin_id: str, raw_value: Any) -> li
     return [first_account_id] if first_account_id else []
 
 
+def _is_relative_to(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def _resolve_publish_vault_root(services, resolved_file_path: Path) -> Path:
+    repo_context = getattr(services, "repo_context", None)
+    repo_root = str(getattr(repo_context, "repo_root", "") or "").strip()
+    if repo_root:
+        root_path = Path(repo_root).resolve(strict=False)
+        if _is_relative_to(resolved_file_path, root_path):
+            return root_path
+    return resolved_file_path.parent.resolve(strict=False)
+
+
+def _resolve_publish_article_reference(services, file_path: str) -> dict[str, Any]:
+    """Scan the selected Markdown file and return the DB-backed article reference."""
+
+    resolved_file_path = Path(file_path).expanduser().resolve(strict=False)
+    if not resolved_file_path.exists():
+        raise ValueError(f"发布文件不存在: {file_path}")
+    if not resolved_file_path.is_file():
+        raise ValueError(f"发布路径不是文件: {file_path}")
+    if resolved_file_path.suffix.lower() != ".md":
+        raise ValueError("当前发布链路只支持 Markdown 文件")
+
+    vault_root = _resolve_publish_vault_root(services, resolved_file_path)
+    article_record = services.articles.scan_file(resolved_file_path, vault_root=vault_root)
+    storage_article_id = services.articles.get_storage_article_id_by_path(article_record.current_path)
+    article_id = (
+        str(storage_article_id or "").strip()
+        or str(article_record.article_id or "").strip()
+        or article_record.current_path
+    )
+    return {
+        "article_id": article_id,
+        "article_record": article_record,
+        "file_path": str(resolved_file_path),
+        "vault_root": str(vault_root),
+        "current_path": article_record.current_path,
+        "title": article_record.title,
+        "content_md5": article_record.content_md5,
+        "status": article_record.status,
+    }
+
+
+def _publish_result_status(task_result: dict[str, Any]) -> str:
+    task = task_result.get("task", {}) if isinstance(task_result, dict) else {}
+    status = str(task.get("status") or "").strip().lower()
+    if status:
+        return status
+
+    plugin_response = task_result.get("plugin_response", {}) if isinstance(task_result, dict) else {}
+    if isinstance(plugin_response, dict):
+        plugin_task = plugin_response.get("task", {})
+        if isinstance(plugin_task, dict):
+            status = str(plugin_task.get("status") or "").strip().lower()
+            if status:
+                return status
+        result_payload = plugin_response.get("result", {})
+        if isinstance(result_payload, dict):
+            status = str(result_payload.get("status") or "").strip().lower()
+            if status:
+                return status
+
+    return STATUS_SUCCESS if bool(task_result.get("ok")) else STATUS_FAILED
+
+
 def _build_publish_task_command(
     services,
     *,
@@ -1220,6 +1291,39 @@ def register_publish_routes(app: Flask) -> None:
             or request_payload.get("article_path")
             or ""
         ).strip()
+        passthrough_payload = {
+            key: value
+            for key, value in payload.items()
+            if key not in {
+                "plugin_id",
+                "platform_id",
+                "account_id",
+                "account_ids",
+                "article_id",
+                "article_path",
+                "publish_mode",
+                "payload",
+                "config",
+                "options",
+            }
+        }
+        request_payload = _merge_publish_payload(passthrough_payload, request_payload)
+        metadata = dict(payload.get("metadata") or {})
+
+        if article_path:
+            article_ref = _resolve_publish_article_reference(services, article_path)
+            article_path = article_ref["file_path"]
+            article_id = article_id or str(article_ref["article_id"])
+            request_payload.setdefault("article_current_path", article_ref["current_path"])
+            request_payload.setdefault("article_title", article_ref["title"])
+            request_payload.setdefault("article_content_md5", article_ref["content_md5"])
+            if not config.get("title") and not request_payload.get("title"):
+                request_payload["title"] = article_ref["title"]
+            metadata.setdefault("source_file_path", article_ref["file_path"])
+            metadata.setdefault("vault_root", article_ref["vault_root"])
+            metadata.setdefault("article_current_path", article_ref["current_path"])
+            metadata.setdefault("article_title", article_ref["title"])
+            metadata.setdefault("article_content_md5", article_ref["content_md5"])
 
         # For stub/testing scenarios, allow minimal payload
         # The service layer will handle full validation
@@ -1232,14 +1336,10 @@ def register_publish_routes(app: Flask) -> None:
                 article_path=article_path,
                 publish_mode=publish_mode,
                 config=config,
-                payload=request_payload or {
-                    key: value
-                    for key, value in payload.items()
-                    if key not in {"plugin_id", "platform_id", "account_id", "account_ids", "article_id", "article_path", "publish_mode", "payload", "config", "options"}
-                },
+                payload=request_payload,
                 account_context=dict(payload.get("account_context") or {}),
                 login_payload=dict(payload.get("login_payload") or {}),
-                metadata=dict(payload.get("metadata") or {}),
+                metadata=metadata,
             )
 
         result = publish_service.create_publish_task(payload)
@@ -1707,23 +1807,37 @@ def register_publish_routes(app: Flask) -> None:
         results = []
         publish_mode = "draft" if publish_type == "draft" else "one_click"
         for file_path in file_paths:
-            resolved_file_path = str(Path(file_path).resolve())
+            resolved_file_path = str(Path(file_path).expanduser().resolve(strict=False))
             for account_id in account_ids:
                 try:
+                    article_ref = _resolve_publish_article_reference(services, file_path)
+                    resolved_file_path = article_ref["file_path"]
+                    command_payload: dict[str, Any] = {
+                        "publish_strategy": publish_strategy,
+                        "article_current_path": article_ref["current_path"],
+                        "article_title": article_ref["title"],
+                        "article_content_md5": article_ref["content_md5"],
+                    }
+                    if not config.get("title"):
+                        command_payload["title"] = article_ref["title"]
                     command = _build_publish_task_command(
                         services,
                         plugin_id=plugin_id,
                         account_id=str(account_id),
-                        article_id=resolved_file_path,
+                        article_id=article_ref["article_id"],
                         article_path=resolved_file_path,
                         publish_mode=publish_mode,
                         config=config,
-                        payload={"publish_strategy": publish_strategy},
+                        payload=command_payload,
                         metadata={
                             "trigger_source": "publish_execute",
                             "task_type": "publish",
                             "source_file_path": resolved_file_path,
                             "publish_strategy": publish_strategy,
+                            "vault_root": article_ref["vault_root"],
+                            "article_current_path": article_ref["current_path"],
+                            "article_title": article_ref["title"],
+                            "article_content_md5": article_ref["content_md5"],
                         },
                     )
                     task_result = services.publish.create_publish_task(command)
@@ -1736,13 +1850,18 @@ def register_publish_routes(app: Flask) -> None:
                         or result_payload.get("draft_id")
                         or result_payload.get("draft_media_id")
                     )
+                    status = _publish_result_status(task_result) if isinstance(task_result, dict) else STATUS_FAILED
+                    success = status in {STATUS_SUCCESS, STATUS_COMPLETED}
+                    waiting_challenge = status == STATUS_WAITING_CHALLENGE
                     results.append({
                         "file_path": resolved_file_path,
                         "account_id": account_id,
-                        "success": bool(task_result.get("ok")) if isinstance(task_result, dict) else False,
+                        "article_id": article_ref["article_id"],
+                        "success": success,
+                        "waiting_challenge": waiting_challenge,
                         "task_id": task.get("task_id"),
                         "record_id": record.get("record_id"),
-                        "status": task.get("status"),
+                        "status": status,
                         "draft_id": draft_id,
                         "draft_media_id": result_payload.get("draft_media_id") if isinstance(result_payload, dict) else None,
                         "title": result_payload.get("title") if isinstance(result_payload, dict) else None,
@@ -1754,17 +1873,25 @@ def register_publish_routes(app: Flask) -> None:
                         "file_path": resolved_file_path,
                         "account_id": account_id,
                         "success": False,
+                        "waiting_challenge": False,
+                        "status": STATUS_FAILED,
                         "error": str(exc),
                     })
 
         success_count = sum(1 for r in results if r.get("success"))
-        failed_count = len(results) - success_count
+        waiting_challenge_count = sum(1 for r in results if r.get("waiting_challenge"))
+        failed_count = sum(
+            1 for r in results
+            if not r.get("success") and not r.get("waiting_challenge")
+        )
 
         return api_success({
             "publish_type": publish_type,
             "publish_strategy": publish_strategy,
             "success_count": success_count,
+            "waiting_challenge_count": waiting_challenge_count,
             "failed_count": failed_count,
+            "total_count": len(results),
             "results": results
         })
 

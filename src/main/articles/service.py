@@ -114,6 +114,15 @@ class ArticleService:
     def get_article_by_path(self, path: str) -> ArticleRecord | None:
         return self.repository.get_by_path(path)
 
+    def get_storage_article_id_by_path(self, path: str) -> str | None:
+        """Return the repository DB article id used by FK-backed publish tables."""
+
+        resolver = getattr(self.repository, "get_storage_article_id_by_path", None)
+        if callable(resolver):
+            return resolver(path)
+        record = self.repository.get_by_path(path)
+        return None if record is None else record.article_id
+
     def get_metadata_block(self, file_path: Path | str):
         markdown = Path(file_path).read_text(encoding="utf-8")
         return self.metadata_service.parse_metadata_block(markdown)

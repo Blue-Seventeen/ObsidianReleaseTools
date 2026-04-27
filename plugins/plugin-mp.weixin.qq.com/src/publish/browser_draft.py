@@ -588,10 +588,16 @@ class BrowserDraftPublisher:
         return [
             "input[name='author']",
             "textarea[name='author']",
+            "[name='author']",
             "input.js_author",
             "textarea.js_author",
+            ".js_author_input",
             ".js_author",
             "#author",
+            "input[placeholder*='作者']",
+            "textarea[placeholder*='作者']",
+            "[contenteditable='true'][placeholder*='作者']",
+            "[aria-label*='作者']",
         ]
 
 

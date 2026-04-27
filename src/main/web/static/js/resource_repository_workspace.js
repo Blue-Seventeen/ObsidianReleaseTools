@@ -2661,8 +2661,17 @@
                 if (result.data?.scheduled) {
                     showNotification(`已设置定时发布到 ${plugin?.name || '平台'} 的 ${accountCount} 个账号`, 'success');
                 } else {
-                    const successCount = result.data?.success_count || accountCount;
-                    showNotification(`已发布到 ${plugin?.name || '平台'} (${successCount}/${accountCount} 个账号)`, 'success');
+                    const successCount = result.data?.success_count ?? 0;
+                    const waitingCount = result.data?.waiting_challenge_count ?? 0;
+                    const failedCount = result.data?.failed_count ?? 0;
+                    if (successCount > 0 && waitingCount === 0 && failedCount === 0) {
+                        showNotification(`已发布到 ${plugin?.name || '平台'} (${successCount}/${accountCount} 个账号)`, 'success');
+                    } else if (waitingCount > 0) {
+                        showNotification(`${plugin?.name || '平台'} 有 ${waitingCount} 个任务需要登录或人工确认，请到任务队列继续处理`, 'warning');
+                    } else {
+                        const firstError = result.data?.results?.find(item => item && item.success === false && !item.waiting_challenge)?.error;
+                        showNotification(firstError || '发布失败，请重试', 'error');
+                    }
                 }
                 closePublishModal();
             } else {
@@ -2747,16 +2756,20 @@
             if (result.ok) {
                 const plugin = publishState.plugins.find(p => p.id === publishState.selectedPluginId);
                 const accountCount = publishState.selectedAccountIds.length;
-                const successCount = result.data?.success_count ?? accountCount;
+                const successCount = result.data?.success_count ?? 0;
+                const waitingCount = result.data?.waiting_challenge_count ?? 0;
                 const failedCount = result.data?.failed_count ?? 0;
 
-                if (successCount > 0 && failedCount === 0) {
+                if (successCount > 0 && waitingCount === 0 && failedCount === 0) {
                     showNotification(`已保存到 ${plugin?.name || '平台'} 草稿箱 (${successCount}/${accountCount} 个账号)`, 'success');
                     closePublishModal();
+                } else if (waitingCount > 0 && failedCount === 0) {
+                    showNotification(`${plugin?.name || '平台'} 有 ${waitingCount} 个草稿任务需要登录或人工确认，请到任务队列继续处理`, 'warning');
+                    closePublishModal();
                 } else if (successCount > 0) {
-                    showNotification(`${plugin?.name || '平台'} 草稿箱保存部分成功 (${successCount}/${accountCount})`, 'warning');
+                    showNotification(`${plugin?.name || '平台'} 草稿箱保存部分成功 (${successCount}/${accountCount})，另有 ${waitingCount} 个任务等待处理`, 'warning');
                 } else {
-                    const firstError = result.data?.results?.find(item => item && item.success === false)?.error;
+                    const firstError = result.data?.results?.find(item => item && item.success === false && !item.waiting_challenge)?.error;
                     showNotification(firstError || '保存草稿失败，请重试', 'error');
                 }
             } else {

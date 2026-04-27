@@ -318,6 +318,24 @@ class PublishDBRepository(PublishRepository):
                 "INSERT INTO publish_record_addresses (record_id, address_type, address_value, is_primary, created_at) VALUES (?, ?, ?, ?, ?)",
                 (record_id, "platform_article_id", platform_article_id, 1, now),
             )
+        address_sources = dict(result or {})
+        nested_result = address_sources.get("result")
+        if isinstance(nested_result, dict):
+            address_sources.update(nested_result)
+        for address_type, raw_value in (
+            ("draft_id", draft_id),
+            ("draft_media_id", address_sources.get("draft_media_id")),
+            ("backend_edit_url", address_sources.get("backend_edit_url")),
+            ("backend_app_id", address_sources.get("backend_app_id")),
+            ("backend_file_id", address_sources.get("backend_file_id")),
+        ):
+            value = str(raw_value or "").strip()
+            if not value:
+                continue
+            self._db.execute(
+                "INSERT INTO publish_record_addresses (record_id, address_type, address_value, is_primary, created_at) VALUES (?, ?, ?, ?, ?)",
+                (record_id, address_type, value, 1 if address_type == "backend_edit_url" and not platform_article_id else 0, now),
+            )
         return self.get_record(record_id)  # type: ignore[return-value]
 
     def get_record(self, record_id: str) -> PublishRecord | None:

@@ -6,6 +6,8 @@ from unittest.mock import patch
 import pytest
 
 from src.main.plugin_manager.message_bridge import PluginMessageStore
+from src.main.publish.db_repository import PublishDBRepository
+from src.main.publish.message_store import PluginMessageDBStore
 from src.main.publish.repository import PublishRepository
 from src.main.publish.service import PublishService
 from src.main.web.app import create_app
@@ -305,6 +307,175 @@ def test_publish_execute_draft_uses_persistent_task_chain(app, tmp_path: Path) -
     assert task_snapshot["task"]["status"] == "success"
     assert task_snapshot["latest_record"]["draft_id"] == "draft-media-id"
     assert plugin.published_payloads[0]["account_id"] == "wechat-main"
+
+
+def test_publish_execute_scans_article_before_persistent_publish_record(app) -> None:
+    client = app.test_client()
+    services = app.extensions["platform_services"]
+    vault_root = Path(services.repo_context.repo_root)
+    article_path = vault_root / "db-publish-demo.md"
+    article_path.write_text("# DB Publish Demo\n\nBody from vault.", encoding="utf-8")
+
+    class DraftPlugin:
+        def validate_publish_payload(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"has_content": True}}
+
+        def activate_account(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"account_id": payload.get("account_id")}}
+
+        def get_session_state(self) -> dict:
+            return {"logged_in": True}
+
+        def transform_content(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"html": "<h1>DB Publish Demo</h1>", "markdown": "# DB Publish Demo"}}
+
+        def publish_draft(self, payload: dict) -> dict:
+            return {
+                "ok": True,
+                "code": "WECHAT_DRAFT_CREATED",
+                "message": "draft created",
+                "result": {
+                    "draft_id": "draft-db-id",
+                    "draft_media_id": "draft-db-id",
+                    "backend_app_id": "backend-app-1",
+                    "backend_file_id": "backend-file-1",
+                    "backend_edit_url": "https://mp.weixin.qq.com/cgi-bin/appmsg?appmsgid=backend-app-1&fileid=backend-file-1",
+                    "title": payload.get("title"),
+                    "status": "success",
+                    "publish_method": "browser",
+                },
+                "task": {"status": "success"},
+            }
+
+    services.publish = PublishService(
+        {"plugin-mp.weixin.qq.com": DraftPlugin()},
+        repository=PublishDBRepository(runtime_db_path=services.runtime_db.path),
+        message_store=PluginMessageDBStore(runtime_db_path=services.runtime_db.path),
+    )
+    client.post(
+        "/api/accounts",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-db",
+            "display_name": "DB WeChat",
+            "is_default": True,
+            "credentials": {"api_key": "appid-db", "api_secret": "secret-db"},
+        },
+    )
+
+    response = client.post(
+        "/api/publish/execute",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_ids": ["wechat-db"],
+            "file_paths": [str(article_path)],
+            "publish_type": "draft",
+            "config": {},
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["success_count"] == 1
+    assert data["waiting_challenge_count"] == 0
+    result = data["results"][0]
+    assert result["success"] is True
+
+    article_row = services.runtime_db.fetch_one(
+        "SELECT article_id, current_path, title FROM articles WHERE current_path = ?",
+        ("db-publish-demo.md",),
+    )
+    assert article_row is not None
+    assert result["article_id"] == article_row["article_id"]
+
+    task_row = services.runtime_db.fetch_one(
+        "SELECT article_id, status FROM publish_tasks WHERE task_id = ?",
+        (result["task_id"],),
+    )
+    record_row = services.runtime_db.fetch_one(
+        "SELECT article_id, draft_id, status FROM publish_records WHERE record_id = ?",
+        (result["record_id"],),
+    )
+    addresses = services.runtime_db.fetch_all(
+        "SELECT address_type, address_value FROM publish_record_addresses WHERE record_id = ?",
+        (result["record_id"],),
+    )
+    assert task_row["article_id"] == article_row["article_id"]
+    assert task_row["status"] == "success"
+    assert record_row["article_id"] == article_row["article_id"]
+    assert record_row["draft_id"] == "draft-db-id"
+    assert any(item["address_type"] == "backend_edit_url" for item in addresses)
+
+
+def test_publish_execute_waiting_challenge_is_not_counted_as_success(app, tmp_path: Path) -> None:
+    client = app.test_client()
+    article_path = tmp_path / "login-needed.md"
+    article_path.write_text("# Login Needed\n\nBody.", encoding="utf-8")
+
+    class WaitingPlugin:
+        def validate_publish_payload(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"has_content": True}}
+
+        def activate_account(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"account_id": payload.get("account_id")}}
+
+        def get_session_state(self) -> dict:
+            return {"logged_in": True}
+
+        def transform_content(self, payload: dict) -> dict:
+            return {"ok": True, "result": {"html": "<h1>Login Needed</h1>"}}
+
+        def publish_draft(self, payload: dict) -> dict:
+            return {
+                "ok": True,
+                "code": "WECHAT_BROWSER_LOGIN_REQUIRED",
+                "message": "需要扫码登录",
+                "result": {"status": "waiting_challenge"},
+                "task": {"status": "waiting_challenge", "task_id": "plugin-task-login"},
+                "challenge": {
+                    "type": "browser_login",
+                    "status": "pending",
+                    "actions": [{"callback_name": "open_login_page"}],
+                },
+            }
+
+    services = app.extensions["platform_services"]
+    services.publish = PublishService(
+        {"plugin-mp.weixin.qq.com": WaitingPlugin()},
+        repository=PublishRepository(),
+        message_store=PluginMessageStore(),
+    )
+    client.post(
+        "/api/accounts",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_id": "wechat-login",
+            "display_name": "Login WeChat",
+            "is_default": True,
+            "credentials": {"api_key": "appid-login", "api_secret": "secret-login"},
+        },
+    )
+
+    response = client.post(
+        "/api/publish/execute",
+        json={
+            "plugin_id": "plugin-mp.weixin.qq.com",
+            "account_ids": ["wechat-login"],
+            "file_paths": [str(article_path)],
+            "publish_type": "draft",
+            "config": {"title": "Login Needed"},
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["success_count"] == 0
+    assert data["waiting_challenge_count"] == 1
+    assert data["failed_count"] == 0
+    result = data["results"][0]
+    assert result["success"] is False
+    assert result["waiting_challenge"] is True
+    assert result["status"] == "waiting_challenge"
 
 
 def test_publish_task_route_accepts_platform_id_alias_and_account_runtime(app, tmp_path: Path) -> None:

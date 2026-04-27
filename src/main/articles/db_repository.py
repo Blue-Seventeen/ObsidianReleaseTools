@@ -230,6 +230,21 @@ class DatabaseArticleRepository:
             ).fetchone()
             return None if row is None else self._row_to_record(row, conn=conn)
 
+    def get_storage_article_id_by_path(self, path: str) -> str | None:
+        """Return the actual DB article_id for a path, including synthetic IDs."""
+
+        self._ensure_schema()
+        repo_id = self._get_repo_id()
+        with self._get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT article_id FROM articles
+                WHERE current_path = ? AND repo_id = ?
+                """,
+                (path, repo_id),
+            ).fetchone()
+        return None if row is None else str(row["article_id"])
+
     def list_paths(self, article_id: str) -> tuple[ArticlePathRecord, ...]:
         self._ensure_schema()
         with self._get_connection() as conn:
@@ -556,6 +571,12 @@ class HybridArticleRepository:
 
     def get_by_path(self, path: str) -> ArticleRecord | None:
         return self._db_repo.get_by_path(path) if self._db_repo else self._memory_repo.get_by_path(path)
+
+    def get_storage_article_id_by_path(self, path: str) -> str | None:
+        if self._db_repo:
+            return self._db_repo.get_storage_article_id_by_path(path)
+        record = self._memory_repo.get_by_path(path)
+        return None if record is None else record.article_id
 
     def list_paths(self, article_id: str) -> tuple[ArticlePathRecord, ...]:
         return self._db_repo.list_paths(article_id) if self._db_repo else self._memory_repo.list_paths(article_id)

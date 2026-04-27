@@ -165,6 +165,7 @@ res/vaults/platform_drafts/.hack3rxPublisher/runtime.db
 - `ArticleService` 必须通过当前仓库上下文读写 `{vault}/.hack3rxPublisher/runtime.db`，不得再退回纯内存仓储作为生产数据源。
 - 仓库 `repo_id` 和 `fingerprint` 必须由仓库路径稳定派生，确保服务重建后仍能读取同一仓库的文章、路径、标签、发布任务和发布记录。
 - 文章扫描结果写入 `articles`、`article_paths`、`article_tags`，发布链路继续写入仓库级任务、记录和插件消息表。
+- 发布入口必须在创建任务前扫描选中的 Markdown 文件，并使用 `articles.article_id` 的实际存储值关联 `publish_tasks` 与 `publish_records`；不得再把绝对文件路径当作生产 `article_id`。
 - 本地插件市场状态写入 `system_runtime.db`，核心表包括 `installed_plugin_snapshots`、`plugin_update_checks`、`plugin_install_logs`、`plugin_operation_logs` 和 `plugin_whitelist`。
 
 ## 5. 配置文件
@@ -370,6 +371,12 @@ res/vaults/platform_drafts/.hack3rxPublisher/runtime.db
 - `config`
 - `publish_strategy=openapi_then_browser`
 
+平台归一化前必须先执行文章解析：
+
+- 若 `file_paths` 指向未扫描 Markdown，平台先调用 `ArticleService.scan_file()` 写入仓库级 `articles`。
+- 若文章没有内嵌元数据块，平台使用运行库中的 synthetic `article_id` 作为任务和记录外键。
+- 发布响应按真实业务状态统计 `success_count`、`waiting_challenge_count`、`failed_count`，`waiting_challenge` 不得被计入成功草稿。
+
 凭据使用顺序由插件执行，但平台必须注入该账号可用上下文。微信公众号插件策略固定为：
 
 ```text
@@ -379,7 +386,7 @@ OpenAPI appid/appsecret
 -> 账号密码或人工登录挑战
 ```
 
-OpenAPI 成功时，插件返回 `draft_id` 或 `media_id`，平台写入发布记录。OpenAPI 缺凭据、接口错误、token 错误、配额不足、素材上传失败或草稿创建失败时，插件必须产生 warning 或 error 消息，并自动进入浏览器 fallback。
+OpenAPI 成功时，插件返回 `draft_id` 或 `media_id`，平台写入发布记录。浏览器 fallback 成功时，插件应尽量返回 `backend_edit_url`、`backend_app_id`、`backend_file_id`；平台把这些值写入发布记录地址，便于任务页或文章页打开后台草稿。OpenAPI 缺凭据、接口错误、token 错误、配额不足、素材上传失败或草稿创建失败时，插件必须产生 warning 或 error 消息，并自动进入浏览器 fallback。
 
 浏览器 fallback 必须通过平台 `BrowserService` 使用账号级持久 profile。若已经登录，插件创建图文草稿并在后台草稿箱识别到新草稿后返回成功；若未登录，任务进入 `waiting_challenge`，前端通过消息中心或任务详情展示打开登录页、继续发布等动作。
 
