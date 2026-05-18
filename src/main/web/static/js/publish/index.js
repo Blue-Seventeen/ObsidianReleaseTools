@@ -49,7 +49,7 @@ const PublishModule = (function () {
      */
     async function fetchPluginConfig(pluginId) {
         try {
-            const response = await fetch(`/api/publish/plugins/${pluginId}/config`);
+            const response = await fetch(`/api/publish/plugins/${encodeURIComponent(pluginId)}/config`);
             const result = await response.json();
 
             if (result.ok) {
@@ -69,7 +69,7 @@ const PublishModule = (function () {
      */
     async function fetchPluginOptions(pluginId, fieldKey) {
         try {
-            const response = await fetch(`/api/publish/plugins/${pluginId}/options?field=${fieldKey}`);
+            const response = await fetch(`/api/publish/plugins/${encodeURIComponent(pluginId)}/options?field=${encodeURIComponent(fieldKey)}`);
             const result = await response.json();
 
             if (result.ok) {

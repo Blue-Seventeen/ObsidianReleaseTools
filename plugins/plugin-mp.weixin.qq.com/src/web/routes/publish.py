@@ -39,7 +39,7 @@ def register_publish_routes(console: "WechatPluginWebConsole") -> None:
         """执行一键发布入口。"""
         payload = console._payload()
         service = console._create_publish_service(payload)
-        return {"ok": True, "result": service.publish_one_click(payload)}, 200
+        return service.publish_one_click(payload), 200
 
     @app.post("/api/markdown/transform")
     def api_markdown_transform():

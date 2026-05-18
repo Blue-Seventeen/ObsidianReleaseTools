@@ -147,7 +147,7 @@
                     </div>
                 </div>
             </div>
-            
+
 
             <!-- 中间文件列表 -->
             <div class="lg:col-span-2">
@@ -1017,7 +1017,6 @@
                             </svg>
                             存草稿
                         </button>
-
                         <!-- 定时发布 -->
                         <button id="publishScheduledBtn" onclick="openScheduledPublish()" class="px-4 py-2.5 rounded-xl bg-dark-600 hover:bg-dark-500 text-accent-cyan text-sm font-medium transition-all flex items-center gap-2">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1026,6 +1025,14 @@
                             定时发布
                         </button>
 
+                        <!-- 预览发布效果 -->
+                        <button id="publishPreviewBtn" type="button" onclick="openPublishPreview()" class="px-4 py-2.5 rounded-xl bg-dark-600 hover:bg-dark-500 text-accent-green text-sm font-medium transition-all flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                            </svg>
+                            预览发布效果
+                        </button>
                         <!-- 立即发布（主按钮） -->
                         <button id="publishConfirmBtn" onclick="confirmPublish()" class="px-6 py-2.5 rounded-xl bg-accent-purple hover:bg-accent-purple/80 text-white text-sm font-medium transition-all flex items-center gap-2">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1034,6 +1041,45 @@
                             立即发布
                         </button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 发布效果预览模态框 -->
+    <div id="publishPreviewModal" class="fixed inset-0 z-[60] hidden">
+        <div class="modal-overlay absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closePublishPreviewModal()"></div>
+        <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[min(920px,calc(100vw-32px))] max-h-[calc(100vh-48px)]">
+            <div class="glass-panel rounded-2xl shadow-2xl border border-accent-green/30 overflow-hidden flex flex-col max-h-[calc(100vh-48px)]">
+                <div class="flex items-center justify-between p-4 border-b border-dark-600 flex-shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-accent-green/20 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">预览发布效果</h3>
+                            <p class="text-sm text-gray-400">发布前确认标题、摘要、账号和正文预览</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closePublishPreviewModal()" class="p-2 rounded-lg hover:bg-dark-600 text-gray-400 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="publishPreviewBody" class="p-5 overflow-y-auto custom-scrollbar"></div>
+                <div class="flex items-center justify-end gap-3 p-4 border-t border-dark-600 flex-shrink-0">
+                    <button type="button" onclick="closePublishPreviewModal()" class="px-4 py-2.5 rounded-xl bg-dark-700 hover:bg-dark-600 text-gray-300 text-sm font-medium transition-all">
+                        返回编辑
+                    </button>
+                    <button id="publishPreviewConfirmBtn" type="button" onclick="closePublishPreviewModal(); confirmPublish()" class="px-6 py-2.5 rounded-xl bg-accent-purple hover:bg-accent-purple/80 text-white text-sm font-medium transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        确认发布
+                    </button>
                 </div>
             </div>
         </div>

@@ -111,6 +111,8 @@
                 window.closePreviewModal();
                 window.closeFolderSettings();
                 window.closePrivatePublishModal();
+                window.closePublishPreviewModal?.();
+                window.closeScheduledPublishModal?.();
             }
         });
 
@@ -1961,7 +1963,7 @@
             const response = await fetch('/api/fs/file/delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ path: file.full_path, force: true })
+                body: JSON.stringify({ path: file.full_path, use_trash: true })
             });
             const result = await response.json();
 
@@ -2020,6 +2022,7 @@
         selectedAccountIds: [], // 支持多选
         pluginConfig: null,
         isPublishing: false,
+        isPreviewLoading: false,
     };
 
     // 打开发布模态框
@@ -2037,6 +2040,7 @@
         publishState.selectedAccountIds = [];
         publishState.pluginConfig = null;
         publishState.isPublishing = false;
+        publishState.isPreviewLoading = false;
 
         // 显示模态框
         const modal = document.getElementById('publishModal');
@@ -2066,6 +2070,8 @@
         if (modal) {
             modal.classList.add('hidden');
         }
+        window.closePublishPreviewModal?.();
+        window.closeScheduledPublishModal?.();
     };
 
     // 加载可用插件
@@ -2172,7 +2178,7 @@
 
         try {
             // 获取该插件的账号列表
-            const accountsResponse = await fetch(`/api/publish/plugins/${pluginId}/accounts`);
+            const accountsResponse = await fetch(`/api/publish/plugins/${encodeURIComponent(pluginId)}/accounts`);
             const accountsResult = await accountsResponse.json();
 
             if (!accountsResult.ok) {
@@ -2408,7 +2414,7 @@
         }
 
         try {
-            const response = await fetch(`/api/publish/plugins/${pluginId}/config`);
+            const response = await fetch(`/api/publish/plugins/${encodeURIComponent(pluginId)}/config`);
             const result = await response.json();
 
             if (!result.ok) {
@@ -2565,7 +2571,7 @@
         for (const field of fields) {
             if (field.dynamic && field.source) {
                 try {
-                    const response = await fetch(`/api/publish/plugins/${publishState.selectedPluginId}/options?field=${field.key}`);
+                    const response = await fetch(`/api/publish/plugins/${encodeURIComponent(publishState.selectedPluginId)}/options?field=${encodeURIComponent(field.key)}`);
                     const result = await response.json();
 
                     if (result.ok) {
@@ -2599,34 +2605,250 @@
         }
     };
 
+    function getPublishActionContext() {
+        const file = resolveFile(state.activeFileId);
+        if (!file) {
+            showNotification('请先选择要发布的文件', 'warning');
+            return null;
+        }
+
+        if (!file.full_path) {
+            showNotification('当前文件缺少完整路径，无法发布', 'error');
+            return null;
+        }
+
+        if (!publishState.selectedPluginId) {
+            showNotification('请选择发布平台', 'warning');
+            return null;
+        }
+
+        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
+            showNotification('请至少选择一个发布账号', 'warning');
+            return null;
+        }
+
+        const plugin = publishState.plugins.find(p => p.id === publishState.selectedPluginId) || null;
+        const accountIds = [...publishState.selectedAccountIds];
+        const accounts = (publishState.accounts || []).filter(account => accountIds.includes(account.account_id));
+        return { file, plugin, accountIds, accounts };
+    }
+
+    function collectPublishFormData() {
+        const form = document.getElementById('publish-form');
+        if (!form) return {};
+
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return null;
+        }
+
+        if (typeof PublishTemplates !== 'undefined' && typeof PublishTemplates.collectFormData === 'function') {
+            return PublishTemplates.collectFormData(form);
+        }
+
+        const formData = {};
+        new FormData(form).forEach((value, key) => {
+            if (Object.prototype.hasOwnProperty.call(formData, key)) {
+                formData[key] = Array.isArray(formData[key]) ? [...formData[key], value] : [formData[key], value];
+            } else {
+                formData[key] = value;
+            }
+        });
+        return formData;
+    }
+
+    function setButtonBusy(button, isBusy, busyText) {
+        if (!button) return;
+        if (isBusy) {
+            button.dataset.originalHtml = button.innerHTML;
+            button.disabled = true;
+            button.classList.add('opacity-75', 'cursor-not-allowed');
+            button.innerHTML = `
+                <div class="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full"></div>
+                ${escapeHtml(busyText)}
+            `;
+        } else {
+            button.disabled = false;
+            button.classList.remove('opacity-75', 'cursor-not-allowed');
+            if (button.dataset.originalHtml) {
+                button.innerHTML = button.dataset.originalHtml;
+                delete button.dataset.originalHtml;
+            }
+        }
+    }
+
+    function formatPreviewValue(value) {
+        if (Array.isArray(value)) return value.filter(Boolean).join('、');
+        if (value && typeof value === 'object') return JSON.stringify(value);
+        if (typeof value === 'boolean') return value ? '是' : '否';
+        return String(value ?? '');
+    }
+
+    function normalizePreviewTags(value) {
+        if (Array.isArray(value)) return value.filter(Boolean);
+        if (typeof value === 'string') {
+            return value.split(/[,，\s]+/).map(item => item.trim()).filter(Boolean);
+        }
+        return [];
+    }
+
+    function renderPreviewContent(content) {
+        const lines = String(content || '').split('\n');
+        if (!content) {
+            return '<p class="text-gray-500">暂无可预览的正文内容。</p>';
+        }
+
+        return lines.map((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) return '<div class="h-3"></div>';
+            if (/^#{1,6}\s+/.test(trimmed)) {
+                const level = Math.min((trimmed.match(/^#+/)?.[0].length || 2) + 1, 4);
+                const text = trimmed.replace(/^#{1,6}\s+/, '');
+                return `<h${level} class="text-slate-950 font-semibold mt-4 mb-2">${escapeHtml(text)}</h${level}>`;
+            }
+            if (/^[-*]\s+/.test(trimmed)) {
+                return `<div class="flex gap-2 text-slate-700 leading-7"><span class="text-emerald-600">•</span><span>${escapeHtml(trimmed.replace(/^[-*]\s+/, ''))}</span></div>`;
+            }
+            if (/^>\s?/.test(trimmed)) {
+                return `<blockquote class="border-l-2 border-emerald-300 pl-3 text-slate-600 italic my-2">${escapeHtml(trimmed.replace(/^>\s?/, ''))}</blockquote>`;
+            }
+            return `<p class="text-slate-700 leading-7">${escapeHtml(line)}</p>`;
+        }).join('');
+    }
+
+    function renderPublishPreviewDocument(context, formData, previewData) {
+        const { file, plugin, accountIds, accounts } = context;
+        const title = formData.title || file.preview?.title || file.name?.replace(/\.[^/.]+$/, '') || file.name || '未命名文章';
+        const digest = formData.digest || formData.summary || formData.description || '';
+        const cover = formData.cover || formData.cover_url || formData.coverPath || '';
+        const tags = normalizePreviewTags(formData.tags || formData.tag || formData.keywords);
+        const accountNames = accounts.length > 0
+            ? accounts.map(account => account.display_name || account.account_id)
+            : accountIds;
+        const excludedKeys = new Set(['title', 'digest', 'summary', 'description', 'cover', 'cover_url', 'coverPath', 'tags', 'tag', 'keywords', 'selected_accounts_json']);
+        const extraFields = Object.entries(formData)
+            .filter(([key, value]) => !excludedKeys.has(key) && formatPreviewValue(value))
+            .slice(0, 10);
+        const content = previewData?.content || '';
+        const previewBadge = previewData?.preview_type === 'partial'
+            ? '<span class="px-2 py-1 rounded-full bg-accent-yellow/20 text-accent-yellow text-xs">已截断预览</span>'
+            : '<span class="px-2 py-1 rounded-full bg-accent-green/20 text-accent-green text-xs">完整预览</span>';
+
+        return `
+            <div class="grid gap-5 lg:grid-cols-[280px_1fr]">
+                <aside class="space-y-4">
+                    <div class="rounded-2xl bg-dark-700/60 border border-dark-600 p-4">
+                        <div class="text-xs text-gray-500 mb-2">发布目标</div>
+                        <div class="text-white font-semibold">${escapeHtml(plugin?.name || publishState.selectedPluginId)}</div>
+                        <div class="text-sm text-gray-400 mt-2">${escapeHtml(accountNames.join('、'))}</div>
+                    </div>
+                    <div class="rounded-2xl bg-dark-700/60 border border-dark-600 p-4">
+                        <div class="text-xs text-gray-500 mb-2">源文件</div>
+                        <div class="text-white text-sm font-medium break-all">${escapeHtml(file.name || '')}</div>
+                        <div class="text-xs text-gray-500 mt-2 break-all">${escapeHtml(file.full_path || file.path || '')}</div>
+                    </div>
+                    ${extraFields.length ? `
+                        <div class="rounded-2xl bg-dark-700/60 border border-dark-600 p-4">
+                            <div class="text-xs text-gray-500 mb-3">平台参数</div>
+                            <div class="space-y-2">
+                                ${extraFields.map(([key, value]) => `
+                                    <div>
+                                        <div class="text-xs text-gray-500">${escapeHtml(key)}</div>
+                                        <div class="text-sm text-gray-300 break-all">${escapeHtml(formatPreviewValue(value))}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </aside>
+                <article class="rounded-2xl bg-white text-slate-900 shadow-xl overflow-hidden">
+                    ${cover ? `<div class="h-48 bg-slate-200 overflow-hidden"><img src="${escapeAttr(cover)}" alt="cover" class="w-full h-full object-cover"></div>` : ''}
+                    <div class="p-6">
+                        <div class="flex items-center gap-2 mb-4">${previewBadge}</div>
+                        <h1 class="text-3xl font-bold leading-tight text-slate-950">${escapeHtml(title)}</h1>
+                        ${digest ? `<p class="mt-3 text-slate-600 leading-7">${escapeHtml(digest)}</p>` : ''}
+                        ${tags.length ? `
+                            <div class="flex flex-wrap gap-2 mt-4">
+                                ${tags.map(tag => `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs">#${escapeHtml(tag)}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                        <div class="mt-6 pt-6 border-t border-slate-200 publish-preview-content">
+                            ${renderPreviewContent(content)}
+                        </div>
+                    </div>
+                </article>
+            </div>
+        `;
+    }
+
+    window.openPublishPreview = async () => {
+        if (publishState.isPreviewLoading) return;
+
+        const context = getPublishActionContext();
+        if (!context) return;
+
+        const formData = collectPublishFormData();
+        if (!formData) return;
+
+        const modal = document.getElementById('publishPreviewModal');
+        const body = document.getElementById('publishPreviewBody');
+        if (!modal || !body) {
+            showNotification('发布预览弹窗未初始化', 'error');
+            return;
+        }
+
+        publishState.isPreviewLoading = true;
+        publishState.previewReturnFocus = document.activeElement;
+        modal.classList.remove('hidden');
+        body.innerHTML = '<div class="flex items-center justify-center gap-3 py-16 text-gray-300"><div class="animate-spin w-5 h-5 border-2 border-accent-green border-t-transparent rounded-full"></div><span>正在生成发布预览...</span></div>';
+
+        const btn = document.getElementById('publishPreviewBtn');
+        setButtonBusy(btn, true, '生成中...');
+
+        try {
+            const response = await fetch(`/api/fs/file/preview?path=${encodeURIComponent(context.file.full_path)}&max_lines=500&max_chars=20000`);
+            const result = await response.json();
+            if (!result.ok) {
+                throw new Error(result.error?.message || result.error || result.message || '读取正文失败');
+            }
+            body.innerHTML = renderPublishPreviewDocument(context, formData, result.data || {});
+        } catch (error) {
+            console.error('[发布] 生成发布预览失败:', error);
+            body.innerHTML = `
+                <div class="rounded-xl bg-accent-red/10 border border-accent-red/30 p-4 text-accent-red mb-4">
+                    正文读取失败：${escapeHtml(error.message || '未知错误')}
+                </div>
+                ${renderPublishPreviewDocument(context, formData, { content: '', preview_type: 'unsupported' })}
+            `;
+            showNotification('发布预览生成失败，请检查文件是否可读取', 'error');
+        } finally {
+            publishState.isPreviewLoading = false;
+            setButtonBusy(btn, false);
+        }
+    };
+
+    window.closePublishPreviewModal = () => {
+        const modal = document.getElementById('publishPreviewModal');
+        modal?.classList.add('hidden');
+        const trigger = publishState.previewReturnFocus;
+        if (trigger && typeof trigger.focus === 'function') {
+            trigger.focus();
+        }
+        publishState.previewReturnFocus = null;
+    };
+
     // 确认发布
     window.confirmPublish = async () => {
         if (publishState.isPublishing) {
             return;
         }
 
-        const file = resolveFile(state.activeFileId);
-        if (!file) {
-            showNotification('请先选择要发布的文件', 'warning');
-            return;
-        }
+        const context = getPublishActionContext();
+        if (!context) return;
+        const { file } = context;
 
-        if (!publishState.selectedPluginId) {
-            showNotification('请选择发布平台', 'warning');
-            return;
-        }
-
-        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
-            showNotification('请至少选择一个发布账号', 'warning');
-            return;
-        }
-
-        // 收集表单数据
-        const form = document.getElementById('publish-form');
-        let formData = {};
-        if (form && typeof PublishTemplates !== 'undefined') {
-            formData = PublishTemplates.collectFormData(form);
-        }
+        const formData = collectPublishFormData();
+        if (!formData) return;
 
         publishState.isPublishing = true;
 
@@ -2703,28 +2925,12 @@
             return;
         }
 
-        const file = resolveFile(state.activeFileId);
-        if (!file) {
-            showNotification('请先选择要发布的文件', 'warning');
-            return;
-        }
+        const context = getPublishActionContext();
+        if (!context) return;
+        const { file } = context;
 
-        if (!publishState.selectedPluginId) {
-            showNotification('请选择发布平台', 'warning');
-            return;
-        }
-
-        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
-            showNotification('请至少选择一个发布账号', 'warning');
-            return;
-        }
-
-        // 收集表单数据
-        const form = document.getElementById('publish-form');
-        let formData = {};
-        if (form && typeof PublishTemplates !== 'undefined') {
-            formData = PublishTemplates.collectFormData(form);
-        }
+        const formData = collectPublishFormData();
+        if (!formData) return;
 
         publishState.isPublishing = true;
 
@@ -2796,15 +3002,8 @@
 
     // 打开定时发布模态框
     window.openScheduledPublish = () => {
-        if (!publishState.selectedPluginId) {
-            showNotification('请选择发布平台', 'warning');
-            return;
-        }
-
-        if (!publishState.selectedAccountIds || publishState.selectedAccountIds.length === 0) {
-            showNotification('请至少选择一个发布账号', 'warning');
-            return;
-        }
+        if (!getPublishActionContext()) return;
+        if (!collectPublishFormData()) return;
 
         const modal = document.getElementById('scheduledPublishModal');
         if (modal) {
@@ -2843,11 +3042,9 @@
             return;
         }
 
-        const file = resolveFile(state.activeFileId);
-        if (!file) {
-            showNotification('请先选择要发布的文件', 'warning');
-            return;
-        }
+        const context = getPublishActionContext();
+        if (!context) return;
+        const { file } = context;
 
         const dateInput = document.getElementById('scheduledDate');
         const timeInput = document.getElementById('scheduledTime');
@@ -2866,12 +3063,8 @@
             return;
         }
 
-        // 收集表单数据
-        const form = document.getElementById('publish-form');
-        let formData = {};
-        if (form && typeof PublishTemplates !== 'undefined') {
-            formData = PublishTemplates.collectFormData(form);
-        }
+        const formData = collectPublishFormData();
+        if (!formData) return;
 
         publishState.isPublishing = true;
 

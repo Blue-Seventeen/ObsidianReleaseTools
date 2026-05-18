@@ -186,7 +186,64 @@ class WechatPublishService:
         mode = str(payload.get("publish_mode") or "").strip().lower()
         if mode == "full_automation":
             return publish_by_automation(payload)
+
+        browser_provider = payload.pop("browser_provider", None)
+        payload.pop("browser_context", None)
+        strategy = self._resolve_publish_strategy(payload)
+        task_id = self._resolve_task_id(payload)
+        account_id = str(payload.get("account_id") or "").strip()
+        plugin_id = str(payload.get("plugin_id") or "plugin-mp.weixin.qq.com").strip() or "plugin-mp.weixin.qq.com"
+
+        self.task_store.upsert(
+            task_id,
+            status="running",
+            progress=10,
+            publish_mode="one_click",
+            publish_strategy=strategy,
+            account_id=account_id,
+            plugin_id=plugin_id,
+        )
+
+        openapi_error: Exception | None = None
+        if strategy in {"openapi", "openapi_then_browser"}:
+            try:
+                result = self._publish_openapi_one_click(payload)
+                return self._success_envelope(
+                    task_id=task_id,
+                    result=result,
+                    publish_method="openapi",
+                    publish_strategy=strategy,
+                    fallback_used=False,
+                    publish_mode="one_click",
+                    code="WECHAT_PUBLISH_SUBMITTED",
+                    message="WeChat publish task submitted.",
+                )
+            except Exception as exc:
+                openapi_error = exc
+                self._enqueue_openapi_fallback_message(
+                    plugin_id=plugin_id,
+                    account_id=account_id,
+                    task_id=task_id,
+                    exc=exc,
+                    fallback_enabled=strategy == "openapi_then_browser",
+                )
+                if strategy == "openapi":
+                    return self._failed_envelope(
+                        task_id=task_id,
+                        message="WeChat OpenAPI one-click publish failed.",
+                        code=self._classify_openapi_error(exc)["code"],
+                        exc=exc,
+                        publish_strategy=strategy,
+                        publish_mode="one_click",
+                    )
+
+        if browser_provider is not None:
+            payload["browser_provider"] = browser_provider
         draft_result = self.publish_draft_with_fallback(payload)
+        if openapi_error and draft_result.get("ok"):
+            meta = dict(draft_result.get("meta") or {})
+            meta["one_click_openapi_error"] = self._sanitize_exception(openapi_error)
+            draft_result["meta"] = meta
         if not draft_result.get("ok"):
             return draft_result
         if draft_result.get("challenge"):
@@ -299,6 +356,27 @@ class WechatPublishService:
             marktrans_style_id=int(payload.get("marktrans_style_id") or 0),
         )
 
+    def _publish_openapi_one_click(self, payload: dict[str, Any]) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "marktrans_style_id": int(payload.get("marktrans_style_id") or 0),
+        }
+        for key in (
+            "article_path",
+            "article_html",
+            "article_markdown",
+            "title",
+            "digest",
+            "thumb_image",
+            "mapping_template",
+            "attachment_directory_path",
+        ):
+            value = str(payload.get(key) or "").strip()
+            if value:
+                kwargs[key] = value
+        if payload.get("article_ast") is not None:
+            kwargs["article_ast"] = payload.get("article_ast")
+        return self.draft_publisher.publish_one_click(**kwargs)
+
     def _publish_browser_draft(
         self,
         payload: dict[str, Any],
@@ -344,11 +422,15 @@ class WechatPublishService:
         publish_strategy: str,
         fallback_used: bool,
         fallback_error: Exception | None = None,
+        publish_mode: str = "draft",
+        code: str = "WECHAT_DRAFT_CREATED",
+        message: str = "WeChat draft created.",
     ) -> dict[str, Any]:
         task = self.task_store.upsert(
             task_id,
             status="success",
             progress=100,
+            publish_mode=publish_mode,
             publish_method=publish_method,
             publish_strategy=publish_strategy,
             result=result,
@@ -356,12 +438,12 @@ class WechatPublishService:
         errors = [self._sanitize_exception(fallback_error)] if fallback_error else []
         return ok_result(
             result,
-            code="WECHAT_DRAFT_CREATED",
-            message="WeChat draft created.",
+            code=code,
+            message=message,
             task={"task_id": task_id, "status": "success", "progress": 100},
             errors=errors,
             meta={
-                "publish_mode": "draft",
+                "publish_mode": publish_mode,
                 "publish_method": publish_method,
                 "publish_strategy": publish_strategy,
                 "fallback_used": fallback_used,
@@ -378,6 +460,7 @@ class WechatPublishService:
         exc: Exception,
         publish_strategy: str,
         fallback_error: Exception | None = None,
+        publish_mode: str = "draft",
     ) -> dict[str, Any]:
         error_payloads = []
         if fallback_error is not None:
@@ -388,6 +471,7 @@ class WechatPublishService:
             status="failed",
             progress=100,
             error=str(exc),
+            publish_mode=publish_mode,
             publish_strategy=publish_strategy,
         )
         return error_result(
@@ -396,7 +480,7 @@ class WechatPublishService:
             result={"status": "failed"},
             task={"task_id": task_id, "status": "failed", "progress": 100},
             errors=error_payloads,
-            meta={"publish_mode": "draft", "publish_strategy": publish_strategy, "plugin_task": task},
+            meta={"publish_mode": publish_mode, "publish_strategy": publish_strategy, "plugin_task": task},
         )
 
     def _login_challenge(self, *, task_id: str, account_id: str, payload: dict[str, Any]) -> dict[str, Any]:

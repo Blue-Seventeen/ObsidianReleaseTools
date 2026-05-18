@@ -36,6 +36,10 @@ function collectElements() {
     catalogSearch: document.getElementById("catalogSearch"),
     marktransStyleId: document.getElementById("marktransStyleId"),
     currentMarktransStyleSelect: document.getElementById("currentMarktransStyleSelect"),
+    sidebar: document.getElementById("sidebar"),
+    sidebarOverlay: document.getElementById("sidebarOverlay"),
+    menuToggle: document.getElementById("menuToggle"),
+    topbarTitle: document.getElementById("topbarTitle"),
     sectionPanels: Array.from(document.querySelectorAll("[data-section-panel]")),
     sectionNavItems: Array.from(document.querySelectorAll("[data-section-target]")),
   };

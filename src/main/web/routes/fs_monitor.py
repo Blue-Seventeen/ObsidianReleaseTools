@@ -559,7 +559,7 @@ def register_fs_monitor_routes(app: Flask) -> None:
 
         Request Body:
             path: 文件路径（必填）
-            force: 是否放入回收站（默认 true），如果 send2trash 不可用则永久删除
+            use_trash: 是否放入回收站（默认 true），兼容旧 force 字段
 
         Returns:
             success: 是否成功
@@ -571,7 +571,13 @@ def register_fs_monitor_routes(app: Flask) -> None:
 
         payload = get_json_payload()
         file_path = payload.get("path")
-        use_trash = payload.get("force", True)
+        use_trash = payload.get("use_trash")
+        if use_trash is None:
+            use_trash = payload.get("force", True)
+        if isinstance(use_trash, str):
+            use_trash = use_trash.strip().lower() not in {"false", "0", "no", "off"}
+        else:
+            use_trash = bool(use_trash)
 
         if not file_path:
             return api_error("path is required", code="missing_path", status_code=400)

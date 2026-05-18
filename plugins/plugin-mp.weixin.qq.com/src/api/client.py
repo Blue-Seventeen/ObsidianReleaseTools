@@ -223,6 +223,18 @@ class WechatApiClient:
             raise RuntimeError(f"创建草稿失败: {json.dumps(data, ensure_ascii=False)}")
         return data["media_id"]
 
+    def submit_freepublish(self, *, access_token: str, media_id: str) -> dict[str, Any]:
+        """Submit a draft media id to WeChat free publish and return the publish task payload."""
+        if not media_id:
+            raise ValueError("media_id is required to submit freepublish.")
+
+        url = f"{self.settings.api_base}/freepublish/submit"
+        params = {"access_token": access_token}
+        data = self._post_json(url, params=params, payload={"media_id": media_id}, timeout=30)
+        if "publish_id" not in data and "msg_data_id" not in data:
+            raise RuntimeError(f"Submit freepublish failed: {json.dumps(data, ensure_ascii=False)}")
+        return data
+
     def query_api_quota(self, cgi_paths: list[str]) -> dict[str, Any]:
         """批量查询指定 CGI 路径的 OpenAPI 配额。"""
         access_token = self.get_access_token()

@@ -1,5 +1,5 @@
 import { createPublishConfigComponent } from "../components/publish-config.js";
-import { createResultPanel } from "../components/result-panel.js";
+import { createResultPanel, withButtonFeedback } from "../components/result-panel.js";
 
 export function createPublishPanel({
   elements,
@@ -102,10 +102,10 @@ export function createPublishPanel({
   }
 
   function bindEvents() {
-    document.getElementById("loadMarkdownByPathBtn").addEventListener("click", loadMarkdownByPath);
-    document.getElementById("previewTransformBtn").addEventListener("click", previewTransform);
-    document.getElementById("publishDraftBtn").addEventListener("click", publishDraft);
-    document.getElementById("publishOneClickBtn").addEventListener("click", publishOneClick);
+    document.getElementById("loadMarkdownByPathBtn")?.addEventListener("click", (event) => withButtonFeedback(event.currentTarget, "读取中...", loadMarkdownByPath));
+    document.getElementById("previewTransformBtn")?.addEventListener("click", (event) => withButtonFeedback(event.currentTarget, "转换中...", previewTransform));
+    document.getElementById("publishDraftBtn")?.addEventListener("click", (event) => withButtonFeedback(event.currentTarget, "保存中...", publishDraft));
+    document.getElementById("publishOneClickBtn")?.addEventListener("click", (event) => withButtonFeedback(event.currentTarget, "发布中...", publishOneClick));
   }
 
   return {

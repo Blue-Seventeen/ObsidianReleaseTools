@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone, timedelta
 from typing import Any
 
 from flask import request
@@ -16,6 +17,47 @@ from src.main.web.routes.utils import (
     get_services,
     handle_route_errors,
 )
+
+
+def _payload_int(payload: dict[str, Any], *keys: str, default: int = 0) -> int:
+    for key in keys:
+        value = payload.get(key)
+        if value not in (None, ""):
+            return int(value)
+    return default
+
+
+def _payload_validity_days(
+    payload: dict[str, Any],
+    *keys: str,
+    default: int | None = 30,
+) -> int | None:
+    for key in keys:
+        value = payload.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, str) and value.strip().lower() == "custom":
+            return None
+        return int(value)
+    return default
+
+
+def _normalize_custom_expiry(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("customExpiryDate is required when validity is custom.")
+
+    try:
+        if len(text) == 10:
+            expires_at = datetime.fromisoformat(f"{text}T23:59:59+00:00")
+        else:
+            expires_at = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("customExpiryDate must be an ISO date or datetime.") from exc
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at.isoformat()
 
 
 def register_quota_routes(app) -> None:
@@ -220,6 +262,12 @@ def register_quota_routes(app) -> None:
         # Determine quota type
         quota_type_str = payload.get("quotaType", "time")
         quota_type = QuotaType.TIME if quota_type_str == "time" else QuotaType.BALANCE
+        custom_expiry_at = None
+        validity_days = None
+        if quota_type == QuotaType.TIME:
+            validity_days = _payload_validity_days(payload, "validityDays", "validity", default=30)
+            if validity_days is None:
+                custom_expiry_at = _normalize_custom_expiry(payload.get("customExpiryDate"))
 
         # Create subscription if not provided
         subscription_id = payload.get("subscriptionId")
@@ -228,9 +276,12 @@ def register_quota_routes(app) -> None:
                 plan_code="default",
                 subscription_name=payload.get("groupName", "未命名配额"),
                 quota_type=quota_type,
-                total_quota=int(payload.get("totalQuota", 150)),
-                valid_days=int(payload.get("validityDays", 30)) if quota_type == QuotaType.TIME else None,
+                total_quota=_payload_int(payload, "totalQuota", "total", default=150),
+                valid_days=validity_days if quota_type == QuotaType.TIME else None,
             )
+            if custom_expiry_at:
+                subscription.expires_at = custom_expiry_at
+                quota_service._repository.update_subscription(subscription)
             subscription_id = subscription.subscription_id
 
         # Create quota group
@@ -239,11 +290,19 @@ def register_quota_routes(app) -> None:
             group_desc=payload.get("groupDesc", ""),
             quota_type=quota_type,
             subscription_id=subscription_id,
-            daily_limit=int(payload.get("dailyLimit", 0)),
-            weekly_limit=int(payload.get("weeklyLimit", 0)),
-            monthly_limit=int(payload.get("monthlyLimit", 0)),
-            expires_after_days=int(payload.get("validityDays", 30)) if quota_type == QuotaType.TIME else None,
+            daily_limit=_payload_int(payload, "dailyLimit", "daily", default=0),
+            weekly_limit=_payload_int(payload, "weeklyLimit", "weekly", default=0),
+            monthly_limit=_payload_int(payload, "monthlyLimit", "monthly", default=0),
+            expires_after_days=validity_days if quota_type == QuotaType.TIME else None,
         )
+        if custom_expiry_at:
+            group.validity_mode = "custom_date"
+            group.expires_at = custom_expiry_at
+            group.meta_json = {
+                **(group.meta_json or {}),
+                "customExpiryDate": payload.get("customExpiryDate"),
+            }
+            quota_service._repository.update_quota_group(group)
 
         # Add selected accounts
         selected_account_ids = payload.get("selectedAccountIds", [])
@@ -392,10 +451,18 @@ def register_quota_routes(app) -> None:
         if payload.get("validityEnabled"):
             validity = payload.get("validity")
             if validity == "custom" and payload.get("customExpiryDate"):
-                group.expires_at = payload.get("customExpiryDate")
-            elif isinstance(validity, (int, float)):
-                from datetime import datetime, timezone, timedelta
-                expires = datetime.now(timezone.utc) + timedelta(days=int(validity))
+                group.validity_mode = "custom_date"
+                group.expires_at = _normalize_custom_expiry(payload.get("customExpiryDate"))
+                group.meta_json = {
+                    **(group.meta_json or {}),
+                    "customExpiryDate": payload.get("customExpiryDate"),
+                }
+            else:
+                validity_days = _payload_validity_days({"validity": validity}, "validity", default=None)
+                if validity_days is None:
+                    raise ValueError("validity must be a number of days or custom with customExpiryDate.")
+                group.validity_mode = "fixed_days"
+                expires = datetime.now(timezone.utc) + timedelta(days=validity_days)
                 group.expires_at = expires.isoformat()
 
         # Save changes
